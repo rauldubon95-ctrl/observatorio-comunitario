@@ -26,6 +26,10 @@ async function publicar(cambios: Record<string, unknown> = {}, zona = 'SV-SV-NOR
 }
 
 describe('envío', () => {
+  it('se guarda con la fecha de El Salvador', async () => {
+    const f = (await sql.query(`select current_setting('timezone') zona, current_date::text hoy`)).rows[0]
+    expect(f).toEqual({ zona: 'America/El_Salvador', hoy: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/El_Salvador' }).format(new Date()) })
+  })
   it('repetir el envío no duplica', async () => {
     const r = reporte(o)
     expect(await rpc(o.recolector, 'enviar_reporte', { p: r })).toEqual({ ok: true, repetido: false })
