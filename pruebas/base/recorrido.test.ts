@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { datoPersonal } from '../../src/lib/privacidad.ts'
-import { cerrar, cliente, cuenta, entorno, fallo, folio, idDe, idReporte, organizacion, personal, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
+import { cerrar, cliente, cuenta, entorno, fallo, folio, idDe, idReporte, organizacion, pedir, personal, puerta, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
 
 let plataforma: Cliente, o: Organizacion, otra: Organizacion
 const visita = cliente()
@@ -26,9 +26,26 @@ async function publicar(cambios: Record<string, unknown> = {}, zona = 'SV-SV-NOR
 }
 
 describe('envío', () => {
-  it('se guarda con la fecha de El Salvador', async () => {
-    const f = (await sql.query(`select current_setting('timezone') zona, current_date::text hoy`)).rows[0]
-    expect(f).toEqual({ zona: 'America/El_Salvador', hoy: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/El_Salvador' }).format(new Date()) })
+  it('se guarda con la fecha de El Salvador, aunque la conexión traiga otra zona horaria', async () => {
+    // A cualquier hora, al menos una de estas dos zonas está en un día distinto al de El Salvador.
+    for (const zona of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+      const c = await puerta.connect()
+      try {
+        await c.query(`set timezone to '${zona}'`)
+        const mensaje = `Pido corregir esta publicación ${folio()}`
+        const { status } = await pedir(visita, 'enviar_solicitud', { p_tipo: 'correccion', p_mensaje: mensaje }, {}, {
+          ...entorno, consultar: async (f, v) => (await c.query({ text: `select puerta.${f}($1::text, $2::text, $3::text)`, values: v, rowMode: 'array' })).rows[0]![0],
+        })
+        expect(status).toBe(200)
+        const { recibida } = (await sql.query('select recibida::text from privado.solicitudes where mensaje = $1', [mensaje])).rows[0]
+        expect(recibida).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/El_Salvador' }).format(new Date()))
+      } finally { c.release(true) }
+    }
+  })
+  it('todo lo que alcanza el servidor lleva fijada la zona horaria', async () => {
+    const { rows } = await sql.query(`select p.proname from pg_proc p where p.pronamespace = 'puerta'::regnamespace and has_function_privilege('puerta', p.oid, 'execute')
+      and not coalesce(p.proconfig, '{}') @> '{TimeZone=America/El_Salvador}'`)
+    expect(rows).toEqual([])
   })
   it('repetir el envío no duplica', async () => {
     const r = reporte(o)
