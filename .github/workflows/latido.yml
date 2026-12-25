@@ -1,0 +1,20 @@
+# Una consulta diaria: ejecuta la limpieza y evita que el proyecto gratuito se pause por inactividad.
+name: latido
+on:
+  schedule: [{ cron: "41 10 * * *" }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  latido:
+    if: vars.SUPABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          URL: ${{ vars.SUPABASE_URL }}
+          CLAVE: ${{ vars.SUPABASE_CLAVE_PUBLICA }}
+        run: |
+          for f in latido categorias mapa_publico; do
+            curl --fail --silent --show-error --retry 3 --output /dev/null -X POST "$URL/rest/v1/rpc/$f" \
+              -H "apikey: $CLAVE" -H 'Content-Profile: api' -H 'Content-Type: application/json' -d '{}'
+          done

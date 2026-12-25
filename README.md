@@ -1,2 +1,79 @@
-# observatorio-comunitario
-Realizar una appa web, que permita a lideres comunitarios, registrar problematicas territoriales.
+# Observatorio Comunitario
+
+Aplicación web para que organizaciones y comunidades registren problemas de su territorio, los revisen y los pongan en un mapa público, **sin exponer a quien los reporta**.
+
+Empieza en El Salvador y está pensada para cualquier país de Centroamérica.
+
+> **Estado:** primera versión funcional, probada con datos inventados. No la use con datos reales hasta cumplir la [lista previa al piloto](docs/despliegue.md#antes-de-recibir-datos-reales).
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  P[Plataforma] -->|crea e invita| A[Organización]
+  A -->|invita| M[Quien revisa]
+  A -->|invita| R[Quien recolecta]
+  R -->|reporta, con o sin señal| Z[(Zona privada)]
+  Z --> M
+  M -->|devuelve con nota| R
+  M -->|aprueba| V[Mapa público]
+```
+
+| Rol | Se identifica | Qué puede hacer |
+| --- | --- | --- |
+| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra y atender solicitudes. **No ve reportes sin publicar** |
+| Administra una organización | Sí, con segundo factor | Crear formularios, armar su equipo, revisar, publicar, retirar y descargar |
+| Revisa | Sí, con segundo factor | Revisar, devolver, publicar y registrar gestiones |
+| Recolecta | **No.** Entra con una invitación, sin nombre, correo ni teléfono | Llenar reportes y ver en qué estado van |
+
+## Qué lo hace distinto
+
+- **El reporte no guarda autor ni hora.** El teléfono conserva un folio secreto y la base solo su huella.
+- **Funciona sin señal.** Lo pendiente queda cifrado en el teléfono y se borra al enviarse.
+- **El mapa no señala.** Si una zona tiene menos de tres publicaciones, se muestra la zona mayor.
+- **Temas sensibles** (tierra, ambiente, convivencia): sin ubicación ni foto, dos revisiones y detalle máximo de municipio.
+- **Sin terceros mirando.** Mapa y tipografía propios; no hay analítica ni rastreadores.
+- **La seguridad vive en la base de datos,** no en la pantalla, y se prueba contra una base real en cada cambio.
+
+## Probarlo en su computadora
+
+Necesita [Node.js 22](https://nodejs.org) y [Docker Desktop](https://www.docker.com/products/docker-desktop/) abierto.
+
+```bash
+npm install
+npm run base        # enciende una base de datos local
+npm run entorno     # conecta la aplicación con esa base
+npm run ejemplo     # opcional: 90 publicaciones inventadas
+npm run dev         # abre http://localhost:5173
+```
+
+Para ver el panel de la plataforma, cree una cuenta en `/organizaciones` y nómbrela:
+
+```bash
+docker exec -it supabase_db_observatorio-comunitario psql -U postgres -c "select privado.nombrar_superadministrador('su@correo.org')"
+```
+
+## Pruebas
+
+```bash
+npm run test:todo
+```
+
+| Grupo | Qué comprueba |
+| --- | --- |
+| `npm test` | Datos personales, limpieza de fotos, cifrado del teléfono, envío sin señal, territorio |
+| `npm run test:base` | Cada rol contra cada función, límites, publicación, borrado y respaldo, contra Supabase real |
+| `npm run test:recorrido` | De la invitación al mapa en pantalla de teléfono, con accesibilidad y sin señal |
+
+## Documentación
+
+- [Arquitectura](docs/arquitectura.md)
+- [Seguridad y límites](docs/seguridad.md)
+- [Publicarlo en internet, sin costo](docs/despliegue.md)
+- [Decisiones y sus razones](docs/decisiones.md)
+
+## Autoría y licencia
+
+Idea, criterio social y dirección: **José Raúl Dubón Huezo**, sociólogo. Construido en colaboración con Claude, de Anthropic: él define el problema, decide y revisa; Claude programa y prueba.
+
+Licencia [AGPL-3.0 o posterior](LICENSE). Puede usarlo, estudiarlo y modificarlo. Si ofrece en línea una versión modificada, debe compartir su código y [conservar la atribución](NOTICE). Para citarlo, use el botón **Cite this repository**.

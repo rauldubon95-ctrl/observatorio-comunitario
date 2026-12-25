@@ -1,0 +1,32 @@
+export type Rol = 'administrador' | 'moderador' | 'recolector'
+export type EstadoReporte = 'recibido' | 'devuelto' | 'publicado' | 'rechazado' | 'retirado'
+export type Categoria = { codigo: string; nombre: string; ayuda: string; sensible: boolean }
+export type Pregunta = { id: string; texto: string; tipo: 'texto' | 'numero' | 'si_no' | 'opcion' | 'varias'; opciones?: string[]; obligatoria?: boolean }
+export type Publicacion = {
+  codigo: string; categoria: string; territorio: string; nivel: number; periodo: string; hogares: string; resumen: string; gestion: string
+}
+export type Trabajo = {
+  aviso: string
+  levantamientos: { id: string; nombre: string; descripcion: string; organizacion: string; preguntas: Pregunta[]; categorias: Categoria[] }[]
+}
+export type Sesion = {
+  anonimo: boolean; segundo_factor: boolean; superadministrador: boolean
+  membresias: { organizacion: string; nombre: string; rol: Rol }[]
+}
+export type Levantamiento = {
+  id: string; nombre: string; descripcion: string; categorias: string[]; preguntas: Pregunta[]; activo: boolean; reportes: number; asignados: string[]
+}
+
+export const DESDE: Record<string, string> = {
+  menos_1_mes: 'Menos de un mes', '1_a_6_meses': 'De 1 a 6 meses', '6_a_12_meses': 'De 6 meses a un año', mas_1_anio: 'Más de un año', no_se: 'No sé',
+}
+export const HOGARES: Record<string, string> = {
+  '1_a_10': '1 a 10 hogares', '11_a_50': '11 a 50 hogares', '51_a_200': '51 a 200 hogares', mas_200: 'Más de 200 hogares', no_se: 'No se sabe cuántos hogares',
+}
+export const GESTION_PREVIA: Record<string, string> = { si: 'Sí', no: 'No', no_se: 'No sé' }
+export const GESTION: Record<string, string> = {
+  sin_gestion: 'Sin gestión registrada', enviada: 'Gestión enviada', respondida: 'Con respuesta', en_solucion: 'En solución', resuelta: 'Resuelto', negada: 'Gestión negada',
+}
+export const ESTADO: Record<EstadoReporte, string> = {
+  recibido: 'En revisión', devuelto: 'Necesita corrección', publicado: 'Publicado', rechazado: 'No se publicó', retirado: 'Retirado',
+}

@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /recolectar
+Disallow: /unirse
+Disallow: /organizaciones

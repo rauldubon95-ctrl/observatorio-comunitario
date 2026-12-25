@@ -1,0 +1,31 @@
+// Configuración de la base LOCAL. La de producción se ajusta en el panel de Supabase: vea docs/despliegue.md
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "observatorio-comunitario",
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    // Solo se expone «api». Nunca agregue «privado» ni «public».
+    "schemas": ["api"],
+    "extra_search_path": ["extensions"],
+    "max_rows": 5000
+  },
+  "db": { "port": 54322, "shadow_port": 54320, "major_version": 17, "seed": { "enabled": false } },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:5173",
+    "additional_redirect_urls": [],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "enable_signup": true,
+    // Quien recolecta usa una cuenta anónima: no hay correo ni teléfono que pedir.
+    "enable_anonymous_sign_ins": true,
+    "minimum_password_length": 12,
+    "password_requirements": "letters_digits",
+    // Altos solo aquí, porque las pruebas crean muchas cuentas desde la misma dirección. En producción use 30.
+    "rate_limit": { "anonymous_users": 1000, "sign_in_sign_ups": 1000, "token_verifications": 1000 },
+    // La invitación de un solo uso reemplaza la confirmación por correo.
+    "email": { "enable_signup": true, "enable_confirmations": false },
+    "mfa": { "max_enrolled_factors": 3, "totp": { "enroll_enabled": true, "verify_enabled": true } }
+  }
+}

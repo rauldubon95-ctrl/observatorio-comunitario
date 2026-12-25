@@ -1,0 +1,32 @@
+# Observatorio Comunitario
+
+Registro protegido de problemáticas territoriales. Dirige José Raúl Dubón Huezo, sociólogo; responda en español, de usted, breve y sin inventar datos.
+
+## Reglas que no se rompen
+
+1. **Este repositorio es público.** Nunca escriba aquí datos reales, nombres de comunidades piloto, organizaciones participantes, claves ni análisis de riesgo sobre personas o lugares concretos. Ni en código, ni en pruebas, ni en mensajes de commit.
+2. **Un reporte nunca guarda autor ni hora.** No agregue columnas, registros ni bitácora que lo relacionen con quien recolecta.
+3. **Las tablas no se exponen.** Todo acceso pasa por funciones de `api` que comprueban permisos en la primera línea.
+4. **La base decide, la pantalla ayuda.** Toda validación de seguridad existe en SQL y tiene una prueba que intenta romperla.
+5. **Quien recolecta guarda solo en la bóveda** (`src/lib/boveda.ts`). Nada en `localStorage`.
+6. **Sin terceros:** ni analítica, ni mapas o tipografías externas, ni la clave `sb_secret_`.
+7. Los textos públicos son neutrales: describen el servicio, no opinan sobre gobiernos ni partidos.
+
+## Trabajo diario
+
+```bash
+npm install && npm run base && npm run entorno
+npm run dev
+npm run test:todo          # antes de proponer cualquier cambio
+npm run base:reiniciar     # aplica las migraciones desde cero
+```
+
+- Mientras no haya producción se pueden editar las migraciones existentes. Después, solo agregar nuevas.
+- Una función nueva en `api` necesita: comprobación de permisos, `set search_path = ''`, su línea en `grant execute` y su fila en la matriz de `pruebas/base/permisos.test.ts`.
+- La regla de datos personales vive en dos sitios, `src/lib/privacidad.ts` y `privado.dato_personal`. Cámbielas juntas; una prueba las compara.
+- El territorio se genera con `npm run territorio`. No edite a mano los archivos que produce.
+- Trabaje en una rama y proponga *pull request*. No integre a `main` sin el visto bueno de Raúl.
+
+## Dónde mirar
+
+Arquitectura, seguridad, decisiones y despliegue están en `docs/`. Lo pendiente, en los *Issues*.
