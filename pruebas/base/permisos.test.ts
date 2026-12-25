@@ -67,7 +67,7 @@ describe('lo que nunca debe estar abierto', () => {
   it('de quien recolecta no queda correo, contraseña, dirección ni hora de uso', async () => {
     const id = await idDe(a.recolector)
     expect((await sql.query('select correo, clave, factor, factor_activo from cuentas.usuarios where id = $1', [id])).rows).toEqual([{ correo: null, clave: null, factor: null, factor_activo: false }])
-    const s = async () => (await sql.query(`select s::text, vence = date_trunc('day', vence) dia from cuentas.sesiones s where usuario = $1`, [id])).rows
+    const s = async () => (await sql.query(`select s::text, vence = date_trunc('day', vence, 'America/El_Salvador') dia from cuentas.sesiones s where usuario = $1`, [id])).rows
     const antes = await s()
     await rpc(a.recolector, 'mi_trabajo')
     expect(await s()).toEqual(antes)

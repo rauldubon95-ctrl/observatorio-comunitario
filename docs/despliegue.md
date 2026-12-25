@@ -28,7 +28,7 @@ Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](h
 ## 2. Servidor y página
 
 1. En Cloudflare → **Workers & Pages → Create**, conecte este repositorio. Nombre: `observatorio-comunitario`.
-2. Orden de compilación: `npm run build`. Orden de publicación: `npx wrangler deploy`.
+2. Orden de compilación: `npm run build`. Orden de publicación: `npx wrangler deploy`. La primera publicación falla hasta que existan los tres secretos del paso siguiente: agréguelos y repítala.
 3. En **Settings → Variables and Secrets** agregue tres, de tipo **Secret**:
 
    | Nombre | Valor |
