@@ -6,11 +6,11 @@ import { esLocal, LOCAL } from '../../scripts/base.mjs'
 // Se prueba el backend de verdad contra una base de verdad. Solo se sustituye el límite por dirección IP, que es de Cloudflare.
 const url = process.env.URL_BASE || LOCAL
 if (!esLocal(url)) throw new Error('Estas pruebas solo corren contra la base local.')
-export const sql = new pg.Pool({ connectionString: url, max: 4 })
+export const sql = new pg.Pool({ connectionString: url, max: 4, options: '-c timezone=America/El_Salvador' })
 const u = new URL(url)
 u.username = 'puerta'
-/** La misma credencial que usa el servidor publicado. */
-export const puerta = new pg.Pool({ connectionString: u.href, max: 4 })
+/** La misma credencial que usa el servidor publicado. Entra con una zona horaria ajena a propósito: Neon también impone la suya. */
+export const puerta = new pg.Pool({ connectionString: u.href, max: 4, options: '-c timezone=Pacific/Kiritimati' })
 export const cerrar = () => Promise.all([sql.end(), puerta.end()])
 
 export const entorno: Entorno = {
