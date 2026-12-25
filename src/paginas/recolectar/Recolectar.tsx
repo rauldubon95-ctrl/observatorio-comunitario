@@ -22,7 +22,6 @@ export default function Recolectar() {
   useEffect(revisar, [revisar])
 
   const cerrar = useCallback(() => {
-    void actual.current?.cliente.auth.stopAutoRefresh()
     actual.current?.boveda.cerrar()
     setAbierta(undefined)
     revisar()

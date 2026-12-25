@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Aviso, Campo, useAccion } from '../../componentes/ui.tsx'
 import { borrarTodo, Boveda, LARGO_MINIMO } from '../../lib/boveda.ts'
-import { clienteRecolector, llamar } from '../../lib/clientes.ts'
+import { clienteRecolector, unirse } from '../../lib/clientes.ts'
 import { leerCodigo } from '../../lib/folio.ts'
 
 export function Unirse({ codigoInicial, listo }: { codigoInicial: string; listo: (b: Boveda) => void }) {
@@ -20,12 +20,7 @@ export function Unirse({ codigoInicial, listo }: { codigoInicial: string; listo:
       if (clave !== otra) throw new Error('Las dos claves no son iguales.')
       const boveda = await Boveda.crear(clave)
       try {
-        const c = clienteRecolector(boveda)
-        const { error } = await c.auth.signInAnonymously()
-        if (error) throw new Error(error.status === 429 ? 'Se unieron muchas personas desde esta conexión. Espere una hora o use otra red.' : 'No se pudo conectar. Para unirse necesita señal; después podrá trabajar sin ella.')
-        const r = await llamar<{ ok: boolean; motivo?: string }>(c, 'canjear_invitacion', { p_codigo: limpio })
-        if (!r.ok) throw new Error(r.motivo)
-        void c.auth.stopAutoRefresh()
+        await unirse(clienteRecolector(boveda), limpio)
         history.replaceState(null, '', '/recolectar')
         listo(boveda)
       } catch (x) {

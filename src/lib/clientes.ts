@@ -1,34 +1,39 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Boveda } from './boveda.ts'
-import { API, CLAVE } from './publico.ts'
+import { ErrorServidor, pedir } from './publico.ts'
+export { ErrorServidor } from './publico.ts'
 
-export type Cliente = SupabaseClient<any, 'api', 'api'>
+/** La ficha de sesión: un número al azar que el servidor entrega y que aquí solo se guarda. */
+export type Cliente = { leer: () => Promise<string | null>; guardar: (ficha: string | null) => Promise<void> }
 
 /** Personal de organizaciones: la sesión termina al cerrar la pestaña. */
-let personal: Cliente | undefined
-export const clientePersonal = (): Cliente =>
-  (personal ??= createClient(API, CLAVE, { db: { schema: 'api' }, auth: { storage: sessionStorage, storageKey: 'personal', detectSessionInUrl: false } }))
-
-/** Quien recolecta: la sesión vive cifrada dentro de la bóveda del teléfono. */
-export const clienteRecolector = (boveda: Boveda): Cliente =>
-  createClient(API, CLAVE, {
-    db: { schema: 'api' },
-    auth: {
-      storageKey: 'sesion', detectSessionInUrl: false,
-      storage: {
-        getItem: async (k) => (await boveda.leer<string>(k)) ?? null,
-        setItem: (k, v) => boveda.escribir(k, v),
-        removeItem: (k) => boveda.quitar(k),
-      },
-    },
-  })
-
-export class ErrorServidor extends Error {
-  constructor(mensaje: string, readonly pista: string | null) { super(mensaje) }
+const personal: Cliente = {
+  leer: async () => sessionStorage.getItem('ficha'),
+  guardar: async (f) => (f ? sessionStorage.setItem('ficha', f) : sessionStorage.removeItem('ficha')),
 }
+export const clientePersonal = (): Cliente => personal
 
-export async function llamar<T = unknown>(c: Cliente, funcion: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await c.rpc(funcion, args)
-  if (error) throw error.hint ? new ErrorServidor(error.message, error.hint) : new ErrorServidor('No se pudo conectar. Revise su señal e intente de nuevo.', null)
-  return data as T
+/** Quien recolecta: la ficha vive cifrada dentro de la bóveda del teléfono. */
+export const clienteRecolector = (boveda: Boveda): Cliente => ({
+  leer: async () => (await boveda.leer<string>('sesion')) ?? null,
+  guardar: async (f) => { await (f ? boveda.escribir('sesion', f) : boveda.quitar('sesion')) },
+})
+
+export const llamar = async <T = unknown>(c: Cliente, funcion: string, args: Record<string, unknown> = {}): Promise<T> =>
+  pedir<T>(funcion, args, await c.leer())
+
+type Acceso = { ficha: string }
+const abrir = async (c: Cliente, accion: string, datos: Record<string, unknown>) => {
+  const { ficha } = await pedir<Acceso>(`cuenta/${accion}`, datos, await c.leer())
+  await c.guardar(ficha)
+}
+export const crearCuenta = (c: Cliente, correo: string, clave: string, codigo: string) => abrir(c, 'crear', { correo, clave, codigo })
+export const entrar = (c: Cliente, correo: string, clave: string) => abrir(c, 'entrar', { correo, clave })
+export const unirse = (c: Cliente, codigo: string) => abrir(c, 'unirse', { codigo })
+export const confirmarFactor = (c: Cliente, codigo: string) => abrir(c, 'confirmar', { codigo })
+export const iniciarFactor = (c: Cliente) => llamar<{ activo: true } | { activo: false; secreto: string; correo: string }>(c, 'cuenta/factor')
+
+/** Cierra la sesión en el servidor y la olvida aquí, haya señal o no. */
+export async function salir(c: Cliente): Promise<void> {
+  await llamar(c, 'cuenta/salir').catch((e) => { if (!(e instanceof ErrorServidor)) throw e })
+  await c.guardar(null)
 }

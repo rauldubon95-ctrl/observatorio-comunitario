@@ -23,14 +23,19 @@ jobs:
   base-y-recorrido:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      base:
+        image: postgres:17-alpine
+        env: { POSTGRES_HOST_AUTH_METHOD: trust, POSTGRES_DB: observatorio }
+        ports: ["127.0.0.1:5433:5432"]
+        options: --health-cmd "pg_isready -U postgres -d observatorio" --health-interval 2s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npm run base > /dev/null
-      - run: npm run entorno
+      - run: node scripts/migrar.mjs
       - run: npm run test:base
       - run: npm run build
       - run: npx playwright install --with-deps chromium

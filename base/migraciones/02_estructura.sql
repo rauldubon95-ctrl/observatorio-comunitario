@@ -1,14 +1,9 @@
 -- Observatorio Comunitario: estructura.
--- Regla de diseño: el esquema «privado» no se expone por la API. Todo acceso pasa por
--- funciones del esquema «api», que revisan permisos una por una.
+-- Regla de diseño: nadie lee las tablas. Todo acceso pasa por funciones del esquema «api»,
+-- que revisan permisos una por una.
 
-create extension if not exists pgcrypto with schema extensions;
-
-create schema privado;
 create schema api;
-
-comment on schema privado is 'Tablas internas. Nunca debe aparecer en la lista de esquemas expuestos.';
-comment on schema api is 'Única puerta de entrada: solo funciones, sin tablas.';
+comment on schema api is 'Lo que la aplicación puede pedir: solo funciones, sin tablas.';
 
 create type privado.rol as enum ('administrador', 'moderador', 'recolector');
 create type privado.estado_reporte as enum ('recibido', 'devuelto', 'publicado', 'rechazado', 'retirado');
@@ -48,20 +43,20 @@ create table privado.organizaciones (
 
 -- Quienes administran la plataforma. No pertenecen a ninguna organización y no ven reportes sin publicar.
 create table privado.superadministradores (
-  usuario uuid primary key references auth.users (id) on delete cascade,
+  usuario uuid primary key references cuentas.usuarios (id) on delete cascade,
   creado date not null default current_date
 );
 
 -- Solo administradores y moderadores dan su nombre. Quien recolecta nunca aparece aquí.
 create table privado.personal (
-  usuario uuid primary key references auth.users (id) on delete cascade,
+  usuario uuid primary key references cuentas.usuarios (id) on delete cascade,
   nombre text not null check (length(nombre) between 3 and 120),
   cargo text check (length(cargo) <= 120)
 );
 
 create table privado.membresias (
   id uuid primary key default gen_random_uuid(),
-  usuario uuid not null references auth.users (id) on delete cascade,
+  usuario uuid not null references cuentas.usuarios (id) on delete cascade,
   organizacion uuid not null references privado.organizaciones (id) on delete cascade,
   rol privado.rol not null,
   etiqueta text not null check (length(etiqueta) between 1 and 60),
@@ -80,7 +75,7 @@ create table privado.invitaciones (
   vence timestamptz not null,
   usada boolean not null default false,
   revocada boolean not null default false,
-  creada_por uuid references auth.users (id) on delete set null
+  creada_por uuid references cuentas.usuarios (id) on delete set null
 );
 create index on privado.invitaciones (organizacion);
 create index on privado.invitaciones (creada_por);
@@ -142,7 +137,7 @@ create table privado.revisiones (
   id bigint generated always as identity primary key,
   reporte uuid not null references privado.reportes (id) on delete cascade,
   ronda smallint not null,
-  revisor uuid references auth.users (id) on delete set null,
+  revisor uuid references cuentas.usuarios (id) on delete set null,
   decision text not null check (decision in ('aprueba', 'devuelve', 'rechaza')),
   nota text check (length(nota) <= 600),
   fecha timestamptz not null default now()
@@ -216,8 +211,8 @@ insert into privado.mantenimientos default values;
 do $$
 declare t record;
 begin
-  for t in select tablename from pg_tables where schemaname = 'privado' loop
-    execute format('alter table privado.%I enable row level security', t.tablename);
+  for t in select schemaname, tablename from pg_tables where schemaname in ('privado', 'cuentas') loop
+    execute format('alter table %I.%I enable row level security', t.schemaname, t.tablename);
   end loop;
 end $$;
 

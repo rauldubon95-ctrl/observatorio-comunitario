@@ -1,18 +1,31 @@
-import { execFileSync } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import pg from 'pg'
+import { atender, type Entorno } from '../../servidor/nucleo.ts'
+import { esLocal, LOCAL } from '../../scripts/base.mjs'
 
-const estado = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-export const URL_API: string = estado.API_URL
-export const CLAVE_PUBLICA: string = estado.PUBLISHABLE_KEY
-if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(URL_API)) throw new Error('Estas pruebas solo corren contra la base local.')
+// Se prueba el backend de verdad contra una base de verdad. Solo se sustituye el límite por dirección IP, que es de Cloudflare.
+const url = process.env.URL_BASE || LOCAL
+if (!esLocal(url)) throw new Error('Estas pruebas solo corren contra la base local.')
+export const sql = new pg.Pool({ connectionString: url, max: 4 })
+const u = new URL(url)
+u.username = 'puerta'
+/** La misma credencial que usa el servidor publicado. */
+export const puerta = new pg.Pool({ connectionString: u.href, max: 4 })
+export const cerrar = () => Promise.all([sql.end(), puerta.end()])
 
-export const sql = new pg.Pool({ connectionString: estado.DB_URL, max: 4 })
-export type Cliente = SupabaseClient<any, 'api', 'api'>
+export const entorno: Entorno = {
+  consultar: async (f, v) => (await puerta.query({ text: `select puerta.${f}(${v.map((_, i) => `$${i + 1}::text`).join(', ')})`, values: v, rowMode: 'array' })).rows[0]![0],
+  permitir: async () => true, pimienta: randomBytes(32).toString('hex'), llave: randomBytes(32).toString('hex'),
+}
+export type Cliente = { ficha: string | null }
+export const cliente = (ficha: string | null = null): Cliente => ({ ficha })
 
-export const cliente = (): Cliente =>
-  createClient(URL_API, CLAVE_PUBLICA, { db: { schema: 'api' }, auth: { persistSession: false, autoRefreshToken: false, storageKey: randomBytes(6).toString('hex') } })
+export async function pedir(c: Cliente, accion: string, datos: unknown = {}, cambios: RequestInit = {}, e = entorno) {
+  const r = await atender(new Request(`https://observatorio.prueba/api/${accion}`, {
+    method: 'POST', body: JSON.stringify(datos), headers: { 'Content-Type': 'application/json', ...(c.ficha ? { Authorization: `Bearer ${c.ficha}` } : {}) }, ...cambios,
+  }), e)
+  return { status: r.status, cuerpo: await r.json() as any, cabeceras: r.headers }
+}
 
 export function totp(secreto: string, momento = Date.now()): string {
   const letras = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -25,36 +38,43 @@ export function totp(secreto: string, momento = Date.now()): string {
   return String((h.readUInt32BE(i) & 0x7fffffff) % 1_000_000).padStart(6, '0')
 }
 
+/** Llama y, si se niega, lanza el mensaje que vería la persona. */
 export async function rpc<T = any>(c: Cliente, f: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await c.rpc(f, args)
-  if (error) throw Object.assign(new Error(error.message), { hint: error.hint, code: error.code })
-  return data as T
+  const { status, cuerpo } = await pedir(c, f, args)
+  if (status !== 200) throw Object.assign(new Error(cuerpo.mensaje), { hint: cuerpo.pista, status })
+  return cuerpo as T
 }
 
 /** Devuelve el error de la llamada, o null si se permitió. */
 export async function fallo(c: Cliente, f: string, args: Record<string, unknown> = {}) {
-  const { error, status } = await c.rpc(f, args)
-  return error ? { status, hint: error.hint, message: error.message, code: error.code } : null
+  const { status, cuerpo } = await pedir(c, f, args)
+  return status === 200 ? null : { status, hint: cuerpo.pista as string | null, message: cuerpo.mensaje as string }
 }
 
-/** Cuenta de personal con correo. Con `factor` queda confirmada con segundo factor. */
-export async function cuenta(factor = true): Promise<Cliente> {
-  const c = cliente()
-  const azar = () => `a1${randomBytes(12).toString('hex')}`
-  const { error } = await c.auth.signUp({ email: `${azar()}@ejemplo.org`, password: azar() })
-  if (error) throw error
+export const correoNuevo = () => `a${randomBytes(8).toString('hex')}@ejemplo.org`
+export const claveNueva = () => `a1${randomBytes(12).toString('hex')}`
+export async function acceder(accion: 'crear' | 'entrar' | 'unirse' | 'confirmar', datos: Record<string, unknown>, c = cliente()): Promise<Cliente> {
+  c.ficha = (await rpc<{ ficha: string }>(c, `cuenta/${accion}`, datos)).ficha
+  return c
+}
+export const codigoDeAcceso = async (correo: string, quitar = false): Promise<string> =>
+  (await sql.query('select privado.codigo_de_acceso($1, $2) c', [correo, quitar])).rows[0].c
+
+/** Cuenta de personal sin organización. Con `factor` queda confirmada con segundo factor. */
+export async function cuenta(factor = true, correo = correoNuevo(), clave = claveNueva()): Promise<Cliente> {
+  await sql.query('insert into cuentas.usuarios (correo) values ($1)', [correo])
+  const c = await acceder('crear', { correo, clave, codigo: await codigoDeAcceso(correo) })
   if (factor) await activarFactor(c)
   return c
 }
 
-export async function activarFactor(c: Cliente) {
-  const alta = await c.auth.mfa.enroll({ factorType: 'totp' })
-  if (alta.error) throw alta.error
-  const v = await c.auth.mfa.challengeAndVerify({ factorId: alta.data.id, code: totp(alta.data.totp.secret) })
-  if (v.error) throw v.error
+export async function activarFactor(c: Cliente): Promise<string> {
+  const { secreto } = await rpc(c, 'cuenta/factor')
+  await acceder('confirmar', { codigo: totp(secreto) }, c)
+  return secreto
 }
 
-export const idDe = async (c: Cliente) => (await c.auth.getUser()).data.user!.id
+export const idDe = async (c: Cliente): Promise<string> => (await sql.query('select usuario from cuentas.sesiones where huella = cuentas.huella_ficha($1)', [c.ficha])).rows[0].usuario
 
 export async function superadministrador(): Promise<Cliente> {
   const c = await cuenta()
@@ -62,19 +82,19 @@ export async function superadministrador(): Promise<Cliente> {
   return c
 }
 
-export async function recolector(codigo: string): Promise<Cliente> {
-  const c = cliente()
-  const { error } = await c.auth.signInAnonymously()
-  if (error) throw error
-  const r = await rpc(c, 'canjear_invitacion', { p_codigo: codigo })
-  if (!r.ok) throw new Error(r.motivo)
-  return c
+export const recolector = (codigo: string) => acceder('unirse', { codigo })
+
+/** Cuenta anónima que no pertenece a ninguna organización: la aplicación no las crea, pero se prueba que no puedan nada. */
+export async function anonimo(): Promise<Cliente> {
+  const id = (await sql.query('insert into cuentas.usuarios default values returning id')).rows[0].id
+  return cliente((await sql.query('select cuentas.abrir_sesion($1, false) f', [id])).rows[0].f)
 }
 
 export async function personal(codigo: string, nombre: string, factor = true): Promise<Cliente> {
-  const c = await cuenta(factor)
+  const c = await acceder('crear', { correo: correoNuevo(), clave: claveNueva(), codigo })
   const r = await rpc(c, 'canjear_invitacion', { p_codigo: codigo, p_nombre: nombre })
   if (!r.ok) throw new Error(r.motivo)
+  if (factor) await activarFactor(c)
   return c
 }
 

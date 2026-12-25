@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { activarFactor, cliente, cuenta, fallo, folio, idReporte, organizacion, personal, recolector, reporte, rpc, sql, superadministrador, URL_API, CLAVE_PUBLICA, type Cliente, type Organizacion } from './ayuda.ts'
+import { activarFactor, anonimo, cerrar, cliente, cuenta, fallo, folio, idDe, idReporte, organizacion, personal, puerta, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
 
 let plataforma: Cliente, a: Organizacion, b: Organizacion, visita: Cliente, sinRol: Cliente, anonimoSinRol: Cliente
 let pendiente: string
@@ -10,54 +10,70 @@ beforeAll(async () => {
   b = await organizacion(plataforma)
   visita = cliente()
   sinRol = await cuenta()
-  anonimoSinRol = cliente()
-  await anonimoSinRol.auth.signInAnonymously()
+  anonimoSinRol = await anonimo()
   const r = reporte(a)
   await rpc(a.recolector, 'enviar_reporte', { p: r })
   pendiente = await idReporte(r.folio)
 })
-afterAll(() => sql.end())
+afterAll(cerrar)
 
 const NULO = '00000000-0000-0000-0000-000000000000'
 
 describe('lo que nunca debe estar abierto', () => {
-  it('las tablas internas no existen para la API', async () => {
-    for (const esquema of ['privado', 'public', 'auth']) {
-      const r = await fetch(`${URL_API}/rest/v1/reportes?select=*`, { headers: { apikey: CLAVE_PUBLICA, 'Accept-Profile': esquema } })
-      expect(r.status).toBeGreaterThanOrEqual(400)
-    }
-    expect((await fetch(`${URL_API}/rest/v1/reportes`, { headers: { apikey: CLAVE_PUBLICA, 'Accept-Profile': 'api' } })).status).toBe(404)
+  it('el servidor solo puede ejecutar ocho funciones y no alcanza ninguna tabla', async () => {
+    const f = await sql.query(`select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('api', 'privado', 'cuentas', 'puerta', 'extensions') and has_schema_privilege('puerta', n.oid, 'usage') and has_function_privilege('puerta', p.oid, 'execute') order by 1`)
+    expect(f.rows.map((x) => x.f)).toEqual(['confirmar_factor', 'crear_cuenta', 'entrar', 'iniciar_factor', 'latido', 'llamar', 'salir', 'unirse'].map((x) => `puerta.${x}`))
+    const t = await sql.query(`select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and c.relkind in ('r', 'v', 'm', 'p', 'S') and has_table_privilege('puerta', c.oid, 'select, insert, update, delete, truncate')`)
+    expect(t.rows).toEqual([])
+    expect((await sql.query(`select rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication from pg_roles where rolname = 'puerta'`)).rows[0]).toEqual({ rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolbypassrls: false, rolreplication: false })
+    expect((await sql.query(`select 1 from pg_auth_members where member = 'puerta'::regrole`)).rows).toEqual([])
   })
-  it('ningún rol público tiene permisos sobre el esquema interno', async () => {
-    const r = await sql.query(`
-      select n.nspname, c.relname, r.rolname from pg_class c join pg_namespace n on n.oid = c.relnamespace, pg_roles r
-      where n.nspname in ('privado', 'api') and c.relkind in ('r', 'v', 'm') and r.rolname in ('anon', 'authenticated', 'service_role')
-        and has_table_privilege(r.oid, c.oid, 'select, insert, update, delete, truncate')
-      union all
-      select n.nspname, p.proname, r.rolname from pg_proc p join pg_namespace n on n.oid = p.pronamespace, pg_roles r
-      where n.nspname = 'privado' and r.rolname in ('anon', 'authenticated', 'service_role') and has_function_privilege(r.oid, p.oid, 'execute')
-      union all
-      select 'privado', 'usage', r.rolname from pg_roles r where r.rolname in ('anon', 'authenticated') and has_schema_privilege(r.oid, 'privado', 'usage')`)
-    expect(r.rows).toEqual([])
+  it('con la credencial del servidor robada no se lee ni se suplanta a nadie', async () => {
+    const admin = await idDe(a.admin)
+    for (const q of ['select * from privado.reportes', 'select * from cuentas.usuarios', 'select * from cuentas.sesiones', 'select * from public.migraciones',
+      `select api.bandeja('${a.id}')`, `select cuentas.abrir_sesion('${admin}', true)`, `select privado.codigo_de_acceso('x@y.org')`, 'create table public.x (y int)', 'create schema x', 'create temp table x (y int)'])
+      await expect(puerta.query(q), q).rejects.toThrow(/permission denied/)
+    // Fijar la identidad a mano no sirve: la puerta siempre la reescribe.
+    const db = await puerta.connect()
+    try {
+      await db.query(`select set_config('observatorio.usuario', $1, false), set_config('observatorio.factor', 'si', false)`, [admin])
+      await expect(db.query(`select puerta.llamar(null, 'bandeja', $1)`, [JSON.stringify({ p_organizacion: a.id })])).rejects.toMatchObject({ code: 'PT401' })
+      await expect(db.query(`select puerta.llamar($2, 'bandeja', $1)`, [JSON.stringify({ p_organizacion: a.id }), a.recolector.ficha])).rejects.toMatchObject({ code: 'PT403' })
+    } finally { db.release(true) }
   })
   it('todas las tablas internas tienen RLS activo y ninguna política', async () => {
-    const r = await sql.query(`select c.relname from pg_class c where c.relnamespace = 'privado'::regnamespace and c.relkind = 'r' and not c.relrowsecurity`)
+    const r = await sql.query(`select c.relname from pg_class c where c.relnamespace in ('privado'::regnamespace, 'cuentas'::regnamespace) and c.relkind = 'r' and not c.relrowsecurity`)
     expect(r.rows).toEqual([])
-    expect((await sql.query(`select * from pg_policies where schemaname = 'privado'`)).rows).toEqual([])
+    expect((await sql.query(`select * from pg_policies where schemaname in ('privado', 'cuentas')`)).rows).toEqual([])
   })
   it('toda función de la API fija su ruta de búsqueda', async () => {
-    const r = await sql.query(`select proname from pg_proc where pronamespace in ('api'::regnamespace, 'privado'::regnamespace)
+    const r = await sql.query(`select proname from pg_proc where pronamespace in ('api'::regnamespace, 'privado'::regnamespace, 'cuentas'::regnamespace, 'puerta'::regnamespace)
       and not coalesce(proconfig::text, '') like '%search_path=%'`)
     expect(r.rows).toEqual([])
   })
-  it('una visita solo puede ejecutar las cinco funciones públicas', async () => {
-    const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace and has_function_privilege('anon', oid, 'execute') order by 1`)
-    expect(r.rows.map((x) => x.proname)).toEqual(['categorias', 'enviar_solicitud', 'gestiones_publicas', 'latido', 'mapa_publico'])
+  it('una visita solo puede pedir las cuatro funciones públicas', async () => {
+    const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace order by 1`)
+    const abiertas = []
+    for (const { proname } of r.rows) if ((await fallo(visita, proname))?.status !== 401) abiertas.push(proname)
+    expect(abiertas).toEqual(['categorias', 'enviar_solicitud', 'gestiones_publicas', 'mapa_publico'])
   })
   it('un reporte no guarda autor ni hora', async () => {
     const r = await sql.query(`select column_name, data_type from information_schema.columns where table_schema = 'privado' and table_name = 'reportes'`)
     expect(r.rows.filter((c) => /usuario|autor|membresia|creado_por|^ip$/.test(c.column_name))).toEqual([])
     expect(r.rows.filter((c) => /timestamp|time/.test(c.data_type))).toEqual([])
+  })
+  it('de quien recolecta no queda correo, contraseña, dirección ni hora de uso', async () => {
+    const id = await idDe(a.recolector)
+    expect((await sql.query('select correo, clave, factor, factor_activo from cuentas.usuarios where id = $1', [id])).rows).toEqual([{ correo: null, clave: null, factor: null, factor_activo: false }])
+    const s = async () => (await sql.query(`select s::text, vence = date_trunc('day', vence) dia from cuentas.sesiones s where usuario = $1`, [id])).rows
+    const antes = await s()
+    await rpc(a.recolector, 'mi_trabajo')
+    expect(await s()).toEqual(antes)
+    expect(antes[0].dia).toBe(true)
+    const c = await sql.query(`select column_name from information_schema.columns where table_schema = 'cuentas'`)
+    expect(c.rows.filter((x) => /ip|direccion|agente|equipo|ultim/.test(x.column_name))).toEqual([])
   })
 })
 
@@ -149,20 +165,25 @@ describe('invitaciones', () => {
     await expect(personal(otro, 'Persona X', false)).rejects.toThrow('recolectar')
   })
   it('después de diez intentos fallidos se bloquea', async () => {
-    const c = cliente()
-    await c.auth.signInAnonymously()
+    const c = await cuenta(false)
     for (let i = 0; i < 10; i++) expect((await rpc(c, 'canjear_invitacion', { p_codigo: folio().slice(0, 20) })).ok).toBe(false)
     expect((await fallo(c, 'canjear_invitacion', { p_codigo: 'X' }))?.status).toBe(429)
+  })
+  it('un código que no sirve no deja ninguna cuenta', async () => {
+    const n = async () => (await sql.query('select count(*)::int n from cuentas.usuarios')).rows[0].n
+    const antes = await n()
+    await expect(recolector(folio().slice(0, 20))).rejects.toThrow('no es válido')
+    expect(await n()).toBe(antes)
   })
 })
 
 describe('bajas y suspensiones', () => {
   it('dar de baja a un recolector borra su cuenta y corta el acceso de inmediato', async () => {
     const c = await recolector(await rpc(a.admin, 'crear_invitacion', { p_organizacion: a.id, p_rol: 'recolector', p_etiqueta: 'Temporal' }))
-    const id = (await c.auth.getUser()).data.user!.id
+    const id = await idDe(c)
     const equipo = await rpc(a.admin, 'equipo', { p_organizacion: a.id })
     await rpc(a.admin, 'dar_de_baja', { p_membresia: equipo.miembros.find((m: any) => m.etiqueta === 'Temporal').id })
-    expect((await sql.query('select 1 from auth.users where id = $1 union all select 1 from auth.sessions where user_id = $1', [id])).rows).toEqual([])
+    expect((await sql.query('select 1 from cuentas.usuarios where id = $1 union all select 1 from cuentas.sesiones where usuario = $1', [id])).rows).toEqual([])
     expect((await fallo(c, 'enviar_reporte', { p: reporte(a) }))?.status).toBe(401)
   })
   it('un administrador no puede dar de baja a otro administrador ni a gente de otra organización', async () => {

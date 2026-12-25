@@ -33,7 +33,7 @@ flowchart LR
 - **El mapa no señala.** Si una zona tiene menos de tres publicaciones, se muestra la zona mayor.
 - **Temas sensibles** (tierra, ambiente, convivencia): sin ubicación ni foto, dos revisiones y detalle máximo de municipio.
 - **Sin terceros mirando.** Mapa y tipografía propios; no hay analítica ni rastreadores.
-- **La seguridad vive en la base de datos,** no en la pantalla, y se prueba contra una base real en cada cambio.
+- **La seguridad vive en la base de datos,** no en la pantalla ni en el servidor, y se prueba contra una base real en cada cambio.
 
 ## Probarlo en su computadora
 
@@ -42,15 +42,14 @@ Necesita [Node.js 22](https://nodejs.org) y [Docker Desktop](https://www.docker.
 ```bash
 npm install
 npm run base        # enciende una base de datos local
-npm run entorno     # conecta la aplicación con esa base
 npm run ejemplo     # opcional: 90 publicaciones inventadas
 npm run dev         # abre http://localhost:5173
 ```
 
-Para ver el panel de la plataforma, cree una cuenta en `/organizaciones` y nómbrela:
+Para ver el panel de la plataforma, pida un código y úselo en **Organizaciones → Tengo un código**:
 
 ```bash
-docker exec -it supabase_db_observatorio-comunitario psql -U postgres -c "select privado.nombrar_superadministrador('su@correo.org')"
+docker compose exec base psql -U postgres observatorio -c "select privado.nombrar_superadministrador('su@correo.org')"
 ```
 
 ## Pruebas
@@ -62,8 +61,8 @@ npm run test:todo
 | Grupo | Qué comprueba |
 | --- | --- |
 | `npm test` | Datos personales, limpieza de fotos, cifrado del teléfono, envío sin señal, territorio |
-| `npm run test:base` | Cada rol contra cada función, límites, publicación, borrado y respaldo, contra Supabase real |
-| `npm run test:recorrido` | De la invitación al mapa en pantalla de teléfono, con accesibilidad y sin señal |
+| `npm run test:base` | El backend completo: cuentas, segundo factor, cada rol contra cada función, límites, publicación, borrado y respaldo, contra PostgreSQL real |
+| `npm run test:recorrido` | El mismo servidor que se publica, de la invitación al mapa en pantalla de teléfono, con accesibilidad y sin señal |
 
 ## Documentación
 

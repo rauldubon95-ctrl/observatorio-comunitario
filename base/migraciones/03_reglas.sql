@@ -9,32 +9,24 @@ end $$;
 create function privado.aviso_vigente() returns text language sql immutable set search_path = '' as $$ select '2026-12'::text $$;
 create function privado.minimo_por_zona() returns int language sql immutable set search_path = '' as $$ select 3 $$;
 
-create function privado.es_anonimo() returns boolean language sql stable set search_path = '' as
-$$ select coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) $$;
-
-create function privado.tiene_segundo_factor() returns boolean language sql stable set search_path = '' as
-$$ select coalesce(auth.jwt() ->> 'aal', '') = 'aal2' $$;
-
 create function privado.exigir_sesion() returns uuid language plpgsql stable set search_path = '' as $$
 begin
-  -- Se comprueba contra la tabla: una cuenta borrada deja de servir aunque su credencial no haya vencido.
-  if auth.uid() is null or not exists (select 1 from auth.users u where u.id = auth.uid()) then
-    perform privado.fallar('Necesita iniciar sesión.', 'sin_sesion', 'PT401');
-  end if;
-  return auth.uid();
+  -- Borrar una cuenta borra sus sesiones: deja de servir de inmediato.
+  if cuentas.yo() is null then perform privado.fallar('Necesita iniciar sesión.', 'sin_sesion', 'PT401'); end if;
+  return cuentas.yo();
 end $$;
 
 create function privado.exigir_personal(p_organizacion uuid, p_roles privado.rol[]) returns uuid
 language plpgsql stable set search_path = '' as $$
 declare v uuid := privado.exigir_sesion();
 begin
-  if privado.es_anonimo() or not exists (
+  if cuentas.es_anonimo() or not exists (
     select 1 from privado.membresias m join privado.organizaciones o on o.id = m.organizacion
     where m.usuario = v and m.organizacion = p_organizacion and m.activa and o.activa and m.rol = any (p_roles)
   ) then
     perform privado.fallar('No tiene permiso para esta acción.', 'sin_permiso', 'PT403');
   end if;
-  if not privado.tiene_segundo_factor() then
+  if not cuentas.con_factor() then
     perform privado.fallar('Confirme su segundo factor para continuar.', 'falta_segundo_factor', 'PT403');
   end if;
   return v;
@@ -44,10 +36,10 @@ create function privado.exigir_superadministrador() returns uuid
 language plpgsql stable set search_path = '' as $$
 declare v uuid := privado.exigir_sesion();
 begin
-  if privado.es_anonimo() or not exists (select 1 from privado.superadministradores s where s.usuario = v) then
+  if cuentas.es_anonimo() or not exists (select 1 from privado.superadministradores s where s.usuario = v) then
     perform privado.fallar('No tiene permiso para esta acción.', 'sin_permiso', 'PT403');
   end if;
-  if not privado.tiene_segundo_factor() then
+  if not cuentas.con_factor() then
     perform privado.fallar('Confirme su segundo factor para continuar.', 'falta_segundo_factor', 'PT403');
   end if;
   return v;
@@ -69,7 +61,7 @@ end $$;
 create function privado.registrar(p_organizacion uuid, p_accion text, p_objeto text default null, p_detalle jsonb default '{}')
 returns void language sql set search_path = '' as $$
   insert into privado.bitacora (actor, organizacion, accion, objeto, detalle)
-  values (auth.uid(), p_organizacion, p_accion, p_objeto, p_detalle)
+  values (cuentas.yo(), p_organizacion, p_accion, p_objeto, p_detalle)
 $$;
 
 create function privado.bitacora_intocable() returns trigger language plpgsql set search_path = '' as $$
@@ -241,11 +233,10 @@ begin
   delete from privado.reportes where estado in ('rechazado', 'retirado') and cerrado < current_date - 90;
   update privado.reportes set foto = null, latitud = null, longitud = null
     where estado = 'publicado' and cerrado < current_date - 90 and (foto is not null or latitud is not null);
-  -- Cuentas anónimas que nunca llegaron a usar una invitación.
-  delete from auth.users u where u.is_anonymous and u.created_at < now() - interval '1 day'
-    and not exists (select 1 from privado.membresias m where m.usuario = u.id);
+  delete from cuentas.sesiones where vence < now();
+  delete from cuentas.accesos where vence < now();
   -- Cuentas con correo que en una semana no usaron ninguna invitación.
-  delete from auth.users u where not u.is_anonymous and u.created_at < now() - interval '7 days'
+  delete from cuentas.usuarios u where u.correo is not null and u.creado < current_date - 7
     and not exists (select 1 from privado.membresias m where m.usuario = u.id)
     and not exists (select 1 from privado.superadministradores s where s.usuario = u.id)
     and not exists (select 1 from privado.personal p where p.usuario = u.id);

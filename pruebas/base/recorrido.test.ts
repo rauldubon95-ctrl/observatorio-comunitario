@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { datoPersonal } from '../../src/lib/privacidad.ts'
-import { cliente, fallo, folio, idReporte, organizacion, personal, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
+import { cerrar, cliente, cuenta, entorno, fallo, folio, idDe, idReporte, organizacion, personal, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
 
 let plataforma: Cliente, o: Organizacion, otra: Organizacion
 const visita = cliente()
@@ -12,7 +12,7 @@ beforeAll(async () => {
   o = await organizacion(plataforma)
   otra = await organizacion(plataforma)
 })
-afterAll(() => sql.end())
+afterAll(cerrar)
 
 const jpeg = (extra: number[] = []) => {
   const seg = (m: number, n: number) => [0xff, m, 0, n + 2, ...Array(n).fill(7)]
@@ -172,17 +172,18 @@ describe('limpieza', () => {
     await rpc(o.recolector, 'enviar_reporte', { p: viejo })
     const id = await idReporte(viejo.folio)
     await rpc(o.moderador, 'decidir_reporte', { p_id: id, p_decision: 'rechaza', p_nota: 'Duplicado' })
-    const suelta = cliente()
-    const uid = (await suelta.auth.signInAnonymously()).data.user!.id
+    const uid = await idDe(await cuenta(false)), vencida = await cuenta(false)
+    await sql.query(`update cuentas.sesiones set vence = now() - interval '1 minute' where usuario = $1`, [await idDe(vencida)])
     await sql.query('update privado.reportes set cerrado = current_date - 91 where id = any($1)', [[id, publicado.id]])
-    await sql.query(`update auth.users set created_at = now() - interval '2 days' where id = $1`, [uid])
+    await sql.query('update cuentas.usuarios set creado = current_date - 8 where id = $1', [uid])
     await sql.query(`update privado.uso set ventana = ventana - interval '3 days'`)
     await sql.query(`update privado.mantenimientos set ultimo = '2000-01-01'`)
-    expect(await rpc(visita, 'latido')).toEqual({ ok: true })
+    await entorno.consultar('latido', [])
     expect(await idReporte(viejo.folio)).toBeUndefined()
     const p = (await sql.query('select foto, latitud from privado.reportes where id = $1', [publicado.id])).rows[0]
     expect(p).toEqual({ foto: null, latitud: null })
-    expect((await sql.query('select 1 from auth.users where id = $1', [uid])).rows).toEqual([])
+    expect((await sql.query('select 1 from cuentas.usuarios where id = $1', [uid])).rows).toEqual([])
+    expect((await sql.query('select 1 from cuentas.sesiones where vence < now()')).rows).toEqual([])
     expect((await sql.query('select 1 from privado.uso')).rows).toEqual([])
   })
 })

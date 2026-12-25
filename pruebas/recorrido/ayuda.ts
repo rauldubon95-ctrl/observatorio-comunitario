@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
-export { cuenta, sql, totp } from '../base/ayuda.ts'
+export { cerrar, sql, totp } from '../base/ayuda.ts'
 
 export async function sinBarreras(pagina: Page) {
   const r = await new AxeBuilder({ page: pagina }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()

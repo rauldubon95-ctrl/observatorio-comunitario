@@ -58,7 +58,7 @@ writeFileSync('public/geo/sv.json', JSON.stringify(topo))
 // 3. Migración
 const q = (v) => (v === null ? 'null' : `'${v.replace(/'/g, "''")}'`)
 writeFileSync(
-  'supabase/migrations/20261225000400_territorio_sv.sql',
+  'base/migraciones/05_territorio_sv.sql',
   `-- Generado por scripts/territorio/construir.mjs. No editar a mano.\ninsert into privado.territorios (codigo, pais, nombre, nivel, padre) values\n${territorios
     .map((t) => `(${q(t.codigo)}, 'SV', ${q(t.nombre)}, ${t.nivel}, ${q(t.padre)})`).join(',\n')};\n`,
 )

@@ -33,14 +33,15 @@ export const Privacidad = () => (
       <li>El reporte no guarda quién lo envió ni a qué hora, solo la fecha, el tema, la zona y lo que usted describe.</li>
       <li>La ubicación y la foto son opcionales. En temas de tierra, ambiente y convivencia no se aceptan.</li>
       <li>Al enviar, el contenido se borra de su teléfono. Queda un folio cifrado para saber en qué estado va.</li>
+      <li>Su acceso dura un año. No se anota cuándo lo usa.</li>
       <li>Su organización sabe a quién invitó. Puede pedirle en cualquier momento que borre su acceso, y con eso se borra también su cuenta.</li>
     </ul>
     <h2>Lo que no podemos prometer</h2>
-    <p>Esto no es anonimato total. El proveedor donde se alojan los datos registra la dirección de internet desde la que se conecta. Quien tenga su teléfono y su clave puede ver sus folios. Si cree que corre peligro, no reporte desde su teléfono y hable con su organización.</p>
+    <p>Esto no es anonimato total. Nosotros no guardamos la dirección de internet desde la que se conecta, pero la empresa que transmite el sitio, Cloudflare, sí la ve y puede registrarla. Quien tenga su teléfono y su clave puede ver sus folios. Si cree que corre peligro, no reporte desde su teléfono y hable con su organización.</p>
     <h2>Si usted es personal de una organización</h2>
     <p>Guardamos su nombre, cargo y correo, y una bitácora de lo que hace en el sistema, para que la organización responda por lo que publica.</p>
     <h2>Dónde están los datos y por cuánto tiempo</h2>
-    <p>Se alojan en Supabase, fuera de El Salvador. Las fotos y ubicaciones se borran 90 días después de publicar, y los reportes rechazados o retirados también a los 90 días.</p>
+    <p>Se alojan en Estados Unidos: la base de datos en Neon y el sitio en Cloudflare. Las fotos y ubicaciones se borran 90 días después de publicar, y los reportes rechazados o retirados también a los 90 días.</p>
     <h2>Sus derechos</h2>
     <p>Puede pedir acceso, rectificación, cancelación, oposición, portabilidad, olvido o limitación de sus datos. Se responde en un máximo de 20 días hábiles. <Link to="/solicitud">Hacer una solicitud</Link>.</p>
   </Hoja>

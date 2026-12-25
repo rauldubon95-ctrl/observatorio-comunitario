@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Aviso, mensajeDe } from '../../componentes/ui.tsx'
-import { clientePersonal, llamar } from '../../lib/clientes.ts'
+import { clientePersonal, ErrorServidor, llamar, salir as cerrarSesion } from '../../lib/clientes.ts'
 import type { Sesion } from '../../lib/tipos.ts'
 import { Entrar, Factor, Invitacion } from './Acceso.tsx'
 import { Bitacora, Equipo } from './Equipo.tsx'
@@ -22,21 +22,21 @@ export default function Panel() {
 
   const cargar = useCallback(async () => {
     setError('')
-    const { data } = await c.auth.getSession()
-    if (!data.session) return setSesion(null)
+    if (!(await c.leer())) return setSesion(null)
     try {
       const s = await llamar<Sesion>(c, 'mi_sesion')
       setSesion(s)
       setOrganizacion((o) => o || s.membresias[0]?.organizacion || '')
     } catch (e) {
-      await c.auth.signOut({ scope: 'local' })
+      // Sin señal se conserva la sesión; si el servidor ya no la reconoce, se olvida.
+      if (e instanceof ErrorServidor && e.estado === 401) await c.guardar(null)
       setSesion(null)
       setError(mensajeDe(e))
     }
   }, [c])
   useEffect(() => void cargar(), [cargar])
 
-  const salir = async () => { await c.auth.signOut(); setSesion(null); setVista(undefined); setOrganizacion('') }
+  const salir = async () => { await cerrarSesion(c); setSesion(null); setVista(undefined); setOrganizacion('') }
 
   if (sesion === undefined) return null
   if (sesion === null) return <>{error && <div className="mx-auto max-w-md px-4 pt-6"><Aviso tipo="error">{error}</Aviso></div>}<Entrar c={c} listo={() => void cargar()} /></>

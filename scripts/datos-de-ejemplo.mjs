@@ -1,12 +1,9 @@
 // Llena la base LOCAL con publicaciones inventadas, para ver el mapa con contenido.
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import pg from 'pg'
+import { conectar, esLocal, LOCAL } from './base.mjs'
 
-const e = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-if (!/@(127\.0\.0\.1|localhost):/.test(e.DB_URL)) throw new Error('Solo se permite en la base local.')
-const db = new pg.Client({ connectionString: e.DB_URL })
-await db.connect()
+if (!esLocal(process.env.URL_BASE || LOCAL)) throw new Error('Solo se permite en la base local.')
+const db = await conectar()
 const TEMAS = {
   agua: 'EJEMPLO. El sistema de agua funciona pocas horas a la semana y las familias almacenan en barriles.',
   caminos: 'EJEMPLO. La calle principal queda intransitable en invierno y los buses no entran.',

@@ -4,6 +4,10 @@
 | --- | --- | --- |
 | Los reportes no guardan autor | Ninguna persona ni autoridad puede obtener un dato que no existe | La organización no puede medir a cada recolector ni preguntarle directamente |
 | Quien recolecta usa una cuenta anónima, sin contraseña en el servidor | No hay correo ni teléfono que pedir o filtrar | Si pierde el teléfono, necesita otra invitación |
+| Neon y Cloudflare en lugar de un servicio todo en uno | Proyecto propio sin costo, sin pausa semanal, y control de qué se registra | El inicio de sesión queda a cargo de este proyecto |
+| Permisos en PostgreSQL y no en el servidor | Un error en el servidor no abre la base, y se puede cambiar de proveedor sin reescribirlos | Hay que saber SQL para tocarlos |
+| Sin *cookies*: la ficha va en cada petición | Otro sitio no puede hacer que el navegador actúe por la persona | La ficha vive en la pestaña; la protege la política de contenido |
+| Registros de Cloudflare apagados | Guardarían la dirección IP de cada visita | Diagnosticar una falla es más difícil |
 | Una base real en las pruebas, no una imitación | Los permisos se comprueban igual que en producción | Hace falta Docker para correrlas |
 | Funciones en lugar de tablas expuestas | Una sola puerta que revisar; no depende de no olvidar una política | Cada consulta nueva exige una función |
 | Mapa propio en SVG | No avisa a terceros qué zona se mira, funciona sin señal y pesa menos de 25 KB | No muestra calles ni relieve |

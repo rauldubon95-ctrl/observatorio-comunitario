@@ -1,4 +1,4 @@
--- Puerta de entrada. Cada función se ejecuta con los permisos del dueño y por eso
+-- Lo que la aplicación puede pedir. Cada función se ejecuta con los permisos del dueño y por eso
 -- lo primero que hace es comprobar quién llama.
 
 ------------------------------------------------------------------ público
@@ -54,21 +54,14 @@ begin
   return jsonb_build_object('vence', v_vence);
 end $$;
 
--- Lo llama una tarea diaria: mantiene activo el proyecto gratuito y ejecuta la limpieza.
-create function api.latido() returns jsonb language plpgsql security definer set search_path = '' as $$
-begin
-  perform privado.mantenimiento();
-  return jsonb_build_object('ok', true);
-end $$;
-
 ------------------------------------------------------------------ sesión e invitaciones
 
 create function api.mi_sesion() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare v uuid := privado.exigir_sesion();
 begin
   return jsonb_build_object(
-    'anonimo', privado.es_anonimo(),
-    'segundo_factor', privado.tiene_segundo_factor(),
+    'anonimo', cuentas.es_anonimo(),
+    'segundo_factor', cuentas.con_factor(),
     'superadministrador', exists (select 1 from privado.superadministradores where usuario = v),
     'membresias', coalesce((
       select jsonb_agg(jsonb_build_object('organizacion', o.id, 'nombre', o.nombre, 'rol', m.rol) order by o.nombre)
@@ -79,7 +72,7 @@ end $$;
 -- Un código equivocado se responde sin lanzar error, para que el contador de intentos sí quede guardado.
 create function api.canjear_invitacion(p_codigo text, p_nombre text default null, p_cargo text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v uuid := privado.exigir_sesion(); i privado.invitaciones; v_anonimo boolean := privado.es_anonimo();
+declare v uuid := privado.exigir_sesion(); i privado.invitaciones; v_anonimo boolean := cuentas.es_anonimo();
 begin
   perform privado.limitar(v, 'canjear', 10, interval '1 hour');
   select inv.* into i from privado.invitaciones inv join privado.organizaciones o on o.id = inv.organizacion and o.activa
@@ -276,7 +269,7 @@ begin
     'preguntas', (select preguntas from privado.levantamientos where id = r.levantamiento),
     'codigo', (select codigo from privado.publicaciones where reporte = r.id),
     'revisiones', coalesce((select jsonb_agg(jsonb_build_object('nombre', coalesce(pe.nombre, 'Cuenta eliminada'), 'decision', x.decision,
-        'nota', x.nota, 'ronda', x.ronda, 'mia', x.revisor = auth.uid()) order by x.id)
+        'nota', x.nota, 'ronda', x.ronda, 'mia', x.revisor = cuentas.yo()) order by x.id)
       from privado.revisiones x left join privado.personal pe on pe.usuario = x.revisor where x.reporte = r.id), '[]'));
 end $$;
 
@@ -299,7 +292,7 @@ begin
     delete from privado.revisiones where reporte = r.id and ronda = r.ronda and decision = 'aprueba';
     update privado.reportes set propuesta_resumen = p_resumen, propuesta_territorio = p_territorio where id = r.id;
   end if;
-  insert into privado.revisiones (reporte, ronda, revisor, decision) values (r.id, r.ronda, auth.uid(), 'aprueba')
+  insert into privado.revisiones (reporte, ronda, revisor, decision) values (r.id, r.ronda, cuentas.yo(), 'aprueba')
   on conflict (reporte, ronda, revisor) do nothing;
   perform privado.registrar(r.organizacion, 'aprobar_reporte', r.id::text);
   select count(distinct revisor) into v_n from privado.revisiones where reporte = r.id and ronda = r.ronda and decision = 'aprueba';
@@ -322,7 +315,7 @@ begin
   if r.estado <> 'recibido' then perform privado.fallar('Este reporte ya no está pendiente.'); end if;
   if coalesce(p_decision, '') not in ('devuelve', 'rechaza') then perform privado.fallar('Decisión desconocida.'); end if;
   if length(coalesce(trim(p_nota), '')) not between 5 and 600 then perform privado.fallar('Explique el motivo en una nota corta.'); end if;
-  insert into privado.revisiones (reporte, ronda, revisor, decision, nota) values (r.id, r.ronda, auth.uid(), p_decision, trim(p_nota))
+  insert into privado.revisiones (reporte, ronda, revisor, decision, nota) values (r.id, r.ronda, cuentas.yo(), p_decision, trim(p_nota))
   on conflict (reporte, ronda, revisor) do update set decision = excluded.decision, nota = excluded.nota, fecha = now();
   update privado.reportes set estado = (case p_decision when 'devuelve' then 'devuelto' else 'rechazado' end)::privado.estado_reporte,
     nota = trim(p_nota), cerrado = case p_decision when 'rechaza' then current_date end where id = r.id;
@@ -334,7 +327,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v_organizacion uuid;
 begin
   select r.organizacion into v_organizacion from privado.publicaciones p join privado.reportes r on r.id = p.reporte where p.codigo = p_codigo;
-  if exists (select 1 from privado.superadministradores where usuario = auth.uid()) then perform privado.exigir_superadministrador();
+  if exists (select 1 from privado.superadministradores where usuario = cuentas.yo()) then perform privado.exigir_superadministrador();
   else perform privado.exigir_personal(v_organizacion, '{administrador}'); end if;
   if length(coalesce(trim(p_motivo), '')) < 5 then perform privado.fallar('Explique el motivo del retiro.'); end if;
   if v_organizacion is null then perform privado.fallar('No existe esa publicación.'); end if;
@@ -432,13 +425,13 @@ end $$;
 
 -- La plataforma solo ve a quienes administran; el resto del equipo es asunto de cada organización.
 create function api.equipo(p_organizacion uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_plataforma boolean := exists (select 1 from privado.superadministradores where usuario = auth.uid());
+declare v_plataforma boolean := exists (select 1 from privado.superadministradores where usuario = cuentas.yo());
 begin
   if v_plataforma then perform privado.exigir_superadministrador();
   else perform privado.exigir_personal(p_organizacion, '{administrador}'); end if;
   return jsonb_build_object(
     'miembros', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'rol', m.rol, 'etiqueta', m.etiqueta, 'activa', m.activa,
-        'nombre', pe.nombre, 'cargo', pe.cargo, 'yo', m.usuario = auth.uid()) order by m.rol, m.etiqueta)
+        'nombre', pe.nombre, 'cargo', pe.cargo, 'yo', m.usuario = cuentas.yo()) order by m.rol, m.etiqueta)
       from privado.membresias m left join privado.personal pe on pe.usuario = m.usuario
       where m.organizacion = p_organizacion and (m.rol = 'administrador' or not v_plataforma)), '[]'),
     'invitaciones', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'rol', i.rol, 'etiqueta', i.etiqueta, 'vence', i.vence::date) order by i.vence)
@@ -450,7 +443,7 @@ create function api.revocar_invitacion(p_id uuid) returns void language plpgsql 
 declare i privado.invitaciones;
 begin
   select * into i from privado.invitaciones where id = p_id;
-  if exists (select 1 from privado.superadministradores where usuario = auth.uid()) then perform privado.exigir_superadministrador();
+  if exists (select 1 from privado.superadministradores where usuario = cuentas.yo()) then perform privado.exigir_superadministrador();
   else perform privado.exigir_personal(i.organizacion, '{administrador}');
     if i.rol = 'administrador' then perform privado.fallar('No tiene permiso para esta acción.', 'sin_permiso', 'PT403'); end if;
   end if;
@@ -463,13 +456,13 @@ create function api.dar_de_baja(p_membresia uuid) returns void language plpgsql 
 declare m privado.membresias;
 begin
   select * into m from privado.membresias where id = p_membresia;
-  if exists (select 1 from privado.superadministradores where usuario = auth.uid()) then perform privado.exigir_superadministrador();
+  if exists (select 1 from privado.superadministradores where usuario = cuentas.yo()) then perform privado.exigir_superadministrador();
   else perform privado.exigir_personal(m.organizacion, '{administrador}');
     if m.rol = 'administrador' then perform privado.fallar('Solo la plataforma puede dar de baja a un administrador.', 'sin_permiso', 'PT403'); end if;
   end if;
   if m.id is null then perform privado.fallar('No existe esa persona en el equipo.'); end if;
   if m.rol = 'recolector' then
-    delete from auth.users where id = m.usuario and is_anonymous;
+    delete from cuentas.usuarios where id = m.usuario and correo is null;
   else
     delete from privado.membresias where id = m.id;
   end if;
@@ -534,40 +527,24 @@ begin
   perform privado.registrar(null, 'resolver_solicitud', p_id::text);
 end $$;
 
--- Se ejecuta una sola vez desde el editor SQL de Supabase. No está expuesta por la API.
-create function privado.nombrar_superadministrador(p_correo text) returns text language plpgsql set search_path = '' as $$
-declare v uuid;
+-- Las dos funciones siguientes se usan desde el editor SQL de la base. La aplicación no las alcanza.
+
+-- Código de un solo uso, válido un día, para crear o cambiar la contraseña de una cuenta de personal.
+create function privado.codigo_de_acceso(p_correo text, p_quitar_factor boolean default false) returns text
+language plpgsql set search_path = '' as $$
+declare v uuid; v_codigo text := privado.codigo_aleatorio(20);
 begin
-  select id into v from auth.users where lower(email) = lower(trim(p_correo)) and not is_anonymous;
-  if v is null then return 'Primero cree la cuenta con ese correo en la aplicación.'; end if;
-  insert into privado.superadministradores (usuario) values (v) on conflict do nothing;
-  return 'Listo.';
+  select id into v from cuentas.usuarios where correo = lower(trim(p_correo));
+  if v is null then return 'No existe una cuenta con ese correo.'; end if;
+  insert into cuentas.accesos (usuario, huella, quita_factor, vence) values (v, privado.huella(v_codigo), p_quitar_factor, now() + interval '1 day')
+  on conflict (usuario) do update set huella = excluded.huella, quita_factor = excluded.quita_factor, vence = excluded.vence;
+  perform privado.registrar(null, 'codigo_de_acceso', v::text);
+  return regexp_replace(v_codigo, '(.{5})(?=.)', '\1-', 'g');
 end $$;
 
------------------------------------------------------------------- permisos
-
-revoke all on schema privado from public, anon, authenticated;
-revoke all on all tables in schema privado from public, anon, authenticated, service_role;
-revoke all on all functions in schema privado from public, anon, authenticated, service_role;
-revoke all on all functions in schema api from public, anon, authenticated, service_role;
-
-grant usage on schema api to anon, authenticated;
-
-grant execute on function api.categorias(), api.mapa_publico(), api.gestiones_publicas(text),
-  api.enviar_solicitud(text, text, text, text), api.latido() to anon, authenticated;
-
-grant execute on function
-  api.mi_sesion(), api.canjear_invitacion(text, text, text), api.mi_trabajo(), api.enviar_reporte(jsonb),
-  api.consultar_folios(text[]), api.recuperar_devuelto(text), api.corregir_reporte(jsonb), api.bandeja(uuid, text), api.ver_reporte(uuid),
-  api.aprobar_reporte(uuid, text, text), api.decidir_reporte(uuid, text, text), api.retirar_publicacion(text, text),
-  api.agregar_gestion(text, text, date, text, text), api.exportar_reportes(uuid), api.levantamientos(uuid),
-  api.guardar_levantamiento(uuid, jsonb), api.crear_invitacion(uuid, text, text, int), api.equipo(uuid),
-  api.revocar_invitacion(uuid), api.dar_de_baja(uuid), api.bitacora(uuid), api.organizaciones(),
-  api.crear_organizacion(text, text, text), api.activar_organizacion(uuid, boolean), api.solicitudes(),
-  api.resolver_solicitud(uuid, text)
-to authenticated;
-
--- PostgreSQL permite a todos ejecutar cada función nueva. Aquí se apaga para que abrir algo sea siempre una decisión escrita.
-alter default privileges revoke execute on functions from public;
-alter default privileges in schema api revoke execute on functions from anon, authenticated, service_role;
-alter default privileges in schema privado revoke all on tables from public, anon, authenticated;
+create function privado.nombrar_superadministrador(p_correo text) returns text language plpgsql set search_path = '' as $$
+begin
+  insert into cuentas.usuarios (correo) values (lower(trim(p_correo))) on conflict (correo) do nothing;
+  insert into privado.superadministradores (usuario) select id from cuentas.usuarios where correo = lower(trim(p_correo)) on conflict do nothing;
+  return privado.codigo_de_acceso(p_correo);
+end $$;

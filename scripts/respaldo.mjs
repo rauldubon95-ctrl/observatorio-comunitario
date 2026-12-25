@@ -1,4 +1,4 @@
-// Respaldo cifrado de la base. El plan gratuito de Supabase no incluye respaldos: hágalo cada semana.
+// Respaldo cifrado de la base. El plan gratuito solo permite volver unas horas atrás: hágalo cada semana.
 //   crear:      URL_BASE=... CLAVE_RESPALDO=... node scripts/respaldo.mjs crear
 //   restaurar:  URL_BASE=... CLAVE_RESPALDO=... node scripts/respaldo.mjs restaurar respaldos/archivo.obs
 // No incluye cuentas de quienes recolectan ni invitaciones: esas personas reciben una invitación nueva.
@@ -6,26 +6,16 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import pg from 'pg'
+import { conectar } from './base.mjs'
 
 // En orden de dependencia.
-const CUENTAS = {
-  'auth.users': 'not is_anonymous',
-  'auth.identities': 'user_id in (select id from auth.users where not is_anonymous)',
-  'auth.mfa_factors': "status = 'verified' and user_id in (select id from auth.users where not is_anonymous)",
-}
+const CUENTAS = { 'cuentas.usuarios': 'correo is not null' }
 const TABLAS = {
   'privado.organizaciones': 'true', 'privado.superadministradores': 'true', 'privado.personal': 'true', 'privado.membresias': "rol <> 'recolector'",
   'privado.levantamientos': 'true', 'privado.reportes': 'true', 'privado.revisiones': 'true', 'privado.publicaciones': 'true', 'privado.gestiones': 'true',
   'privado.solicitudes': 'true', 'privado.bitacora': 'true',
 }
 const llave = (clave, sal) => scryptSync(clave, sal, 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 2 ** 28 })
-const conectar = async (url) => {
-  const local = /@(127\.0\.0\.1|localhost)[:/]/.test(url)
-  const db = new pg.Client({ connectionString: url, ssl: local ? false : { rejectUnauthorized: true, ca: process.env.CERTIFICADO ? readFileSync(process.env.CERTIFICADO, 'utf8') : undefined } })
-  await db.connect()
-  return db
-}
 
 export async function crear(url, clave) {
   if ((clave ?? '').length < 16) throw new Error('CLAVE_RESPALDO debe tener al menos 16 caracteres. Guárdela en un gestor de contraseñas.')

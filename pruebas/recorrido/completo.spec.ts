@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { sinBarreras, sql, totp, vigilar } from './ayuda.ts'
+import { cerrar, sinBarreras, sql, totp, vigilar } from './ayuda.ts'
 
 const marca = randomBytes(3).toString('hex')
 const CLAVE = randomBytes(9).toString('hex')
 const CONTRASENA = `Aa1${randomBytes(12).toString('hex')}`
-let plataforma: Page, admin: Page, segunda: Page, telefono: Page
+let plataforma: Page, admin: Page, segunda: Page, telefono: Page, secretoAdmin: string
 const problemas: string[] = []
 
 async function abrir(navegador: Browser, opciones = {}) {
@@ -14,23 +14,24 @@ async function abrir(navegador: Browser, opciones = {}) {
   vigilar(p, problemas)
   return p
 }
-async function crearCuenta(p: Page, correo: string, enlace = '/organizaciones') {
+async function crearCuenta(p: Page, correo: string, enlace: string) {
   await p.goto(enlace)
-  if (!enlace.includes('#')) await p.getByRole('button', { name: 'Tengo una invitación nueva' }).click()
   await p.getByLabel('Correo institucional').fill(correo)
   await p.getByLabel('Contraseña').fill(CONTRASENA)
   await p.getByRole('button', { name: 'Crear cuenta' }).click()
 }
 async function segundoFactor(p: Page) {
   const secreto = await p.getByTestId('secreto').innerText()
+  await expect.poll(() => p.getByAltText('Código QR para la aplicación de códigos').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await p.getByLabel('Código de 6 números').fill(totp(secreto))
   await p.getByRole('button', { name: 'Confirmar' }).click()
+  return secreto
 }
 async function entrarConInvitacion(p: Page, enlace: string, nombre: string) {
   await crearCuenta(p, `${nombre.toLowerCase().replaceAll(' ', '.')}.${marca}@ejemplo.org`, enlace)
   await p.getByLabel('Su nombre').fill(nombre)
   await p.getByRole('button', { name: 'Unirme a la organización' }).click()
-  await segundoFactor(p)
+  return segundoFactor(p)
 }
 async function invitar(p: Page, etiqueta: string, rol?: string) {
   if (rol) await p.getByLabel('Qué hará').selectOption(rol)
@@ -55,14 +56,13 @@ test.beforeAll(async ({ browser }) => {
   ;[plataforma, admin, segunda] = await Promise.all([abrir(browser), abrir(browser), abrir(browser)])
   telefono = await abrir(browser, { viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true })
 })
-test.afterAll(async () => { await sql.end() })
+test.afterAll(cerrar)
 
 test('la plataforma agrega una organización e invita a quien la administra', async () => {
   const correo = `plataforma.${marca}@ejemplo.org`
-  await crearCuenta(plataforma, correo)
-  await expect(plataforma.getByRole('heading', { name: 'Usar invitación' })).toBeVisible()
-  expect((await sql.query('select privado.nombrar_superadministrador($1) r', [correo])).rows[0].r).toBe('Listo.')
-  await plataforma.reload()
+  const codigo = (await sql.query('select privado.nombrar_superadministrador($1) c', [correo])).rows[0].c
+  await crearCuenta(plataforma, correo, `/organizaciones#${codigo}`)
+  await expect(plataforma.getByRole('heading', { name: 'Proteja su cuenta' })).toBeVisible()
   await sinBarreras(plataforma)
   await segundoFactor(plataforma)
   await plataforma.getByLabel('Nombre').fill(`ADESCO de prueba ${marca}`)
@@ -71,7 +71,7 @@ test('la plataforma agrega una organización e invita a quien la administra', as
   await plataforma.getByRole('button', { name: 'Agregar organización' }).click()
   const enlace = await invitar(plataforma, 'Presidencia')
   await sinBarreras(plataforma)
-  await entrarConInvitacion(admin, enlace, 'Persona Administradora')
+  secretoAdmin = await entrarConInvitacion(admin, enlace, 'Persona Administradora')
   await expect(admin.getByRole('heading', { name: `ADESCO de prueba ${marca}` })).toBeVisible()
 })
 
@@ -196,6 +196,21 @@ test('un tema sensible no pide ubicación ni foto y necesita dos personas', asyn
   await segunda.getByRole('button', { name: 'Revisar', exact: true }).click()
   await segunda.getByRole('button', { name: 'Aprobar', exact: true }).click()
   await expect(segunda.getByText(/Publicado con el código/)).toBeVisible()
+})
+
+test('el personal sale y vuelve a entrar con contraseña y código', async () => {
+  await admin.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await admin.getByLabel('Correo institucional').fill(`persona.administradora.${marca}@ejemplo.org`)
+  await admin.getByLabel('Contraseña').fill('no-es-la-contrasena-1')
+  await admin.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(admin.getByRole('alert')).toContainText('no son correctos')
+  await admin.getByLabel('Contraseña').fill(CONTRASENA)
+  await admin.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(admin.getByRole('heading', { name: 'Código de seguridad' })).toBeVisible()
+  await expect(admin.getByTestId('secreto')).toHaveCount(0)
+  await admin.getByLabel('Código de 6 números').fill(totp(secretoAdmin, Date.now() + 30_000))
+  await admin.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(admin.getByRole('heading', { name: `ADESCO de prueba ${marca}` })).toBeVisible()
 })
 
 test('salir ya cierra la bóveda y deja la página', async () => {

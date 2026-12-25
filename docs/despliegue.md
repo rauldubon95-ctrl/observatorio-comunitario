@@ -1,66 +1,73 @@
 # Publicarlo en internet, sin costo
 
-Necesita cuentas gratuitas en Supabase y Cloudflare, ambas con segundo factor.
+Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](https://dash.cloudflare.com), ambas con segundo factor.
 
 ## 1. Base de datos
 
-1. En [Supabase](https://supabase.com/dashboard) cree un proyecto **nuevo y separado**. El plan gratuito permite dos proyectos activos por persona: si ya tiene dos, pause uno.
-2. Guarde la contraseña de la base en un gestor de contraseñas.
-3. En su computadora:
+1. En Neon cree un proyecto **nuevo y separado**, con PostgreSQL 17 y una base llamada `observatorio`.
+2. En **Connect** copie la dirección del rol dueño y, en su computadora:
 
    ```bash
-   npx supabase login
-   npx supabase link --project-ref CODIGO_DEL_PROYECTO
-   npx supabase db push
+   URL_BASE='postgresql://...' node scripts/migrar.mjs
    ```
 
-4. En **Project Settings → Data API**, deje **solo `api`** en *Exposed schemas* y quite `public` y `graphql_public`.
-5. En **Authentication → Sign In / Providers**:
-   - Active *Allow anonymous sign-ins*.
-   - En *Email*, apague *Confirm email* (la invitación es la verificación) y ponga contraseña mínima de 12.
-6. En **Authentication → Multi-Factor**, active *TOTP*.
-7. En **Authentication → Rate Limits**, deje las cuentas anónimas en 30 por hora. Súbalo solo el día de una capacitación con mucha gente en la misma red.
+3. Dé acceso al servidor. En el **SQL Editor**, con una clave cualquiera que se cambia enseguida:
 
-## 2. Aplicación
+   ```sql
+   alter role puerta password 'Temporal-larga-y-distinta-8372';
+   ```
 
-1. En [Cloudflare](https://dash.cloudflare.com) → **Workers & Pages → Create → Pages**, conecte este repositorio.
-2. Orden de compilación: `npm run build`. Carpeta: `dist`.
-3. Variables:
+4. En **Roles → puerta → Reset password**, para que Neon genere la definitiva. Luego, en el SQL Editor:
+
+   ```sql
+   alter role puerta login;
+   ```
+
+**No cree el rol `puerta` desde la consola de Neon:** los roles creados ahí pueden leer toda la base. Lo crea la migración, sin ese permiso.
+
+## 2. Servidor y página
+
+1. En Cloudflare → **Workers & Pages → Create**, conecte este repositorio. Nombre: `observatorio-comunitario`.
+2. Orden de compilación: `npm run build`. Orden de publicación: `npx wrangler deploy`.
+3. En **Settings → Variables and Secrets** agregue tres, de tipo **Secret**:
 
    | Nombre | Valor |
    | --- | --- |
-   | `VITE_SUPABASE_URL` | La dirección del proyecto |
-   | `VITE_SUPABASE_CLAVE_PUBLICA` | La clave *publishable* (`sb_publishable_...`) |
-   | `VITE_RESPONSABLE` | Quién responde por los datos, domicilio y correo |
+   | `URL_BASE` | En Neon, **Connect** con el rol **puerta** |
+   | `PIMIENTA` | `node -e "console.log(crypto.randomBytes(32).toString('hex'))"` |
+   | `LLAVE` | La misma orden, otra vez: debe ser distinta |
 
-   La compilación se detiene sola si alguien pone por error una clave secreta.
+   Guarde `PIMIENTA` y `LLAVE` en un gestor de contraseñas. **Si se pierden, todo el personal deberá crear otra vez su contraseña y su segundo factor.**
+4. En las variables de **compilación** agregue `VITE_RESPONSABLE`: quién responde por los datos, domicilio y correo.
+5. Deje apagados los registros (*Workers Logs*): guardarían la dirección IP de cada visita.
 
 ## 3. Su cuenta de plataforma
 
-1. Abra `/organizaciones` en el sitio publicado y cree su cuenta. Si dice que ya existe y usted no la creó, **no siga**: revise en Supabase quién la hizo.
-2. En el **SQL Editor** de Supabase:
+En el **SQL Editor** de Neon:
 
-   ```sql
-   select privado.nombrar_superadministrador('su@correo.org');
-   ```
+```sql
+select privado.nombrar_superadministrador('su@correo.org');
+```
 
-3. Recargue la página y configure el segundo factor. Guarde la clave de recuperación fuera del teléfono.
+Devuelve un código que dura un día. En el sitio, abra **Organizaciones → Tengo un código** y cree su contraseña. Guarde la clave de recuperación del segundo factor fuera del teléfono.
 
-## 4. Mantenerlo vivo y respaldado
+## 4. Mantenerlo
 
-- **Pausa por inactividad.** Supabase pausa los proyectos gratuitos con poca actividad en 7 días. En GitHub, **Settings → Secrets and variables → Actions → Variables**, agregue `SUPABASE_URL` y `SUPABASE_CLAVE_PUBLICA`; la tarea `latido` hará una consulta diaria. GitHub apaga las tareas programadas de un repositorio público tras 60 días sin cambios: si le avisa, reactívela.
-- **Respaldo semanal.** El plan gratuito no lo hace por usted:
+- **Limpieza.** El servidor la hace solo, una vez al día.
+- **Respaldo semanal.** El plan gratuito solo permite volver unas horas atrás:
 
   ```bash
   URL_BASE='postgresql://...' CLAVE_RESPALDO='una frase muy larga' node scripts/respaldo.mjs crear
   ```
 
-  La dirección está en **Connect → Session pooler**. Si la conexión pide certificado, descárguelo en *Database Settings* y agregue `CERTIFICADO=ruta.crt`. Guarde el archivo y la frase en lugares distintos.
+  Use la dirección del rol dueño. Guarde el archivo, la frase y los secretos del servidor en lugares distintos.
+- **Consumo.** Neon da 100 horas de cómputo al mes por proyecto. Si se acaban, la base se detiene hasta el mes siguiente: revíselo en **Monitoring**.
+- **Cambios en la base.** Agregue un archivo nuevo en `base/migraciones` y repita `migrar.mjs`. Nunca edite uno ya aplicado; el programa se niega.
 
 ### Problemas comunes
 
-- **Alguien del personal olvidó su contraseña.** Este sistema no envía correos. En Supabase, **Authentication → Users**, borre esa cuenta y envíe una invitación nueva. En la bitácora sus acciones anteriores aparecerán como «Cuenta eliminada».
-- **Perdió el teléfono del segundo factor.** Si guardó la clave de recuperación, la escribe en otra aplicación de códigos. Si no, proceda como en el caso anterior.
+- **Alguien del personal olvidó su contraseña.** Este sistema no envía correos. En el SQL Editor: `select privado.codigo_de_acceso('persona@correo.org');` y entréguele el código en persona.
+- **Perdió el teléfono del segundo factor.** Compruebe primero quién es. Luego: `select privado.codigo_de_acceso('persona@correo.org', true);`
 - **Quien recolecta olvidó su clave.** Déle de baja y entréguele otra invitación. Lo ya enviado no se pierde.
 
 ## 5. Proteger este repositorio
@@ -72,7 +79,7 @@ En **Settings → Rules → Rulesets**, cree una regla para `main`: exigir *pull
 - [ ] Una persona abogada revisó el aviso de privacidad, el alojamiento fuera del país y los temas sensibles.
 - [ ] `VITE_RESPONSABLE` está completo.
 - [ ] Hay al menos dos personas que revisan en cada organización que use temas sensibles.
-- [ ] Alguien distinto de quien programó revisó la seguridad.
+- [ ] Alguien distinto de quien programó revisó la seguridad, sobre todo el inicio de sesión.
 - [ ] Se hizo un respaldo y se restauró en un proyecto de prueba.
 - [ ] De tres a cinco personas que recolectan entendieron el formulario sin ayuda.
 - [ ] Se les explicó, en persona, la lista de [lo que no se garantiza](seguridad.md#lo-que-este-sistema-no-garantiza).

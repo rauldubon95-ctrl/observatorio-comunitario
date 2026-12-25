@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
-function cabeceras(api: string): Record<string, string> {
+function cabeceras(): Record<string, string> {
   return {
     'Content-Security-Policy': [
-      "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self' data: blob:", `connect-src 'self' ${api}`,
+      "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self' data: blob:", "connect-src 'self'",
       "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
     ].join('; '),
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
@@ -19,22 +19,15 @@ function cabeceras(api: string): Record<string, string> {
 }
 
 /** Escribe las cabeceras de seguridad y el trabajador que permite usar la aplicación sin señal. */
-function publicacion(api: string): Plugin {
+function publicacion(): Plugin {
   return {
     name: 'observatorio-publicacion',
-    configurePreviewServer(servidor) {
-      servidor.middlewares.use((_p, r, sigue) => {
-        for (const [k, v] of Object.entries(cabeceras(api))) if (k !== 'Strict-Transport-Security') r.setHeader(k, v)
-        sigue()
-      })
-    },
     generateBundle(_o, paquete) {
       const archivos = ['/', '/icono.svg', '/manifiesto.webmanifest', '/geo/sv.json', ...Object.keys(paquete).filter((n) => /\.(js|css|woff2)$/.test(n)).map((n) => `/${n}`)]
       const version = createHash('sha256').update(JSON.stringify(archivos)).update(String(Date.now())).digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: trabajador(version, archivos) })
-      const lineas = Object.entries(cabeceras(api)).map(([k, v]) => `  ${k}: ${v}`)
+      const lineas = Object.entries(cabeceras()).map(([k, v]) => `  ${k}: ${v}`)
       this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lineas.join('\n')}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/sw.js\n  Cache-Control: no-cache\n` })
-      this.emitFile({ type: 'asset', fileName: '_redirects', source: '/* /index.html 200\n' })
     },
   }
 }
@@ -52,10 +45,8 @@ self.addEventListener('fetch', (e) => {
 })
 `
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'VITE_')
-  const api = env.VITE_SUPABASE_URL ?? ''
-  if (mode === 'production' && !/^https?:\/\/[^\s/]+$/.test(api)) throw new Error('Falta VITE_SUPABASE_URL. Copie .env.example a .env.local y complete los valores.')
-  if (/sb_secret_|service_role/.test(env.VITE_SUPABASE_CLAVE_PUBLICA ?? '')) throw new Error('VITE_SUPABASE_CLAVE_PUBLICA contiene una clave SECRETA. Use la clave pública (sb_publishable_...).')
-  return { plugins: [react(), tailwindcss(), publicacion(api)], server: { port: 5173, strictPort: true }, build: { sourcemap: false, assetsInlineLimit: 0 } }
+export default defineConfig({
+  plugins: [react(), tailwindcss(), publicacion()],
+  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:5174' } },
+  build: { sourcemap: false, assetsInlineLimit: 0 },
 })
