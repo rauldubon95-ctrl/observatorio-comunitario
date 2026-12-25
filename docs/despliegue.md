@@ -1,6 +1,6 @@
 # Publicarlo en internet, sin costo
 
-Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](https://dash.cloudflare.com), ambas con segundo factor.
+Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](https://dash.cloudflare.com), ambas con segundo factor. Los comandos de esta guía se escriben en una terminal Bash; en Windows sirve Git Bash.
 
 ## 1. Base de datos
 

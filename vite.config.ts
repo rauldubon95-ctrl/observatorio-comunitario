@@ -47,6 +47,6 @@ self.addEventListener('fetch', (e) => {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), publicacion()],
-  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:5174' } },
+  server: { port: 5173, strictPort: true, proxy: { '/api': { target: 'http://127.0.0.1:5174', configure: (x) => x.on('proxyReq', (r) => r.removeHeader('origin')) } } },
   build: { sourcemap: false, assetsInlineLimit: 0 },
 })
