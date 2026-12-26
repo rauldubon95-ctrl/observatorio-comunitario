@@ -4,7 +4,7 @@ Aplicación web para que organizaciones y comunidades registren problemas de su 
 
 Empieza en El Salvador y está pensada para cualquier país de Centroamérica.
 
-> **Estado:** primera versión funcional, probada con datos inventados. No la use con datos reales hasta cumplir la [lista previa al piloto](docs/despliegue.md#antes-de-recibir-datos-reales).
+> **Estado:** en línea, con datos oficiales, noticias e historia. Antes de recibir reportes de comunidades hay que cumplir la [lista previa al piloto](docs/despliegue.md#antes-de-recibir-datos-reales).
 
 ## Cómo funciona
 
@@ -21,7 +21,7 @@ flowchart LR
 
 | Rol | Se identifica | Qué puede hacer |
 | --- | --- | --- |
-| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias, corregir datos del mapa y atender solicitudes. **No ve reportes sin publicar** |
+| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias y hechos históricos, corregir datos del mapa y atender solicitudes. **No ve reportes sin publicar** |
 | Administra una organización | Sí, con segundo factor | Crear formularios, armar su equipo, revisar, publicar, retirar y descargar |
 | Revisa | Sí, con segundo factor | Revisar, devolver, publicar y registrar gestiones |
 | Recolecta | **No.** Entra con una invitación, sin nombre, correo ni teléfono | Llenar reportes y ver en qué estado van |
@@ -32,7 +32,9 @@ flowchart LR
 - **Funciona sin señal.** Lo pendiente queda cifrado en el teléfono y se borra al enviarse.
 - **El mapa no señala.** Si una zona tiene menos de tres publicaciones, se muestra la zona mayor.
 - **Temas sensibles** (tierra, ambiente, convivencia): sin ubicación ni foto, dos revisiones y detalle máximo de municipio.
-- **Contexto con datos oficiales.** Cada caso se lee junto al censo, el transporte y la producción de su distrito. Hay láminas para imprimir y un archivo para QGIS.
+- **Contexto con datos oficiales, en tres niveles.** Más de ochenta datos por distrito, municipio o departamento: censo, escuelas, salud, agua, riesgos, transporte y producción. Se pueden comparar y cruzar.
+- **Fichas para llevar.** Cada territorio, mapa y cuadro se descarga en PDF, PNG o JPG. También hay archivos para QGIS y Excel.
+- **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente.
 - **Noticias con su fuente.** Llevan marca propia y enlace, y no se mezclan con lo que verificó una organización.
 - **Sin terceros mirando.** Mapa y tipografía propios; no hay analítica ni rastreadores.
 - **La seguridad vive en la base de datos,** no en la pantalla ni en el servidor, y se prueba contra una base real en cada cambio.
@@ -63,7 +65,7 @@ npm run test:todo
 
 | Grupo | Qué comprueba |
 | --- | --- |
-| `npm test` | Datos personales, limpieza de fotos, cifrado del teléfono, envío sin señal, territorio |
+| `npm test` | Datos personales, limpieza de fotos, cifrado del teléfono, envío sin señal, territorio, cálculos por nivel, fechas y cifras históricas, archivos PDF |
 | `npm run test:base` | El backend completo: cuentas, segundo factor, cada rol contra cada función, límites, publicación, borrado y respaldo, contra PostgreSQL real |
 | `npm run test:recorrido` | El mismo servidor que se publica, de la invitación al mapa en pantalla de teléfono, con accesibilidad y sin señal |
 
@@ -71,8 +73,9 @@ Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a ca
 
 ## Datos de terceros
 
-- Límites: [geoBoundaries](https://www.geoboundaries.org).
+- Límites: capa de distritos del VII Censo de Población 2024, simplificada con `scripts/territorio/limites.py`.
 - Censo 2024 y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas. Cada fuente, con su enlace y sus límites, está en la página **Análisis**. Se toman de sus tabulados oficiales con `scripts/capas/tabulados.py`.
+- Centros escolares, establecimientos de salud, sistemas de agua, emergencias, riesgo y áreas protegidas: Protección Civil, Ministerio de Educación, Ministerio de Salud, Autoridad Salvadoreña del Agua y Ministerio de Medio Ambiente. Se toman de sus capas públicas con `scripts/capas/servicios.py`.
 - Ríos y lagos (`public/geo/agua.json`, `datos/cuerpos-agua.csv`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL 1.0.
 
 ## Documentación

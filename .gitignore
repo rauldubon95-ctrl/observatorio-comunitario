@@ -17,3 +17,4 @@ playwright-report/
 .dev.vars*
 Base de Datos de *.csv
 Bases-Finales-*
+__pycache__/

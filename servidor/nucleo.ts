@@ -106,7 +106,7 @@ function acceso(respuesta: string): Response {
 export function recordador(milisegundos: number) {
   const guardado = new Map<string, { hasta: number; cuerpo: string }>()
   return async (p: Request, e: () => Entorno): Promise<Response> => {
-    const funcion = /^\/api\/(mapa_publico|casos_prensa|categorias|indicadores|valores_indicador|presion_agua|datos_mapa)$/.exec(new URL(p.url).pathname)?.[1]
+    const funcion = /^\/api\/(mapa_publico|casos_prensa|categorias|indicadores|valores_indicador|presion_agua|datos_mapa|historia)$/.exec(new URL(p.url).pathname)?.[1]
     if (!funcion || p.method !== 'POST' || /^Bearer ./.test(p.headers.get('Authorization') ?? '') || Number(p.headers.get('Content-Length') ?? 0) > 100) return atender(p, e())
     const pedido = `${funcion} ${await p.clone().text()}`
     const ya = guardado.get(pedido)

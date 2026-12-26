@@ -14,13 +14,17 @@ export const Acerca = () => (
     <h2>Casos tomados de la prensa</h2>
     <p>Llevan la marca «Prensa» y el enlace a la nota. Se escriben con palabras propias, sin nombres de personas, y se ubican por distrito. Ninguna organización los ha comprobado en el lugar. Los conflictos de tierra, ambientales y de convivencia se muestran, como máximo, por municipio.</p>
     <h2>Datos oficiales alrededor de cada caso</h2>
-    <p>El mapa se colorea con datos del censo, del transporte y de la producción, y muestra los de cada distrito al señalarlo. Sirven para leer un caso con su contexto, no para explicar su causa. En <Link to="/analisis">Análisis</Link> están las fuentes, sus límites y un archivo para QGIS.</p>
+    <p>El mapa se colorea con datos del censo, escuelas, salud, agua, riesgos, transporte y producción. Se puede ver por distrito, municipio o departamento. Sirven para leer un caso con su contexto, no para explicar su causa. En <Link to="/analisis">Análisis</Link> están las fuentes, sus límites y un archivo para QGIS.</p>
+    <h2>Fichas para descargar</h2>
+    <p>Cada distrito, municipio y departamento tiene una ficha en PDF, PNG y JPG, con sus datos, sus escuelas y sus hechos históricos. También se descargan el mapa que se ve en pantalla y los cuadros de Análisis. Puede usarlos y compartirlos citando la fuente que traen al pie.</p>
+    <h2>Historia</h2>
+    <p>La pestaña <Link to="/historia">Historia</Link> ubica las masacres del conflicto armado que registran los informes y recopilaciones consultados. Dice qué afirma cada fuente y distingue lo que investigó un organismo internacional de lo que solo aparece en recopilaciones. No está completa.</p>
     <h2>Para participar</h2>
     <p>Hace falta una invitación de una organización. Si ya la tiene, vaya a <Link to="/recolectar">Recolectar</Link>.</p>
     <h2>Datos y código</h2>
-    <p>Las publicaciones se pueden descargar desde el mapa. El programa es libre, con licencia AGPL-3.0: <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">ver el código</a>.</p>
+    <p>El programa es libre, con licencia AGPL-3.0: <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">ver el código</a>.</p>
     <p>Observatorio Comunitario, de José Raúl Dubón Huezo.</p>
-    <p className="text-sm text-suave">Límites territoriales: <a href="https://www.geoboundaries.org" rel="noreferrer">geoBoundaries</a>, adaptados a la división de 44 municipios y 262 distritos. Son una referencia visual, no límites legales. Ríos y lagos: <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© colaboradores de OpenStreetMap</a>.</p>
+    <p className="text-sm text-suave">Límites territoriales: los del censo 2024, simplificados para que el mapa cargue rápido. Son una referencia visual, no límites legales. Ríos y lagos: <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© colaboradores de OpenStreetMap</a>.</p>
   </Hoja>
 )
 

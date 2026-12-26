@@ -54,11 +54,11 @@ describe('lo que nunca debe estar abierto', () => {
       and not coalesce(proconfig::text, '') like '%search_path=%'`)
     expect(r.rows).toEqual([])
   })
-  it('una visita solo puede pedir las diez funciones públicas', async () => {
+  it('una visita solo puede pedir las once funciones públicas', async () => {
     const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace order by 1`)
     const abiertas = []
     for (const { proname } of r.rows) if ((await fallo(visita, proname))?.status !== 401) abiertas.push(proname)
-    expect(abiertas).toEqual(['casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'gestiones_publicas', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
+    expect(abiertas).toEqual(['casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
   })
   it('un reporte no guarda autor ni hora', async () => {
     const r = await sql.query(`select column_name, data_type from information_schema.columns where table_schema = 'privado' and table_name = 'reportes'`)
@@ -97,6 +97,9 @@ describe('matriz de permisos', () => {
     ['solicitudes', () => ({}), ['plataforma']],
     ['prensa', () => ({}), ['plataforma']],
     ['guardar_prensa', () => ({ p: { categoria: 'agua', territorio: 'SV-SV', medio: 'Medio de prueba', titulo: 'Nota de prueba', enlace: `https://diario.prueba/${folio()}`, publicado: '2026-01-02', resumen: 'Resumen inventado para probar permisos.' } }), ['plataforma']],
+    ['hechos', () => ({}), ['plataforma']],
+    ['guardar_hecho', () => ({ p: { nombre: 'Hecho inventado', desde: '1981-01-02', territorio: 'SV-SV', fuentes: [{ fuente: 'procuraduria', minimo: 3 }] } }), ['plataforma']],
+    ['guardar_fuente_historica', () => ({ p_nombre: 'Informe inventado (1990)', p_enlace: `https://informe.prueba/${folio()}`, p_respaldo: 1 }), ['plataforma']],
     ['corregir_valor', () => ({ p_indicador: 'poblacion', p_territorio: 'SV-SV-NORTE-APASTEPEQUE', p_valor: 1000, p_motivo: 'Valor inventado para probar' }), ['plataforma']],
   ]
   const quienes = (): Record<string, Cliente> => ({

@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router'
-import { TablaDistrito } from '../componentes/Distrito.tsx'
+import { TablaTerritorio } from '../componentes/Territorio.tsx'
 import { Aviso, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
+import { NIVELES } from '../lib/capas.ts'
 import { consultar } from '../lib/publico.ts'
 import { nombreZona, territorio } from '../lib/territorio.ts'
-import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Indicador, type Publicacion as Tipo } from '../lib/tipos.ts'
+import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Indicador, type Nivel, type Publicacion as Tipo } from '../lib/tipos.ts'
 
 type Gestion = { institucion: string; fecha: string; resultado: string; nota: string }
 
@@ -21,9 +22,9 @@ function Contexto({ codigo }: { codigo: string }) {
   if (!datos?.length) return null
   return (
     <section>
-      <h2 className="mt-10 border-b-2 border-tinta pb-2">El distrito de {territorio(codigo)?.nombre} en datos</h2>
-      <TablaDistrito filas={datos} />
-      <p className="mt-2 text-sm text-suave">Son datos de todo el distrito, no del lugar del caso.</p>
+      <h2 className="mt-10 border-b-2 border-tinta pb-2">El {NIVELES[territorio(codigo)!.nivel as Nivel].uno} de {territorio(codigo)?.nombre} en datos</h2>
+      <TablaTerritorio filas={datos} codigo={codigo} />
+      <p className="mt-2 text-sm text-suave">Son datos de todo el territorio, no del lugar del caso.</p>
     </section>
   )
 }

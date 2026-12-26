@@ -9,9 +9,16 @@ export type CasoPrensa = {
   codigo: string; categoria: string; territorio: string; nivel: number; lugar: string; publicado: string; hogares: string; resumen: string; gestion: string
   medio: string; titulo: string; enlace: string; consultado: string
 }
+export type Nivel = 1 | 2 | 3
 export type Indicador = {
-  codigo: string; tema: string; nombre: string; unidad: string; descripcion: string; nivel: number; decimales: number; en_mapa: boolean; calculado: boolean
+  codigo: string; tema: string; nombre: string; unidad: string; descripcion: string; /** El más detallado que tiene. */ nivel: Nivel; niveles: Nivel[]; decimales: number; en_mapa: boolean; calculado: boolean
   periodo: number; fuente: string; institucion: string; enlace: string; nota: string
+}
+export type FuenteHistorica = { codigo: string; nombre: string; enlace: string; respaldo: 1 | 2 | 3 }
+export type Cita = { fuente: string; minimo: number | null; maximo: number | null; detalle: string }
+export type Hecho = {
+  codigo: string; nombre: string; desde: string; hasta: string; territorio: string | null; lugar: string; lon: number | null; lat: number | null
+  precision: 'lugar' | 'distrito' | 'municipio' | 'departamento' | 'sin_ubicar'; resumen: string; atribucion: string; nota: string; fuentes: Cita[]
 }
 export type Trabajo = {
   aviso: string

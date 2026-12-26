@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Ficha, type Caso } from '../componentes/Distrito.tsx'
+import { Ficha, type Caso } from '../componentes/Territorio.tsx'
 import { Mapa } from '../componentes/Mapa.tsx'
-import { Aviso, Campo, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
-import { cargarDatos, cortes, numero, type Capa } from '../lib/capas.ts'
+import { Aviso, Campo, Descarga, fechaCorta, mes, Opciones, useCarga } from '../componentes/ui.tsx'
+import { CASOS, cargarDatos, cortes, NIVELES, nivelDe, numero, PALETAS, rangos, SIN_DATO, rotulo, type Capa } from '../lib/capas.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
+import { escuelasDe } from '../lib/escuelas.ts'
+import { laminaMapa } from '../lib/fichas.ts'
 import { consultar } from '../lib/publico.ts'
 import { hijos, nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
-import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Publicacion } from '../lib/tipos.ts'
+import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Nivel, type Publicacion } from '../lib/tipos.ts'
 
 /** Un reporte de comunidad o un caso de prensa, con lo que ambos tienen en común. */
-type Ficha = Omit<Publicacion, 'periodo'> & { fecha: string; prensa?: CasoPrensa }
-const reunir = (publicaciones: Publicacion[], casos: CasoPrensa[]): Ficha[] =>
+type Entrada = Omit<Publicacion, 'periodo'> & { fecha: string; prensa?: CasoPrensa }
+const reunir = (publicaciones: Publicacion[], casos: CasoPrensa[]): Entrada[] =>
   [...publicaciones.map((p) => ({ ...p, fecha: p.periodo })), ...casos.map((c) => ({ ...c, fecha: c.publicado, prensa: c }))].sort((a, b) => b.fecha.localeCompare(a.fecha))
 
 export function Inicio() {
@@ -24,19 +26,22 @@ export function Inicio() {
   const [elegida, setElegida] = useState('densidad')
   const [rios, setRios] = useState(false)
   const [departamento, setDepartamento] = useState('')
-  const [distrito, setDistrito] = useState('')
+  const [escala, setEscala] = useState<Nivel>(3)
+  const [elegido, setElegido] = useState('')
+  const [verEscuelas, setVerEscuelas] = useState(false)
+  const svg = useRef<SVGSVGElement | null>(null)
   const columna = useRef<HTMLElement>(null)
   const enMapa = useMemo(() => (capas?.indicadores ?? []).filter((i) => i.en_mapa), [capas])
   const temas = useMemo(() => [...new Set(enMapa.map((i) => i.tema))], [enMapa])
   const capa = useMemo<Capa | undefined>(() => {
-    const indicador = enMapa.find((i) => i.codigo === elegida), valores = capas?.de(elegida)
-    if (!indicador || !valores?.size) return undefined
-    const zona = indicador.nivel === 3 ? departamento : '', cerca = [...valores].filter(([t]) => zona && ruta(t)[1]?.codigo === zona).map(([, v]) => v)
+    const indicador = enMapa.find((i) => i.codigo === elegida), nivel = indicador && nivelDe(indicador, escala), valores = indicador && capas?.de(elegida, nivel)
+    if (!indicador || !nivel || !valores?.size) return undefined
+    const zona = nivel > 1 ? departamento : '', cerca = [...valores].filter(([t]) => zona && ruta(t)[1]?.codigo === zona).map(([, v]) => v)
     const visibles = cerca.length > 1 ? cerca : [...valores.values()]
-    return { indicador, valores, cortes: cortes(visibles), maximo: Math.max(...visibles), zona: cerca.length > 1 ? zona : '' }
-  }, [capas, enMapa, elegida, departamento])
+    return { indicador, nivel, valores, cortes: cortes(visibles), maximo: Math.max(...visibles), zona: cerca.length > 1 ? zona : '' }
+  }, [capas, enMapa, elegida, departamento, escala])
   // En pantallas anchas la ficha abre al lado del mapa: si la lista estaba más abajo, se sube para que se vea.
-  useEffect(() => { if (distrito && matchMedia('(min-width: 1024px)').matches && (columna.current?.getBoundingClientRect().top ?? 0) < 0) columna.current?.scrollIntoView() }, [distrito])
+  useEffect(() => { if (elegido && matchMedia('(min-width: 1024px)').matches && (columna.current?.getBoundingClientRect().top ?? 0) < 0) columna.current?.scrollIntoView() }, [elegido])
   const [categoria, setCategoria] = useState('')
   const [publicaciones = [], categorias = []] = datos ?? []
   const nombres = useMemo(() => new Map(categorias.map((c) => [c.codigo, c.nombre])), [categorias])
@@ -48,19 +53,31 @@ export function Inicio() {
     return m
   }, [filtradas])
   const lista = filtradas.filter((p) => !departamento || ruta(p.territorio)[1]?.codigo === departamento)
-  const casosDistrito = useMemo<Caso[]>(() => (distrito ? filtradas.filter((p) => p.territorio === distrito).map((p) => ({ codigo: p.codigo, categoria: nombres.get(p.categoria) ?? '', resumen: p.resumen })) : []), [filtradas, distrito, nombres])
-  const distritos = useMemo(() => TERRITORIOS.filter((t) => t.nivel === 3).map((t) => ({ ...t, departamento: ruta(t.codigo)[1]! })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [])
+  const casosElegido = useMemo<Caso[]>(() => (elegido ? filtradas.filter((p) => ruta(p.territorio).some((t) => t.codigo === elegido)).map((p) => ({ codigo: p.codigo, categoria: nombres.get(p.categoria) ?? '', resumen: p.resumen })) : []), [filtradas, elegido, nombres])
+  const territorios = useMemo(() => TERRITORIOS.filter((t) => t.nivel === escala).map((t) => ({ ...t, departamento: ruta(t.codigo)[1]! })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [escala])
   const resumen = useMemo(() => {
-    const zonas = distritos.filter((t) => !departamento || t.departamento.codigo === departamento), suma = (i: string) => zonas.reduce((n, t) => n + (capas?.de(i).get(t.codigo) ?? 0), 0)
+    const suma = (i: string) => [...(capas?.de(i) ?? [])].filter(([t]) => !departamento || t.startsWith(`${departamento}-`)).reduce((n, [, v]) => n + v, 0)
     const [personas, km2] = [suma('poblacion'), suma('area_km2')]
-    return personas && km2 ? { personas, zonas: zonas.length, densidad: personas / km2 } : null
-  }, [distritos, departamento, capas])
-  const acercar = (c: string) => { setDepartamento(c); if (c && distrito && ruta(distrito)[1]?.codigo !== c) setDistrito('') }
+    return personas && km2 ? { personas, densidad: personas / km2, municipios: TERRITORIOS.filter((t) => t.nivel === 2 && t.codigo.startsWith(departamento || 'SV-')).length, distritos: TERRITORIOS.filter((t) => t.nivel === 3 && t.codigo.startsWith(departamento || 'SV-')).length } : null
+  }, [departamento, capas])
+  const { datos: escuelas } = useCarga(async () => (verEscuelas && departamento ? escuelasDe(departamento) : undefined), [verEscuelas, departamento])
+  const acercar = (c: string) => { setDepartamento(c); if (c && elegido && ruta(elegido)[1]?.codigo !== c) setElegido('') }
+  const cambiarEscala = (n: Nivel) => { setEscala(n); setElegido(ruta(elegido)[n]?.codigo ?? '') }
   const soloDepartamento = departamento ? lista.filter((p) => p.nivel === 1 && !p.prensa).length : 0
 
   const zona = departamento ? nombreZona(departamento) : 'El Salvador'
   const casos = [categoria && nombres.get(categoria), fuente === 'prensa' ? 'casos de prensa' : fuente ? 'reportes de comunidades' : 'casos registrados'].filter(Boolean).join(', ')
   const titulo = `${capa ? `${capa.indicador.nombre} y casos` : 'Casos'} por territorio. ${zona} (${casos})`
+
+  const uno = NIVELES[escala].uno, lamina = (f: 'pdf' | 'png' | 'jpg') => {
+    const i = capa?.indicador, colores = i ? (PALETAS[i.tema] ?? CASOS) : CASOS, textos = capa ? rangos(capa.cortes, capa.maximo, i!.decimales) : ['0', '1 a 2', '3 a 9', '10 a 29', '30 o más']
+    return laminaMapa(f, {
+      titulo: i ? i.nombre : 'Casos por territorio', sub: `${zona}, por ${NIVELES[capa?.nivel ?? (departamento ? 2 : 1)].uno}`, svg: svg.current!,
+      leyenda: [...textos.map((texto, n) => ({ color: colores[n + colores.length - textos.length]!, texto })), ...(capa && [...TERRITORIOS].some((t) => t.nivel === capa.nivel && (!departamento || t.codigo.startsWith(departamento)) && !capa.valores.has(t.codigo)) ? [{ color: SIN_DATO, texto: 'Sin dato' }] : [])],
+      dato: i ? rotulo(i) : 'Cantidad de casos publicados',
+      notas: [...(i ? [`${i.descripcion} ${i.nota}`, `Fuente: ${i.fuente}, ${i.institucion}.`] : []), 'Los puntos oscuros son distritos con casos publicados: más grande, más casos. No indican dónde hay más problemas. Lagos: © colaboradores de OpenStreetMap. Los límites son una referencia visual, no límites legales.'],
+    })
+  }
 
   const bajar = () =>
     descargar('observatorio-publicaciones.csv', aCsv(lista.map((p) => ({
@@ -81,32 +98,38 @@ export function Inicio() {
                 <option value="">Cantidad de casos</option>
               </select>)}</Campo>
           </div>
-          <Campo etiqueta="Departamento">{(p) => (
+          <div className="col-span-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+            <Opciones nombre="escala" leyenda="Ver el país por" valores={{ 3: 'Distrito', 2: 'Municipio', 1: 'Departamento' }} valor={String(escala)} cambiar={(v) => cambiarEscala(Number(v) as Nivel)} />
+            <div className="flex flex-wrap gap-x-5 text-sm sm:block">
+              <label className="flex min-h-11 items-center gap-2 sm:min-h-7"><input type="checkbox" className="size-5 accent-anil-5" checked={rios} onChange={(e) => setRios(e.target.checked)} />Mostrar ríos</label>
+              <label className="flex min-h-11 items-center gap-2 sm:min-h-7"><input type="checkbox" className="size-5 accent-anil-5" checked={verEscuelas} onChange={(e) => setVerEscuelas(e.target.checked)} />Mostrar escuelas</label>
+            </div>
+          </div>
+          <Campo etiqueta="Acercar el mapa a">{(p) => (
             <select {...p} value={departamento} onChange={(e) => acercar(e.target.value)}>
               <option value="">Todo El Salvador</option>
               {hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
             </select>)}</Campo>
-          <Campo etiqueta="Distrito">{(p) => (
-            <select {...p} value={distrito} onChange={(e) => setDistrito(e.target.value)}>
-              <option value="">Elija para ver sus datos</option>
-              {distritos.filter((t) => !departamento || t.departamento.codigo === departamento).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}{!departamento && ` (${t.departamento.nombre})`}</option>)}
+          <Campo etiqueta={`Buscar un ${uno}`}>{(p) => (
+            <select {...p} value={elegido} onChange={(e) => setElegido(e.target.value)}>
+              <option value="">Elija uno</option>
+              {territorios.filter((t) => !departamento || t.departamento.codigo === departamento).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}{!departamento && escala === 3 && ` (${t.departamento.nombre})`}</option>)}
             </select>)}</Campo>
         </div>
-        <div className="mt-3 mb-3 flex flex-wrap items-center justify-between gap-x-6 print:hidden">
-          <p className="text-sm">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : 'El Salvador'}</strong>: {numero(resumen.personas)} habitantes en {resumen.zonas} distritos, {numero(resumen.densidad)} por km²</>}<span className="block text-suave">Pase el cursor por un distrito, o tóquelo, para ver sus datos. Al elegirlo se abre su ficha.</span></p>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-5 accent-anil-5" checked={rios} onChange={(e) => setRios(e.target.checked)} />Mostrar ríos</label>
+        <div className="mt-3 mb-3 print:hidden">
+          <p className="text-sm">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : 'El Salvador'}</strong>: {numero(resumen.personas)} habitantes en {resumen.municipios} municipios y {resumen.distritos} distritos, {numero(resumen.densidad)} por km²</>}<span className="block text-suave">Pase el cursor por un {uno}, o tóquelo, para ver sus datos. Al elegirlo se abre su ficha.</span>{verEscuelas && !departamento && <span className="block font-semibold">Para ver las escuelas, elija a qué departamento acercar el mapa.</span>}</p>
         </div>
         <h2 className="mb-3 hidden print:block">{titulo}</h2>
         {errorCapas && <Aviso tipo="error">No se pudieron cargar los datos por distrito. Recargue la página.</Aviso>}
-        <Mapa conteo={conteo} departamento={departamento} distrito={distrito} elegir={setDistrito} capa={capa} datos={capas} rios={rios} />
+        <Mapa conteo={conteo} departamento={departamento} elegido={elegido} elegir={setElegido} escala={escala} capa={capa} datos={capas} rios={rios} escuelas={escuelas} dibujado={(x) => { svg.current = x }} />
         <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.</p>
         <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
-        <button type="button" className="boton-normal mt-4 print:hidden" onClick={() => print()}>Imprimir lámina o guardarla en PDF</button>
+        <div className="mt-4"><Descarga que="el mapa que está viendo" crear={lamina} /></div>
         {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
       </section>
 
       <section ref={columna} aria-label="Datos y casos" className="mt-10 scroll-mt-4 lg:mt-0 print:hidden">
-        {distrito && capas && <Ficha codigo={distrito} datos={capas} capa={capa} casos={casosDistrito} cerrar={() => setDistrito('')} acercar={departamento ? undefined : () => acercar(ruta(distrito)[1]!.codigo)} />}
+        {elegido && capas && <Ficha codigo={elegido} datos={capas} capa={capa} casos={casosElegido} cerrar={() => setElegido('')} acercar={departamento ? undefined : () => acercar(ruta(elegido)[1]!.codigo)} />}
         <div className="flex items-baseline justify-between gap-4 border-b-2 border-tinta pb-2">
           <h2 id="lista">{!datos ? 'Publicaciones' : lista.length === 1 ? '1 publicación' : `${lista.length} publicaciones`}</h2>
           {lista.length > 0 && <button type="button" onClick={bajar} className="min-h-11 font-semibold text-anil-4 underline underline-offset-3">Descargar datos (CSV)</button>}

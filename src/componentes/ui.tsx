@@ -25,14 +25,29 @@ export function Opciones({ nombre, leyenda, valores, valor, cambiar }: { nombre:
   return (
     <fieldset>
       <legend className="mb-1.5 font-semibold">{leyenda}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {Object.entries(valores).map(([k, texto]) => (
-          <label key={k} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-suave px-3 has-checked:border-anil-5 has-checked:bg-anil-0 has-focus-visible:outline-3 has-focus-visible:outline-maiz">
+          <label key={k} className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-suave px-2 sm:gap-2 sm:px-3 has-checked:border-anil-5 has-checked:bg-anil-0 has-focus-visible:outline-3 has-focus-visible:outline-maiz">
             <input type="radio" name={nombre} checked={valor === k} onChange={() => cambiar(k)} className="accent-anil-5" />{texto}
           </label>
         ))}
       </div>
     </fieldset>
+  )
+}
+
+/** Botones para bajar algo en PDF, PNG o JPG. El archivo se arma en el navegador. */
+export function Descarga({ que, crear, ayuda }: { que: string; crear: (f: 'pdf' | 'png' | 'jpg') => Promise<void>; ayuda?: string }) {
+  const { ocupado, error, hacer } = useAccion()
+  return (
+    <div className="print:hidden">
+      <p className="font-semibold">Descargar {que}</p>
+      <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label={`Descargar ${que}`}>
+        {(['pdf', 'png', 'jpg'] as const).map((f) => <button key={f} type="button" className="boton-normal" disabled={ocupado} onClick={() => void hacer(() => crear(f))}>{f.toUpperCase()}</button>)}
+      </div>
+      {ayuda && <p className="mt-1.5 text-sm text-suave">{ayuda}</p>}
+      {error && <div className="mt-2"><Aviso tipo="error">{error}</Aviso></div>}
+    </div>
   )
 }
 

@@ -50,7 +50,7 @@ Recuerda dos minutos lo público (mapa, noticias, categorías y capas), para no 
 
 El rol `puerta` no puede leer tablas, crear objetos ni ejecutar `api` por su cuenta. Quien robe esa credencial puede hacer lo mismo que cualquier visita.
 
-Sin sesión se pueden pedir diez funciones: `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto`, `presion_agua` y `datos_mapa`. Una prueba falla si aparece otra.
+Sin sesión se pueden pedir once funciones: `historia`, `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto`, `presion_agua` y `datos_mapa`. Una prueba falla si aparece otra.
 
 ## Sesiones
 
@@ -90,13 +90,21 @@ erDiagram
 - **Noticias** (`casos_prensa`): aparte de los reportes, porque su fuente es pública y nadie las comprobó en el lugar. Exigen medio, título, enlace y fecha. Los temas sensibles se ubican como máximo por municipio y sin escribir el lugar.
 - **Capas** (`fuentes`, `indicadores`, `valores`): un valor por indicador, territorio y año. Se muestra el año más reciente. Lo que falta queda sin fila y se ve en gris, nunca como cero.
 - **Cálculos** (`formulas`, `valores_vigentes`, `presion_agua`): no se guardan. La densidad, por ejemplo, sale de la población y la superficie cada vez que se pide. Agregar otro cálculo es agregar una fila en `formulas`.
+- **Tres niveles** (`agrega` y `peso` en `indicadores`): los conteos se suman y los porcentajes se promedian según su denominador, por ejemplo las viviendas o la población de esa edad. Un municipio o departamento solo tiene valor si lo tienen todos sus distritos. Los denominadores están guardados como indicadores auxiliares y no se muestran.
+- **Historia** (`fuentes_historicas`, `hechos`, `hechos_fuentes`): cada fuente guarda su propia cifra y su propia frase; no se promedian ni se elige una. Los hechos viven solo en la base y se corrigen desde el panel de la plataforma.
 
 Los datos del censo y del agro salen de los Excel del Banco Central de Reserva con `scripts/capas/tabulados.py`, que también dice si algo cambió respecto a lo cargado.
 Los demás datos del censo (edades, hacinamiento, leña, internet, remesas, escuela y otros) salen de las bases de datos completas con `scripts/capas/microdatos.py`. Esas bases tienen una fila por persona y **nunca se copian aquí**: solo entran totales y porcentajes por distrito. El programa vuelve a calcular las columnas de los tabulados para comprobar que coinciden.
 
-El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada distrito y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
+Las capas de otras instituciones se descargan con `scripts/capas/servicios.py`. También compara cada centro escolar con OpenStreetMap (mismo nombre a menos de un kilómetro) y escribe la lista por departamento en `public/geo/escuelas`.
+
+El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada territorio y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
 
 Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
+
+## Fichas y láminas
+
+Se hacen en el navegador y no salen de él. `src/lib/fichas.ts` arma el contenido y `src/lib/lienzo.ts` lo dibuja de dos maneras: como imagen (PNG y JPG) o como PDF con texto que se puede buscar y copiar. No usa ninguna librería externa.
 
 ## Territorio y otros países
 
@@ -104,4 +112,4 @@ Para agregar una capa: una fila en `indicadores` con su fuente, por migración, 
 
 Para agregar un país: preparar su lista y su mapa como en `scripts/territorio/construir.mjs`, crear una migración y permitir elegir país en la aplicación. Esto último todavía no existe.
 
-Los límites salen de geoBoundaries y se adaptaron a mano. `datos/territorio/equivalencias-geoboundaries.csv` explica cada caso, incluidos dos que se dedujeron por descarte (Sonsonate y Sonzacate). Sirven para ubicarse, no como límite legal.
+Los límites son los del censo 2024. `scripts/territorio/limites.py` los descarga, cierra los huecos de pocos metros que hay entre distritos vecinos y los simplifica; ningún distrito cambia más de 0.3 % de superficie. Sirven para ubicarse, no como límite legal.

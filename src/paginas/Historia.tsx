@@ -1,0 +1,105 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { MapaHechos, puntoDe } from '../componentes/MapaHechos.tsx'
+import { Aviso, Campo, Descarga, useCarga } from '../componentes/ui.tsx'
+import { aCsv, descargar } from '../lib/csv.ts'
+import { fichaCuadro, fichaHecho } from '../lib/fichas.ts'
+import { cargarHistoria, donde, fechaHecho, loQueDice, PRECISION, RESPALDO, respaldoDe, victimas } from '../lib/historia.ts'
+import { hijos, nombreZona, ruta } from '../lib/territorio.ts'
+import type { FuenteHistorica, Hecho } from '../lib/tipos.ts'
+
+export default function Historia() {
+  const { datos, error } = useCarga(cargarHistoria, [])
+  const [parametros, setParametros] = useSearchParams()
+  const [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState('')
+  const departamento = parametros.get('departamento') ?? '', abierto = parametros.get('hecho') ?? ''
+  const lista = useRef<HTMLElement>(null)
+  const { fuentes = [], hechos = [] } = datos ?? {}
+  const anios = useMemo(() => [...new Set(hechos.map((h) => h.desde.slice(0, 4)))].sort(), [hechos])
+  const filtrados = useMemo(() => hechos.filter((h) => (!periodo || (periodo === 'antes' ? h.desde < '1980' : h.desde.startsWith(periodo))) && (!respaldo || respaldoDe(h, fuentes) >= Number(respaldo))
+    && (!departamento || (h.territorio && ruta(h.territorio)[1]?.codigo === departamento))), [hechos, fuentes, periodo, respaldo, departamento])
+  const visibles = punto ? filtrados.filter((h) => puntoDe(h) === punto) : filtrados
+  useEffect(() => { if (abierto && datos) document.getElementById(abierto)?.scrollIntoView({ block: 'start' }) }, [abierto, datos])
+  const cambiar = (d: string) => { setPunto(''); setParametros(d ? { departamento: d } : {}, { replace: true }) }
+  const elegir = (p: string) => { setPunto(p); if (p && !matchMedia('(min-width: 1024px)').matches) lista.current?.scrollIntoView() }
+  const nombreFuente = (c: string) => fuentes.find((f) => f.codigo === c)!
+  const zona = departamento ? nombreZona(departamento) : 'El Salvador', masa = Math.max(1, ...anios.map((a) => filtrados.filter((h) => h.desde.startsWith(a)).length))
+
+  const csv = () => descargar('observatorio-historia.csv', aCsv(filtrados.flatMap((h) => h.fuentes.map((c) => ({
+    codigo: h.codigo, nombre: h.nombre, desde: h.desde, hasta: h.hasta, departamento: h.territorio ? ruta(h.territorio)[1]?.nombre : '', municipio: h.territorio ? (ruta(h.territorio)[2]?.nombre ?? '') : '', distrito: h.territorio ? (ruta(h.territorio)[3]?.nombre ?? '') : '',
+    lugar: h.lugar, longitud: h.lon ?? '', latitud: h.lat ?? '', ubicacion: PRECISION[h.precision], fuente: nombreFuente(c.fuente).nombre, enlace: nombreFuente(c.fuente).enlace, victimas_minimo: c.minimo ?? '', victimas_maximo: c.maximo ?? '', lo_que_dice: c.detalle,
+    resumen: h.resumen, atribucion: h.atribucion, nota: h.nota,
+  })))))
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
+      <section aria-labelledby="titulo" className="lg:sticky lg:top-4 lg:self-start">
+        <h1 id="titulo">Masacres del conflicto armado</h1>
+        <p className="texto mt-3">Hechos de 1974 a 1991 que las fuentes registran como masacres o ejecuciones de varias personas. Si las fuentes no coinciden en la cifra o en la fecha, aquí se muestra lo que dice cada una.</p>
+        {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
+        <div className="mt-4 mb-4 grid gap-3 sm:grid-cols-3">
+          <Campo etiqueta="Departamento">{(p) => <select {...p} value={departamento} onChange={(e) => cambiar(e.target.value)}><option value="">Todo El Salvador</option>{hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select>}</Campo>
+          <Campo etiqueta="Año">{(p) => <select {...p} value={periodo} onChange={(e) => { setPunto(''); setPeriodo(e.target.value) }}><option value="">Todos</option><option value="antes">Antes de 1980</option>{anios.filter((a) => a >= '1980').map((a) => <option key={a} value={a}>{a}</option>)}</select>}</Campo>
+          <Campo etiqueta="Respaldo">{(p) => <select {...p} value={respaldo} onChange={(e) => { setPunto(''); setRespaldo(e.target.value) }}><option value="">Todas las fuentes</option><option value="2">Con informe oficial, académico o internacional</option><option value="3">Con investigación internacional</option></select>}</Campo>
+        </div>
+        <MapaHechos hechos={filtrados} fuentes={fuentes} departamento={departamento} elegido={punto} elegir={elegir} />
+        {filtrados.length > 0 && (
+          <div className="mt-6">
+            <h2 className="text-base">Hechos registrados por año</h2>
+            <svg viewBox="0 0 400 92" className="mt-1 w-full max-w-xl" role="img" aria-label={anios.map((a) => `${a}: ${filtrados.filter((h) => h.desde.startsWith(a)).length}`).join('; ')}>
+              {anios.map((a, i) => { const n = filtrados.filter((h) => h.desde.startsWith(a)).length, paso = 400 / anios.length, alto = (n / masa) * 58; return (
+                <g key={a} textAnchor="middle" className="fill-tinta text-[9px]"><rect x={i * paso + 2} y={72 - alto} width={paso - 4} height={alto} className="fill-anil-4" /><text x={(i + 0.5) * paso} y={68 - alto} className="font-bold">{n || ''}</text><text x={(i + 0.5) * paso} y={85}>{a.slice(2)}</text></g>) })}
+            </svg>
+            <p className="text-sm text-suave">Cuenta hechos, no víctimas. Un año con menos registros puede ser un año menos documentado.</p>
+          </div>
+        )}
+      </section>
+
+      <section ref={lista} aria-label="Lista de hechos" className="mt-10 scroll-mt-4 lg:mt-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b-2 border-tinta pb-2">
+          <h2>{!datos ? 'Hechos' : visibles.length === 1 ? '1 hecho' : `${visibles.length} hechos`}{punto && ' en ese punto'}</h2>
+          {punto ? <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={() => setPunto('')}>Ver todos</button>
+            : filtrados.length > 0 && <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={csv}>Descargar datos (CSV)</button>}
+        </div>
+        {!punto && filtrados.length > 0 && <div className="mt-4"><Descarga que="esta lista" crear={(f) => fichaCuadro(f, `Masacres del conflicto armado. ${zona}`, `${filtrados.length} hechos registrados por las fuentes consultadas, de ${filtrados[0]!.desde.slice(0, 4)} a ${filtrados.at(-1)!.desde.slice(0, 4)}.`,
+          [{ titulo: 'Fecha', ancho: 0.2 }, { titulo: 'Hecho', ancho: 0.24 }, { titulo: 'Lugar', ancho: 0.32 }, { titulo: 'Víctimas', ancho: 0.24 }], filtrados.map((h) => ({ celdas: [fechaHecho(h), h.nombre, donde(h), victimas(h)], fuerte: 1 })),
+          [`Fuentes: ${[...new Set(filtrados.flatMap((h) => h.fuentes.map((c) => nombreFuente(c.fuente).nombre)))].join('; ')}.`, 'Las cifras son las que da cada fuente. No se suman ni se promedian.'])} /></div>}
+        {datos && !visibles.length && <p className="py-8 text-suave">No hay hechos con ese filtro. Pruebe con otro año o departamento.</p>}
+        <ul>{visibles.map((h) => <Uno key={h.codigo} h={h} fuentes={fuentes} abierto={h.codigo === abierto || visibles.length === 1} />)}</ul>
+        {datos && <Fuentes fuentes={fuentes} sinMapa={hechos.filter((h) => !puntoDe(h)).length} />}
+      </section>
+    </div>
+  )
+}
+
+function Uno({ h, fuentes, abierto }: { h: Hecho; fuentes: FuenteHistorica[]; abierto: boolean }) {
+  const citas = h.fuentes.map((c) => ({ ...c, ...fuentes.find((f) => f.codigo === c.fuente)! }))
+  return (
+    <li id={h.codigo} className="scroll-mt-4 border-b border-linea py-4">
+      <p className="text-sm text-suave">{fechaHecho(h)}. {donde(h)}</p>
+      <h3 className="mt-0.5">{h.nombre}</h3>
+      <p className="mt-0.5 font-semibold">{victimas(h)}{respaldoDe(h, fuentes) === 1 && citas.length === 1 && citas[0]!.minimo !== null && ', según una recopilación'}</p>
+      {h.resumen && <p className="mt-1">{h.resumen}</p>}
+      {h.atribucion && <p className="mt-1">{h.atribucion}</p>}
+      <details open={abierto} className="mt-1.5">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-anil-4 underline underline-offset-3">{citas.length === 1 ? '1 fuente' : `${citas.length} fuentes`} y ficha para descargar</summary>
+        <ul className="mt-1 space-y-2">{citas.map((c) => <li key={c.fuente} className="border-l-4 border-linea pl-3"><span className="block">{loQueDice(c)}</span><a href={c.enlace} rel="noreferrer" className="text-sm">{c.nombre}</a><span className="block text-sm text-suave">{RESPALDO[c.respaldo]}</span></li>)}</ul>
+        {h.nota && <p className="mt-3">{h.nota}</p>}
+        <p className="mt-2 text-sm text-suave">{PRECISION[h.precision]}</p>
+        <div className="mt-3 mb-2"><Descarga que="esta ficha" crear={(f) => fichaHecho(f, h, citas.map((c) => ({ nombre: c.nombre, enlace: c.enlace, detalle: loQueDice(c) })), PRECISION[h.precision])} /></div>
+      </details>
+    </li>
+  )
+}
+
+const Fuentes = ({ fuentes, sinMapa }: { fuentes: FuenteHistorica[]; sinMapa: number }) => (
+  <div className="mt-10">
+    <h2 className="border-b-2 border-tinta pb-2">Cómo leer este registro</h2>
+    <p className="mt-3">No está completo: hubo hechos que nadie denunció o que ninguna fuente publicada recoge. El Monumento a la Memoria y la Verdad, en San Salvador, menciona 194 masacres.</p>
+    <p className="mt-3">La mayor parte viene de una base abierta que reúne el registro de Equipo Maíz y periódicos de la época. Esos casos no han sido comprobados uno por uno. Los colores del mapa separan lo que investigó un organismo internacional de lo que solo está en recopilaciones.</p>
+    <p className="mt-3">Cuando un informe señala a un responsable, se dice qué informe lo hace. No se escriben nombres de personas.{sinMapa > 0 && ` ${sinMapa} hechos no aparecen en el mapa, porque las fuentes no permiten ubicarlos.`}</p>
+    <h3 className="mt-6">Fuentes</h3>
+    <ul className="mt-2 space-y-2">{fuentes.map((f) => <li key={f.codigo}><a href={f.enlace} rel="noreferrer">{f.nombre}</a>. <span className="text-suave">{RESPALDO[f.respaldo]}.</span></li>)}</ul>
+    <p className="mt-4">¿Falta un hecho o hay un error? <Link to="/solicitud">Escríbanos con la fuente</Link>.</p>
+  </div>
+)

@@ -6,6 +6,7 @@ import { Solicitud } from './paginas/Solicitud.tsx'
 import { Acerca, Privacidad } from './paginas/Textos.tsx'
 
 const Analisis = lazy(() => import('./paginas/Analisis.tsx'))
+const Historia = lazy(() => import('./paginas/Historia.tsx'))
 const Recolectar = lazy(() => import('./paginas/recolectar/Recolectar.tsx'))
 const Panel = lazy(() => import('./paginas/panel/Panel.tsx'))
 
@@ -30,7 +31,7 @@ function Marco() {
           <Link to="/" className="py-2 text-lg font-bold text-white no-underline">{recolectando ? 'Comunidad' : 'Observatorio Comunitario'}</Link>
           {!recolectando && (
             <nav aria-label="Principal" className="-mx-1.5 flex flex-wrap sm:-mx-2">
-              <NavLink to="/" end className={enlace}>Mapa</NavLink><NavLink to="/analisis" className={enlace}>Análisis</NavLink><NavLink to="/acerca" className={enlace}>Acerca</NavLink>
+              <NavLink to="/" end className={enlace}>Mapa</NavLink><NavLink to="/analisis" className={enlace}>Análisis</NavLink><NavLink to="/historia" className={enlace}>Historia</NavLink><NavLink to="/acerca" className={enlace}>Acerca</NavLink>
               <NavLink to="/recolectar" className={enlace}>Recolectar</NavLink><NavLink to="/organizaciones" className={enlace}>Organizaciones</NavLink>
             </nav>
           )}
@@ -43,6 +44,7 @@ function Marco() {
               <Route path="/" element={<Inicio />} />
               <Route path="/publicacion/:codigo" element={<Publicacion />} />
               <Route path="/analisis" element={<Analisis />} />
+              <Route path="/historia" element={<Historia />} />
               <Route path="/solicitud" element={<Solicitud />} />
               <Route path="/acerca" element={<Acerca />} />
               <Route path="/privacidad" element={<Privacidad />} />

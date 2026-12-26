@@ -4,12 +4,15 @@ import { geoArea } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
-import { conUnidad, cortes, grupo, mediana, PALETAS, rangos } from '../../src/lib/capas.ts'
+import { armarDatos, conUnidad, cortes, grupo, mediana, nivelDe, PALETAS, rangos, relacion, rotulo } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
+import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
+import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
 import { datoPersonal, posibleNombre } from '../../src/lib/privacidad.ts'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../../src/lib/territorio.ts'
+import type { Hecho, Indicador } from '../../src/lib/tipos.ts'
 
 describe('datos personales', () => {
   it.each([
@@ -162,5 +165,69 @@ describe('capas del mapa', () => {
     expect([mediana([3, 1, 2]), mediana([4, 1, 2, 3])]).toEqual([2, 2.5])
     expect(conUnidad(1234.5, { unidad: 'habitantes por km²', decimales: 0 })).toMatch(/^1,23[45] habitantes por km²$/)
     expect(conUnidad(12.34, { unidad: '% de viviendas', decimales: 1 })).toBe('12.3% de viviendas')
+  })
+  it('un dato nunca mezcla distritos, municipios y departamentos', () => {
+    const d = armarDatos([], { indicadores: ['a', 'b'], valores: { 'SV-SV': [9, 1], 'SV-SV-NORTE': [5, null], 'SV-SV-NORTE-APASTEPEQUE': [2, 0], 'NO-EXISTE': [7, 7] } })
+    expect([...d.de('a')]).toEqual([['SV-SV-NORTE-APASTEPEQUE', 2]])
+    expect([...d.de('a', 1)]).toEqual([['SV-SV', 9]])
+    expect([d.en('a', 'SV-SV-NORTE'), d.en('b', 'SV-SV-NORTE'), d.en('b', 'SV-SV-NORTE-APASTEPEQUE'), d.en('a', 'NO-EXISTE')]).toEqual([5, undefined, 0, undefined])
+  })
+  it('un dato que solo existe por departamento se muestra por departamento', () => {
+    const i = { nivel: 1, niveles: [1], nombre: 'Estudiantes por docente', unidad: 'estudiantes por docente', periodo: 2024 } as unknown as Indicador
+    expect(nivelDe(i, 3)).toBe(1)
+    expect(nivelDe({ ...i, nivel: 3, niveles: [1, 2, 3] }, 2)).toBe(2)
+    expect(rotulo(i)).toBe('Estudiantes por docente, 2024')
+  })
+  it('la relación va de -1 a 1 y no depende de valores extremos', () => {
+    expect(relacion([[1, 2], [2, 3], [3, 9], [4, 9000]])).toBeCloseTo(1)
+    expect(relacion([[1, 9], [2, 5], [3, 1]])).toBeCloseTo(-1)
+    expect(relacion([[1, 1], [1, 2], [2, 1], [2, 2]])).toBeCloseTo(0)
+  })
+  it('las escuelas del mapa pertenecen a distritos que existen y no repiten código', () => {
+    const vistas = new Set<number>(), archivos = readdirSync('public/geo/escuelas')
+    expect(archivos).toHaveLength(14)
+    for (const a of archivos) for (const [distrito, lista] of Object.entries(JSON.parse(readFileSync(`public/geo/escuelas/${a}`, 'utf8')) as Record<string, [number, string, number, number][]>)) {
+      expect(territorio(distrito)?.nivel).toBe(3)
+      expect(`${ruta(distrito)[1]!.codigo}.json`).toBe(a)
+      for (const [codigo, , lon, lat] of lista) { expect(vistas.has(codigo)).toBe(false); vistas.add(codigo); expect(lon > -90.2 && lon < -87.6 && lat > 13.1 && lat < 14.5).toBe(true) }
+    }
+    expect(vistas.size).toBe(4987)
+  })
+})
+
+describe('historia', () => {
+  const cita = (minimo: number | null, maximo: number | null, detalle = '', fuente = 'f') => ({ fuente, minimo, maximo, detalle })
+  const hecho = (...fuentes: ReturnType<typeof cita>[]) => ({ fuentes, desde: '1980-01-01', hasta: '1980-01-01', territorio: 'SV-SV-NORTE-APASTEPEQUE' }) as unknown as Hecho
+  it('escribe las fechas', () => {
+    const f = (desde: string, hasta = desde) => fechaHecho({ desde, hasta })
+    expect([f('1981-12-11'), f('1981-12-10', '1981-12-11'), f('1980-06-30', '1980-07-02'), f('1980-12-31', '1981-01-02')])
+      .toEqual(['11 de diciembre de 1981', '10 al 11 de diciembre de 1981', '30 de junio al 2 de julio de 1980', '31 de diciembre de 1980 al 2 de enero de 1981'])
+  })
+  it('muestra el rango de las fuentes y no inventa una cifra', () => {
+    expect([victimas(hecho(cita(12, 12))), victimas(hecho(cita(300, null))), victimas(hecho(cita(200, null), cita(1000, 1000))), victimas(hecho(cita(null, null)))])
+      .toEqual(['12 víctimas', 'Al menos 300 víctimas', 'De 200 a 1,000 víctimas, según la fuente', 'Sin cifra en las fuentes'])
+    expect([loQueDice(cita(17, 17, 'registro de una organización')), loQueDice(cita(300, null, 'no menos de 300 personas')), loQueDice(cita(null, null))])
+      .toEqual(['Registro de una organización: 17 víctimas.', 'No menos de 300 personas.', 'La registra.'])
+  })
+  it('el respaldo es el de la fuente más sólida, y el lugar cuenta en todos sus niveles', () => {
+    const fuentes = [{ codigo: 'f', respaldo: 1 }, { codigo: 'g', respaldo: 3 }] as never
+    expect([respaldoDe(hecho(cita(1, 1)), fuentes), respaldoDe(hecho(cita(1, 1), cita(1, 1, '', 'g')), fuentes)]).toEqual([1, 3])
+    expect(['SV-SV', 'SV-SV-NORTE', 'SV-SV-NORTE-APASTEPEQUE', 'SV-SV-SUR', 'SV-S'].map((z) => ocurrioEn(hecho(), z))).toEqual([true, true, true, false, false])
+  })
+})
+
+describe('fichas en PDF', () => {
+  it('escribe tildes y comillas, y cambia por «?» lo que la letra no tiene', () =>
+    expect(codigos('Ñá«–😀').map((n) => n.toString(16))).toEqual(['d1', 'e1', 'ab', '96', '3f']))
+  it('es un PDF bien formado', async () => {
+    const pdf = new LienzoPdf(100, 100, 'Año 1')
+    pdf.texto('Masahuat (norte) \\ sur', 10, 20, 12, '#000000')
+    const t = new TextDecoder('latin1').decode(await (await pdf.archivo()).arrayBuffer())
+    expect(t.startsWith('%PDF-1.')).toBe(true)
+    expect(t.trimEnd().endsWith('%%EOF')).toBe(true)
+    // Cada objeto está donde dice la tabla del final.
+    const tabla = Number(/startxref\s+(\d+)/.exec(t)![1])
+    expect(t.slice(tabla, tabla + 4)).toBe('xref')
+    ;[...t.slice(tabla).matchAll(/^(\d{10}) 00000 n/gm)].forEach((m, i) => expect(t.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)).toBe(true))
   })
 })

@@ -1,7 +1,6 @@
-// Construye el territorio de El Salvador a partir de tres archivos auditables:
-//   datos/territorio/distritos-sv.txt              lista de la Ley Especial para la Reestructuración Municipal
-//   datos/territorio/geoboundaries-slv-adm2.geojson formas originales
-//   datos/territorio/equivalencias-geoboundaries.csv  qué forma del mapa corresponde a cada distrito
+// Construye el territorio de El Salvador a partir de dos archivos auditables:
+//   datos/territorio/distritos-sv.txt           lista de la Ley Especial para la Reestructuración Municipal
+//   datos/territorio/limites-censo2024.geojson  límites del censo 2024 (scripts/territorio/limites.py)
 // Salidas: public/geo/sv.json (mapa), src/datos/territorio-sv.json (nombres) y la migración SQL.
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -9,9 +8,8 @@ import { topology } from 'topojson-server'
 import { filter, filterWeight, presimplify, quantile, simplify } from 'topojson-simplify'
 import { quantize } from 'topojson-client'
 
-// Copia de geoBoundaries gbOpen SLV ADM2 (dominio público), guardada aquí para no depender de una descarga.
-const FUENTE = 'datos/territorio/geoboundaries-slv-adm2.geojson'
-const HUELLA = '785a265bb9c11e2b45064d4f285e57b639e8f4029f4bf868aa475c75f2150d58'
+const FUENTE = 'datos/territorio/limites-censo2024.geojson'
+const HUELLA = '703fcdc4cdc97c5684681d2a240b0e6e6c34c579914a0aa94c06646b38b0c01d'
 
 const DEPARTAMENTOS = {
   AH: 'Ahuachapán', SA: 'Santa Ana', SO: 'Sonsonate', CH: 'Chalatenango', LI: 'La Libertad',
@@ -38,17 +36,14 @@ writeFileSync('src/datos/territorio-sv.json', JSON.stringify(territorios.map((t)
 // 2. Mapa
 const bruto = readFileSync(FUENTE)
 if (createHash('sha256').update(bruto).digest('hex') !== HUELLA) throw new Error('El mapa de origen cambió: revíselo antes de usarlo')
-const codigoDe = new Map(
-  readFileSync('datos/territorio/equivalencias-geoboundaries.csv', 'utf8').trim().split('\n').slice(1).map((l) => l.split(',')).map((c) => [c[0], c[2]]),
-)
 // d3 lee el interior de cada anillo según su sentido de giro. Al revés, un distrito se dibuja como «todo el planeta menos el distrito».
 const area = (r) => r.reduce((s, [x, y], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * y }, 0)
 const girar = (poligono) => poligono.map((r, i) => (area(r) > 0 === (i === 0) ? r.toReversed() : r))
 const orientar = (g) => (g.type === 'Polygon' ? { ...g, coordinates: girar(g.coordinates) } : { ...g, coordinates: g.coordinates.map(girar) })
-const formas = JSON.parse(bruto).features.map((f) => ({ type: 'Feature', properties: { c: codigoDe.get(f.properties.shapeID) }, geometry: orientar(f.geometry) }))
-const distritos = formas.filter((f) => f.properties.c)
-if (distritos.length !== 262) throw new Error(`Faltan formas: ${distritos.length}`)
-let topo = topology({ distritos: { type: 'FeatureCollection', features: distritos }, otros: { type: 'FeatureCollection', features: formas.filter((f) => !f.properties.c) } }, 1e5)
+const distritos = JSON.parse(bruto).features.map((f) => ({ type: 'Feature', properties: { c: f.properties.c }, geometry: orientar(f.geometry) }))
+const conocidos = new Set(territorios.filter((t) => t.nivel === 3).map((t) => t.codigo))
+if (distritos.length !== 262 || !distritos.every((f) => conocidos.delete(f.properties.c))) throw new Error('Los límites no corresponden a los 262 distritos')
+let topo = topology({ distritos: { type: 'FeatureCollection', features: distritos } }, 1e5)
 topo = presimplify(topo)
 topo = simplify(topo, quantile(topo, 0.35))
 topo = filter(topo, filterWeight(topo, 1e-7))
