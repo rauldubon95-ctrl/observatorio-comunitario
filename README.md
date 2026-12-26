@@ -21,7 +21,7 @@ flowchart LR
 
 | Rol | Se identifica | Qué puede hacer |
 | --- | --- | --- |
-| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias y hechos históricos, corregir datos del mapa y atender solicitudes. **No ve reportes sin publicar** |
+| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias y hechos históricos, corregir datos del mapa, ver las métricas y atender solicitudes. **No ve reportes sin publicar** |
 | Administra una organización | Sí, con segundo factor | Crear formularios, armar su equipo, revisar, publicar, retirar y descargar |
 | Revisa | Sí, con segundo factor | Revisar, devolver, publicar y registrar gestiones |
 | Recolecta | **No.** Entra con una invitación, sin nombre, correo ni teléfono | Llenar reportes y ver en qué estado van |
@@ -36,7 +36,8 @@ flowchart LR
 - **Fichas para llevar.** Cada territorio, mapa y cuadro se descarga en PDF, PNG o JPG. También hay archivos para QGIS y Excel.
 - **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente.
 - **Noticias con su fuente.** Llevan marca propia y enlace, y no se mezclan con lo que verificó una organización.
-- **Sin terceros mirando.** Mapa y tipografía propios; no hay analítica ni rastreadores.
+- **Sin terceros mirando.** Mapa y tipografía propios; no hay rastreadores. Las visitas y descargas se cuentan aquí mismo, solo como totales por día.
+- **Abierto a las IA.** Todo lo público está en `/texto`, una página por lugar, para que lo lean y lo citen con su fuente.
 - **La seguridad vive en la base de datos,** no en la pantalla ni en el servidor, y se prueba contra una base real en cada cambio.
 
 ## Probarlo en su computadora

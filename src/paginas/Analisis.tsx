@@ -4,6 +4,7 @@ import { feature, merge } from 'topojson-client'
 import type { MultiPolygon, Polygon } from 'topojson-specification'
 import { Aviso, Campo, Descarga, fechaCorta, Opciones, Tabla, useAccion, useCarga } from '../componentes/ui.tsx'
 import { cargarDatos, mediana, NIVELES, numero, PALETAS, relacion, rotulo, type DatosMapa } from '../lib/capas.ts'
+import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { cargarTopo } from '../lib/dibujo.ts'
 import { corto, fichaCuadro } from '../lib/fichas.ts'
@@ -26,7 +27,7 @@ function Cuadro({ titulo, columnas, filas, fuerte = 1, notas, children }: { titu
         <tbody>{filas.map((f) => <tr key={f.clave}>{f.celdas.map((x, i) => (i ? <td key={i} className={i === fuerte ? 'font-semibold' : ''}>{x}</td> : <th key={i} scope="row" className="font-normal">{x}</th>))}</tr>)}</tbody>
       </Tabla>
       {children}
-      <div className="mt-4"><Descarga que="este cuadro" crear={(f) => fichaCuadro(f, titulo, '', columnas.map((c, i) => ({ titulo: c, ancho: i ? (1 - primera) / (columnas.length - 1) : primera, derecha: i > 0 })), filas.map((x) => ({ celdas: x.celdas, fuerte })), notas)} /></div>
+      <div className="mt-4"><Descarga tipo="cuadro" que="este cuadro" crear={(f) => fichaCuadro(f, titulo, '', columnas.map((c, i) => ({ titulo: c, ancho: i ? (1 - primera) / (columnas.length - 1) : primera, derecha: i > 0 })), filas.map((x) => ({ celdas: x.celdas, fuerte })), notas)} /></div>
     </>
   )
 }
@@ -167,7 +168,7 @@ function Comparar({ capas }: { capas: DatosMapa }) {
       </Tabla>
       {filas.length > 14 && <button type="button" className="mt-2 min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={() => setTodos(!todos)}>{todos ? 'Ver solo los primeros' : `Ver los ${filas.length} ${varios}`}</button>}
       <p className="mt-2 text-sm text-suave">{i.descripcion} Fuente: <a href={i.enlace} rel="noreferrer">{i.fuente}</a>, {i.institucion}. {i.nota}{nivel < 3 && i.nivel === 3 && ' Los valores por municipio y departamento se calculan con los de sus distritos.'}</p>
-      <div className="mt-4"><Descarga que="esta comparación" crear={(f) => fichaCuadro(f, titulo, `${menor ? 'De menor a mayor' : 'De mayor a menor'}. ${vistas.length < filas.length ? `Los primeros ${vistas.length} de ${filas.length}.` : `${filas.length} ${varios}.`}`,
+      <div className="mt-4"><Descarga tipo="cuadro" que="esta comparación" crear={(f) => fichaCuadro(f, titulo, `${menor ? 'De menor a mayor' : 'De mayor a menor'}. ${vistas.length < filas.length ? `Los primeros ${vistas.length} de ${filas.length}.` : `${filas.length} ${varios}.`}`,
         [{ titulo: 'Puesto', ancho: 0.12 }, { titulo: ESCALA[nivel], ancho: 0.58 }, { titulo: `${i.unidad}, ${i.periodo}`, ancho: 0.3, derecha: true }], vistas.map(([t, v], n) => ({ celdas: [String(n + 1), nombreCorto(t), corto(v, i)], fuerte: 2 })), [i.descripcion, `Fuente: ${i.fuente}, ${i.institucion}. ${i.nota}`])} /></div>
     </section>
   )
@@ -208,7 +209,7 @@ function Cruzar({ capas }: { capas: DatosMapa }) {
       <div className="mt-2 max-w-md"><Campo etiqueta="Buscar un lugar en la gráfica">{(p) => <select {...p} value={sobre} onChange={(e) => setSobre(e.target.value)}><option value="">Señale un punto o elija</option>{[...puntos].sort((x, y) => nombreCorto(x.t).localeCompare(nombreCorto(y.t), 'es')).map((x) => <option key={x.t} value={x.t}>{nombreCorto(x.t)}</option>)}</select>}</Campo></div>
       <p className="mt-2 min-h-6" aria-live="polite">{ver && <><strong>{nombreCorto(ver.t)}</strong>: {ia.nombre.toLowerCase()}, {corto(ver.x, ia)}; {ib.nombre.toLowerCase()}, {corto(ver.y, ib)}.</>}</p>
       <p className="mt-2 text-sm text-suave">Que dos datos vayan juntos no significa que uno cause el otro. Habla de lugares, no de personas. Se usa la correlación de Spearman, que compara el orden de los territorios. Fuentes: {[...new Set([ia, ib].map((i) => (i.fuente.includes(String(i.periodo)) ? i.fuente : `${i.fuente}, ${i.periodo}`)))].join('; ')}.</p>
-      <div className="mt-4"><Descarga que="los datos de este cruce" crear={(f) => fichaCuadro(f, `${ia.nombre} y ${ib.nombre.toLowerCase()}`, `Entre ${puntos.length} ${NIVELES[nivel].varios}, ${fuerza(r)} (Spearman: ${numero(r, 2)}).`,
+      <div className="mt-4"><Descarga tipo="cuadro" que="los datos de este cruce" crear={(f) => fichaCuadro(f, `${ia.nombre} y ${ib.nombre.toLowerCase()}`, `Entre ${puntos.length} ${NIVELES[nivel].varios}, ${fuerza(r)} (Spearman: ${numero(r, 2)}).`,
         [{ titulo: ESCALA[nivel], ancho: 0.5 }, { titulo: `${ia.nombre}, ${ia.unidad}`, ancho: 0.25, derecha: true }, { titulo: `${ib.nombre}, ${ib.unidad}`, ancho: 0.25, derecha: true }], [...puntos].sort((x, y) => y.x - x.x).map((p) => ({ celdas: [nombreCorto(p.t), corto(p.x, ia), corto(p.y, ib)] })),
         ['Que dos datos vayan juntos no significa que uno cause el otro.', `Fuentes: ${[...new Set([ia, ib].map((i) => `${i.fuente}, ${i.institucion}, ${i.periodo}`))].join('; ')}.`])} /></div>
     </section>
@@ -223,8 +224,8 @@ function ParaLlevar({ capas }: { capas: DatosMapa }) {
       <p className="texto mt-3">Los archivos traen todas las capas y la cantidad de casos de cada territorio. Arrastre el de QGIS a la ventana del programa y elija «Simbología» para colorear por cualquier columna.</p>
       <div className="mt-4"><Opciones nombre="archivo" leyenda="Una fila por" valores={ESCALA} valor={String(nivel)} cambiar={(v) => setNivel(Number(v) as Nivel)} /></div>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className="boton-principal" disabled={accion.ocupado} onClick={() => void accion.hacer(() => paraQgis(capas, nivel))}>Descargar para QGIS (GeoJSON)</button>
-        <button type="button" className="boton-normal" disabled={accion.ocupado} onClick={() => void accion.hacer(() => paraExcel(capas, nivel))}>Descargar tabla (CSV)</button>
+        <button type="button" className="boton-principal" disabled={accion.ocupado} onClick={() => void accion.hacer(async () => { await paraQgis(capas, nivel); contarDescarga('datos_geojson') })}>Descargar para QGIS (GeoJSON)</button>
+        <button type="button" className="boton-normal" disabled={accion.ocupado} onClick={() => void accion.hacer(async () => { await paraExcel(capas, nivel); contarDescarga('datos_csv') })}>Descargar tabla (CSV)</button>
       </div>
       {accion.error && <div className="mt-4"><Aviso tipo="error">{accion.error}</Aviso></div>}
       <p className="mt-4 text-sm text-suave">Los casos, con su enlace, se descargan desde el <Link to="/">mapa</Link>, y los hechos históricos desde <Link to="/historia">Historia</Link>. Los límites son una referencia visual, no límites legales.</p>

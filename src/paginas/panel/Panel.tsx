@@ -9,11 +9,13 @@ import { Datos } from './Datos.tsx'
 import { Organizaciones, Solicitudes } from './Plataforma.tsx'
 import { HistoriaAdmin } from './HistoriaAdmin.tsx'
 import { Prensa } from './Prensa.tsx'
+import { MiCuenta } from './MiCuenta.tsx'
+import { Resumen } from './Resumen.tsx'
 import { Revisar } from './Revisar.tsx'
 
-type Vista = 'recibido' | 'publicado' | 'levantamientos' | 'equipo' | 'bitacora' | 'prensa' | 'historia' | 'datos' | 'organizaciones' | 'solicitudes'
+type Vista = 'resumen' | 'cuenta' | 'recibido' | 'publicado' | 'levantamientos' | 'equipo' | 'bitacora' | 'prensa' | 'historia' | 'datos' | 'organizaciones' | 'solicitudes'
 const NOMBRES: Record<Vista, string> = {
-  recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', prensa: 'Noticias', historia: 'Historia', datos: 'Datos del mapa', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
+  resumen: 'Resumen', cuenta: 'Mi cuenta', recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', prensa: 'Noticias', historia: 'Historia', datos: 'Datos del mapa', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
 }
 
 export default function Panel() {
@@ -50,7 +52,8 @@ export default function Panel() {
   const vistas: Vista[] = [
     ...(m ? (['recibido', 'publicado', 'levantamientos'] as const) : []),
     ...(m?.rol === 'administrador' ? (['equipo', 'bitacora'] as const) : []),
-    ...(sesion.superadministrador ? (['organizaciones', 'prensa', 'historia', 'datos', 'solicitudes'] as const) : []),
+    ...(sesion.superadministrador ? (['resumen', 'organizaciones', 'prensa', 'historia', 'datos', 'solicitudes'] as const) : []),
+    'cuenta',
   ]
   const v = vista && vistas.includes(vista) ? vista : vistas[0]!
 
@@ -74,6 +77,8 @@ export default function Panel() {
       {v === 'levantamientos' && <Levantamientos key={organizacion} c={c} organizacion={organizacion} admin={m!.rol === 'administrador'} />}
       {v === 'equipo' && <Equipo key={organizacion} c={c} organizacion={organizacion} />}
       {v === 'bitacora' && <Bitacora key={organizacion} c={c} organizacion={organizacion} />}
+      {v === 'resumen' && <Resumen c={c} />}
+      {v === 'cuenta' && <MiCuenta c={c} />}
       {v === 'organizaciones' && <Organizaciones c={c} />}
       {v === 'prensa' && <Prensa c={c} />}
       {v === 'historia' && <HistoriaAdmin c={c} />}

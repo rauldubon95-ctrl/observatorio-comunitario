@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Recolecta | Una cuenta anónima y la etiqueta que le puso su organización | Nombre, correo, teléfono, documento ni relación con sus reportes |
 | Personal | Nombre, cargo, correo y bitácora de lo que hace | |
-| Visita | Nada | |
+| Visita | Solo suma uno a los totales del día: visitas, páginas, descargas y grupo de países | Dirección IP, dispositivo, país exacto, qué territorio miró ni nada que una dos visitas |
 
 ## Amenazas y respuestas
 
@@ -24,13 +24,16 @@
 | Cuenta de personal robada | Segundo factor obligatorio, comprobado en la base; cada código sirve una vez; la sesión termina al cerrar la pestaña | `exigir_personal`, `confirmar_factor` |
 | Adivinar contraseñas | Diez intentos por cuenta cada quince minutos y quince accesos por minuto desde una dirección. Una cuenta inexistente responde igual | `entrar`, `wrangler.jsonc` |
 | Copia de la base robada | Contraseñas con bcrypt y un secreto que no está en la base; segundo factor cifrado con otro | `nucleo.ts` |
-| Credencial del servidor robada | Su rol solo ejecuta ocho funciones, no lee tablas ni puede fingir ser alguien | `06_puerta.sql` |
+| Credencial del servidor robada | Su rol solo ejecuta diez funciones, no lee tablas ni puede fingir ser alguien | `06_puerta.sql` |
 | Abuso interno | Bitácora que no se puede editar; dos personas para temas sensibles | `bitacora`, `aprobar_reporte` |
 | Leer datos de otra organización | Cada función comprueba la pertenencia | `permisos.test.ts` |
 | Inyección SQL | Todo valor viaja como parámetro. La puerta arma llamadas solo con nombres del catálogo | `puerta.llamar` |
 | Código ajeno en la página | Política de contenido estricta; React escapa el texto; `dangerouslySetInnerHTML` está prohibido | `vite.config.ts` |
 | Envíos masivos | Límite por dirección (600 peticiones por minuto) y por cuenta: 30 reportes por hora, 10 códigos por hora, 100 invitaciones por día | `wrangler.jsonc`, `limitar` |
 | Adivinar invitaciones | Códigos de 100 bits, un solo uso, vencen, y solo se guarda su huella | `crear_invitacion` |
+| Llenar o falsear las métricas | Lista cerrada de lo que se cuenta, tope por dirección y por envío. Un número inflado no afecta nada más | `se_cuenta`, `visitas.ts` |
+| Ataques disfrazados de IA | Las IA solo reciben páginas en texto con lo que ya es público. Tienen el mismo límite que cualquiera y nunca una sesión | `texto.ts` |
+| Dejar la sesión abierta y que otra persona cambie la contraseña | Pide la actual y un código nuevo del teléfono; cierra las demás sesiones | `cambiar_clave` |
 | Dependencias con fallas | `npm audit`, CodeQL y Dependabot; versiones fijas | `.github` |
 | Perder la base | Respaldo cifrado que se prueba restaurando | `respaldo.mjs` |
 
@@ -48,7 +51,8 @@ Hay que decirlo antes de invitar a alguien.
 8. **Un resumen mal escrito delata** más que cualquier falla técnica. La revisión humana es parte de la seguridad.
 9. **Un ataque de saturación** puede dejar el sitio lento o agotar los planes gratuitos.
 10. **Alguien puede bloquear una cuenta de personal** por quince minutos si conoce el correo y falla diez veces a propósito.
-11. **El inicio de sesión es propio.** La criptografía es de bibliotecas conocidas, pero el flujo lo escribió este proyecto y aún no lo revisa nadie de afuera.
+11. **Las métricas son aproximadas.** No distinguen personas, una IA puede no identificarse y alguien puede inflarlas a propósito.
+12. **El inicio de sesión es propio.** La criptografía es de bibliotecas conocidas, pero el flujo lo escribió este proyecto y aún no lo revisa nadie de afuera.
 
 ## Si ocurre un incidente
 

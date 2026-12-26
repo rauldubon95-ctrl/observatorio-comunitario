@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { recordador } from '../../servidor/nucleo.ts'
+import { atender, recordador } from '../../servidor/nucleo.ts'
 import { acceder, activarFactor, anonimo, cerrar, claveNueva, cliente, codigoDeAcceso, correoNuevo, cuenta, entorno, fallo, idDe, pedir, rpc, sql, totp } from './ayuda.ts'
 
 afterAll(cerrar)
@@ -165,3 +165,55 @@ describe('la puerta', () => {
   })
   it('las respuestas no se guardan en caché', async () => expect((await pedir(visita, 'mapa_publico')).cabeceras.get('Cache-Control')).toBe('no-store'))
 })
+
+describe('cambiar la contraseña desde el panel', () => {
+  const alta = async () => {
+    const correo = correoNuevo(), clave = claveNueva(), c = await cuenta(false, correo, clave), secreto = await activarFactor(c)
+    return { correo, clave, c, codigo: () => totp(secreto, Date.now() + 30_000) }
+  }
+  it('pide la actual y un código nuevo, y cierra las demás sesiones', async () => {
+    const { correo, clave, c, codigo } = await alta(), nueva = claveNueva(), otra = await acceder('entrar', { correo, clave }), vieja = c.ficha
+    expect(await fallo(c, 'cuenta/cambiar', { actual: claveNueva(), nueva, codigo: codigo() })).toMatchObject({ status: 400, message: 'La contraseña actual no es correcta.' })
+    expect(await fallo(c, 'cuenta/cambiar', { actual: clave, nueva, codigo: '000000' })).toMatchObject({ status: 400 })
+    expect(await fallo(c, 'cuenta/cambiar', { actual: clave, nueva: clave, codigo: codigo() })).toMatchObject({ status: 400 })
+    expect(await fallo(c, 'cuenta/cambiar', { actual: clave, nueva: 'corta1', codigo: codigo() })).toMatchObject({ status: 400, hint: 'clave_debil' })
+    await acceder('cambiar', { actual: clave, nueva, codigo: codigo() }, c)
+    expect(c.ficha).not.toBe(vieja)
+    expect((await fallo(cliente(vieja), 'mi_sesion'))?.status).toBe(401)
+    expect((await fallo(otra, 'mi_sesion'))?.status).toBe(401)
+    expect(await rpc(c, 'mi_sesion')).toMatchObject({ segundo_factor: true })
+    expect((await fallo(visita, 'cuenta/entrar', { correo, clave }))?.status).toBe(401)
+    await acceder('entrar', { correo, clave: nueva })
+  })
+  it('sin segundo factor, sin sesión o con cuenta anónima no se puede', async () => {
+    const correo = correoNuevo(), clave = claveNueva(), datos = { actual: clave, nueva: claveNueva(), codigo: '123456' }
+    expect((await fallo(await cuenta(false, correo, clave), 'cuenta/cambiar', datos))?.status).toBe(403)
+    expect((await fallo(visita, 'cuenta/cambiar', datos))?.status).toBe(401)
+    expect((await fallo(await anonimo(), 'cuenta/cambiar', datos))?.status).toBe(403)
+  })
+  it('al undécimo intento se bloquea', async () => {
+    const { clave, c, codigo } = await alta()
+    for (let i = 0; i < 10; i++) expect((await fallo(c, 'cuenta/cambiar', { actual: 'x', nueva: claveNueva(), codigo: '1' }))?.status).toBe(400)
+    expect((await fallo(c, 'cuenta/cambiar', { actual: clave, nueva: claveNueva(), codigo: codigo() }))?.status).toBe(429)
+  })
+})
+
+describe('contar visitas', () => {
+  const pide = async (cuerpo: string, cabeceras: Record<string, string> = {}, permitir = true) => {
+    const visto: unknown[] = []
+    const p = new Request('https://observatorio.prueba/api/contar', { method: 'POST', body: cuerpo, headers: { 'Content-Type': 'application/json', Origin: 'https://observatorio.prueba', ...cabeceras } })
+    Object.defineProperty(p, 'cf', { value: { country: 'HN' } })
+    const r = await atender(p, { ...entorno, permitir: async () => permitir, contar: (l) => visto.push(...l) })
+    return { estado: r.status, visto }
+  }
+  it('solo pasa el grupo, nunca el país ni texto libre', async () =>
+    expect(await pide(JSON.stringify({ sucesos: ['visita', 'pagina.mapa', 'pagina.SV-MO', 'descarga.ficha_pdf', 'ia.claude', 'visita.sv', { a: 1 }, 'origen.facebook'] })))
+      .toEqual({ estado: 200, visto: [['visita', 'centroamerica'], ['pagina', 'mapa'], ['descarga', 'ficha_pdf'], ['origen', 'facebook']] }))
+  it('ignora sin quejarse lo que no viene de una página, lo excesivo y lo mal formado', async () => {
+    const bueno = JSON.stringify({ sucesos: ['visita'] })
+    for (const [cuerpo, cabeceras, permitir] of [[bueno, { 'User-Agent': 'Mozilla/5.0 (compatible; GPTBot/1.2)' }, true], [bueno, {}, false], ['{', {}, true], ['null', {}, true], ['{"sucesos":7}', {}, true], [JSON.stringify({ sucesos: ['visita'], x: 'y'.repeat(2000) }), {}, true]] as const)
+      expect(await pide(cuerpo, cabeceras, permitir)).toEqual({ estado: 200, visto: [] })
+    expect((await pide(bueno, { Origin: 'https://otro.sitio' })).estado).toBe(403)
+  })
+})
+

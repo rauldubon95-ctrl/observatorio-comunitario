@@ -9,7 +9,7 @@ Registro protegido de problemáticas territoriales. Dirige José Raúl Dubón Hu
 3. **Las tablas no se exponen.** El servidor entra con el rol `puerta`, que solo ejecuta funciones de `puerta`. Todo acceso pasa por funciones de `api` que comprueban permisos en la primera línea.
 4. **La base decide, la pantalla ayuda.** Toda validación de seguridad existe en SQL y tiene una prueba que intenta romperla.
 5. **Quien recolecta guarda solo en la bóveda** (`src/lib/boveda.ts`). Nada en `localStorage`.
-6. **Sin terceros:** ni analítica, ni mapas o tipografías externas, ni registros con direcciones IP.
+6. **Sin terceros:** ni analítica, ni mapas o tipografías externas, ni registros con direcciones IP. Las métricas propias son solo totales por día (`privado.metricas`): nunca una fila por visita, ni el territorio que se miró, ni nada de quien recolecta.
 7. Los textos públicos son neutrales: describen el servicio, no opinan sobre gobiernos ni partidos.
 
 ## Trabajo diario
@@ -22,8 +22,9 @@ npm run base:reiniciar     # aplica las migraciones desde cero
 npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 ```
 
-- La base publicada ya tiene aplicadas las migraciones 01 a 14: no las edite, solo agregue nuevas.
+- La base publicada ya tiene aplicadas las migraciones 01 a 15: no las edite, solo agregue nuevas.
 - **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
+- Lo público existe dos veces: la aplicación y la versión en texto (`servidor/texto.ts`). Si agrega contenido público, póngalo en las dos y escape todo con `e()`.
 - Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
 - **Toda función de `api` queda al alcance de cualquiera con sesión.** Una nueva necesita: comprobación de permisos en la primera línea, `set search_path = ''` y su fila en la matriz de `pruebas/base/permisos.test.ts`.
 - Los secretos (`URL_BASE`, `PIMIENTA`, `LLAVE`) viven en Cloudflare. Nunca los pida, muestre ni escriba.

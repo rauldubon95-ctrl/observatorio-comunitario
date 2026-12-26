@@ -8,11 +8,14 @@
   "preview_urls": false,
   // Apagado a propósito: los registros de Cloudflare guardarían la dirección IP de cada visita.
   "observability": { "enabled": false },
-  "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "dist", "not_found_handling": "single-page-application", "binding": "ASSETS",
+    // Pasan por el servidor para atender a las IA y a los buscadores. Quien recolecta nunca pasa por aquí ni se cuenta.
+    "run_worker_first": ["/api/*", "/", "/analisis", "/historia", "/acerca", "/publicacion/*", "/texto", "/texto/*", "/llms.txt", "/sitemap.xml", "/robots.txt"] },
   "triggers": { "crons": ["41 10 * * *"] },
   "ratelimits": [
     { "name": "LIMITE_GENERAL", "namespace_id": "7301", "simple": { "limit": 600, "period": 60 } },
-    { "name": "LIMITE_CUENTA", "namespace_id": "7302", "simple": { "limit": 15, "period": 60 } }
+    { "name": "LIMITE_CUENTA", "namespace_id": "7302", "simple": { "limit": 15, "period": 60 } },
+    { "name": "LIMITE_CONTEO", "namespace_id": "7303", "simple": { "limit": 40, "period": 60 } }
   ],
   // Se cargan en Cloudflare, nunca en este archivo.
   "secrets": { "required": ["URL_BASE", "PIMIENTA", "LLAVE"] }

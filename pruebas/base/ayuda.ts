@@ -53,7 +53,7 @@ export async function fallo(c: Cliente, f: string, args: Record<string, unknown>
 
 export const correoNuevo = () => `a${randomBytes(8).toString('hex')}@ejemplo.org`
 export const claveNueva = () => `a1${randomBytes(12).toString('hex')}`
-export async function acceder(accion: 'crear' | 'entrar' | 'unirse' | 'confirmar', datos: Record<string, unknown>, c = cliente()): Promise<Cliente> {
+export async function acceder(accion: 'crear' | 'entrar' | 'unirse' | 'confirmar' | 'cambiar', datos: Record<string, unknown>, c = cliente()): Promise<Cliente> {
   c.ficha = (await rpc<{ ficha: string }>(c, `cuenta/${accion}`, datos)).ficha
   return c
 }

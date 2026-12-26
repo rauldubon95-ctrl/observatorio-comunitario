@@ -66,6 +66,9 @@ test('la plataforma agrega una organización e invita a quien la administra', as
   await expect(plataforma.getByRole('heading', { name: 'Proteja su cuenta' })).toBeVisible()
   await sinBarreras(plataforma)
   await segundoFactor(plataforma)
+  await expect(plataforma.getByRole('heading', { name: 'Cómo va el sitio' })).toBeVisible()
+  await sinBarreras(plataforma)
+  await plataforma.getByRole('button', { name: 'Organizaciones' }).click()
   await plataforma.getByLabel('Nombre').fill(`ADESCO de prueba ${marca}`)
   await plataforma.getByLabel('Tipo').selectOption('adesco')
   await plataforma.getByLabel('Correo institucional').fill('adesco@ejemplo.org')
@@ -368,9 +371,74 @@ test('la plataforma agrega un hecho histórico con su fuente y el público lo de
   expect(readFileSync(await (await espera).path()).toString('latin1').startsWith('%PDF')).toBe(true)
 })
 
+test('la plataforma ve cuántas visitas y descargas hay, sin saber de quién', async ({ browser }) => {
+  await sql.query('delete from privado.metricas')
+  const contexto = await browser.newContext()
+  // El navegador de pruebas se presenta como automático y no se cuenta: aquí se le pide que se porte como uno normal.
+  await contexto.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }))
+  const visita = await contexto.newPage(), enviado: string[] = []
+  vigilar(visita, problemas)
+  visita.on('request', (r) => { if (r.url().endsWith('/api/contar')) enviado.push(`${r.postData()} ${r.headers()['authorization'] ?? 'sin ficha'}`) })
+  await visita.goto('/')
+  await visita.getByRole('link', { name: 'Historia', exact: true }).click()
+  await visita.getByRole('button', { name: 'Descargar datos (CSV)' }).click()
+  await visita.goto('/recolectar')
+  await visita.goto('/organizaciones')
+  await expect.poll(async () => (await sql.query(`select tipo || '.' || detalle || ' ' || cantidad x from privado.metricas order by 1`)).rows.map((x) => x.x))
+    .toEqual(['descarga.historia_csv 1', 'origen.directo 1', 'pagina.historia 1', 'pagina.mapa 1', 'visita.otro 1'])
+  expect(enviado.join()).not.toMatch(/Bearer|recolectar|organizaciones/)
+
+  // Una IA recibe el contenido escrito, no una pantalla vacía.
+  const ia = await browser.newContext({ userAgent: 'Mozilla/5.0 (compatible; ChatGPT-User/1.0; +https://openai.com/bot)', javaScriptEnabled: false })
+  const p = await ia.newPage()
+  const r = (await p.goto('/'))!
+  expect(r.headers()['content-security-policy']).toContain("default-src 'none'")
+  await expect(p.getByRole('heading', { level: 1 })).toHaveText('Datos y problemas comunitarios de El Salvador')
+  await p.getByRole('link', { name: 'San Vicente Norte' }).click()
+  await expect(p.getByRole('row', { name: /Densidad de población/ })).toContainText('habitantes por km²')
+  expect((await p.request.get('/llms.txt')).headers()['content-type']).toContain('text/plain')
+  expect(await (await p.request.get('/robots.txt')).text()).toContain('Sitemap:')
+  await expect.poll(async () => (await sql.query(`select cantidad n from privado.metricas where tipo = 'ia' and detalle = 'chatgpt'`)).rows[0]?.n).toBeGreaterThanOrEqual(4)
+
+  await plataforma.getByRole('button', { name: 'Resumen' }).click()
+  await expect(plataforma.getByRole('button', { name: /^Visitas 1/ })).toBeVisible()
+  await expect(plataforma.getByRole('listitem').filter({ hasText: 'Lista de hechos, CSV' })).toContainText('1')
+  await expect(plataforma.getByRole('listitem').filter({ hasText: 'ChatGPT' })).toBeVisible()
+  await plataforma.getByRole('button', { name: /^Descargas/ }).click()
+  await expect(plataforma.getByText('Descargas por día')).toBeVisible()
+  await sinBarreras(plataforma)
+})
+
+test('cada persona del equipo cambia su contraseña desde el panel', async () => {
+  const nueva = `Bb2${randomBytes(12).toString('hex')}`
+  await admin.getByRole('button', { name: 'Mi cuenta' }).click()
+  await sinBarreras(admin)
+  const llenarClave = async (actual: string) => {
+    await admin.getByLabel('Contraseña actual').fill(actual)
+    await admin.getByLabel('Contraseña nueva', { exact: true }).fill(nueva)
+    await admin.getByLabel('Escriba la nueva otra vez').fill(nueva)
+    await admin.getByLabel('Código de 6 números').fill(totp(secretoAdmin, Date.now() + 30_000))
+    await admin.getByRole('button', { name: 'Cambiar contraseña' }).click()
+  }
+  await llenarClave('no-es-la-mia-1')
+  await expect(admin.getByRole('alert')).toContainText('La contraseña actual no es correcta')
+  // El código del paso anterior ya se usó para entrar: se borra esa marca en lugar de esperar medio minuto.
+  await sql.query(`update cuentas.usuarios set factor_paso = 0 where correo = $1`, [`persona.administradora.${marca}@ejemplo.org`])
+  await llenarClave(CONTRASENA)
+  await expect(admin.getByText('Contraseña cambiada')).toBeVisible()
+  await admin.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await admin.getByLabel('Correo institucional').fill(`persona.administradora.${marca}@ejemplo.org`)
+  await admin.getByLabel('Contraseña').fill(CONTRASENA)
+  await admin.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(admin.getByRole('alert')).toContainText('no son correctos')
+  await admin.getByLabel('Contraseña').fill(nueva)
+  await admin.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(admin.getByRole('heading', { name: 'Código de seguridad' })).toBeVisible()
+})
+
 test('páginas públicas accesibles, solicitud y cabeceras', async ({ page }) => {
   vigilar(page, problemas)
-  for (const r of ['/acerca', '/analisis', '/historia', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
+  for (const r of ['/acerca', '/analisis', '/historia', '/texto', '/texto/datos', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
   const h = (await page.goto('/solicitud'))!.headers()
   expect(h['content-security-policy']).toContain("default-src 'none'")
   expect(h['referrer-policy']).toBe('no-referrer')

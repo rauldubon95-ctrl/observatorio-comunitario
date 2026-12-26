@@ -83,7 +83,7 @@ export function Mapa({ conteo, departamento, elegido, elegir, escala, capa, dato
   return (
     <figure>
       <div ref={marco} className="relative">
-        <svg ref={dibujado} viewBox="0 0 800 460" className="w-full print:max-h-[118mm]" role="img" aria-label={`Mapa de ${donde}: ${i ? i.nombre.toLowerCase() : `casos por ${NIVELES[nivel].uno}`}. Con el teclado, elija un ${NIVELES[escala].uno} en la lista «Buscar un ${NIVELES[escala].uno}» para ver sus datos.`}
+        <svg ref={dibujado} viewBox="0 0 800 460" className="w-full print:max-h-[118mm]" role="img" aria-label={`Mapa de ${donde}: ${i ? i.nombre.toLowerCase() : `casos por ${NIVELES[nivel].uno}`}. Con el teclado, elija un ${NIVELES[escala].uno} en la lista de ${NIVELES[escala].varios} para ver sus datos.`}
           onPointerDown={(e) => { conDedo.current = e.pointerType === 'touch' }} onPointerMove={(e) => { if (e.pointerType !== 'touch') seguir(e) }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setSobre(undefined) }}
           onClick={(e) => { const c = (e.target as SVGElement).dataset.c; if (conDedo.current) seguir(e); if (c) elegir(c) }}>
           <g className="pointer-events-none">{capas}</g>

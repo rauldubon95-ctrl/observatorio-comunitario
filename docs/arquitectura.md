@@ -29,6 +29,8 @@ flowchart TB
 | `src/paginas/panel` | Lo que usa el personal de las organizaciones y la plataforma |
 | `servidor/nucleo.ts` | El backend, sin depender de Cloudflare: así se prueba entero |
 | `servidor/trabajador.ts` | Lo conecta con Cloudflare y Neon |
+| `servidor/texto.ts` | Las mismas páginas públicas, en texto: para IA, buscadores y conexiones lentas |
+| `servidor/visitas.ts` | Cuenta visitas y descargas sin saber de quién son |
 | `base/migraciones` | La base completa: cuentas, estructura, reglas, funciones, territorio y puerta |
 | `datos/capas`, `datos/cuerpos-agua.csv` | Estadística pública por territorio, que se carga con `npm run capas` |
 | `scripts` | Migraciones, capas, territorio, respaldo, entorno local y datos de ejemplo |
@@ -42,9 +44,17 @@ Tiene tres secretos, cargados en Cloudflare: `URL_BASE` (la conexión), `PIMIENT
 
 Recuerda dos minutos lo público (mapa, noticias, categorías y capas), para no despertar la base en cada visita. Por eso un retiro puede tardar hasta dos minutos en verse. Con sesión iniciada consulta siempre.
 
+### Métricas
+
+La página avisa «visita», «pagina.mapa» o «descarga.ficha_pdf»; el servidor junta esos avisos unos segundos y suma los totales del día en `privado.metricas`. No hay una fila por visita. No se cuenta a quien recolecta, al personal con sesión abierta ni a quien pide que no lo rastreen. Se ven en **Organizaciones → Resumen**, solo con la cuenta de plataforma.
+
+### Programas de IA
+
+`/llms.txt` los guía y `/texto` tiene todo lo público en páginas sencillas, una por territorio. Si una IA que se identifica pide el mapa, recibe la página en texto con el mismo contenido, porque no ejecuta la aplicación. `robots.txt` les cierra las pantallas de quien recolecta y del personal.
+
 ## La base
 
-- **`puerta`** es lo único que alcanza el servidor: ocho funciones. Reconoce la sesión y ejecuta la función pedida; nombres y tipos salen del catálogo, nunca del texto recibido.
+- **`puerta`** es lo único que alcanza el servidor: diez funciones. Reconoce la sesión y ejecuta la función pedida; nombres y tipos salen del catálogo, nunca del texto recibido.
 - **`api`** contiene lo que la aplicación puede pedir. Cada función comprueba quién llama antes de hacer nada.
 - **`privado` y `cuentas`** contienen las tablas. Todas tienen RLS activo sin políticas, que equivale a negar todo.
 

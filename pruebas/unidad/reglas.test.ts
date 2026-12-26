@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
 import { armarDatos, conUnidad, cortes, grupo, mediana, nivelDe, PALETAS, rangos, relacion, rotulo } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
+import { llegada, pagina } from '../../src/lib/contar.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
 import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
@@ -13,6 +14,8 @@ import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
 import { datoPersonal, posibleNombre } from '../../src/lib/privacidad.ts'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../../src/lib/territorio.ts'
 import type { Hecho, Indicador } from '../../src/lib/tipos.ts'
+import { atenderTexto, equivalente, type Lector } from '../../servidor/texto.ts'
+import { contador, programa } from '../../servidor/visitas.ts'
 
 describe('datos personales', () => {
   it.each([
@@ -229,5 +232,78 @@ describe('fichas en PDF', () => {
     const tabla = Number(/startxref\s+(\d+)/.exec(t)![1])
     expect(t.slice(tabla, tabla + 4)).toBe('xref')
     ;[...t.slice(tabla).matchAll(/^(\d{10}) 00000 n/gm)].forEach((m, i) => expect(t.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)).toBe(true))
+  })
+})
+
+describe('visitas', () => {
+  it('reconoce programas de IA y buscadores, y no confunde a una persona', () => {
+    const de = (ua: string) => { const q = programa(new Request('https://x.prueba/', { headers: { 'User-Agent': ua } })); return q && `${q.tipo}.${q.nombre}` }
+    expect(['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)', 'Mozilla/5.0 (compatible; ChatGPT-User/1.0)', 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'Mozilla/5.0 (compatible; Claude-User/1.0)',
+      'Mozilla/5.0 (compatible; PerplexityBot/1.0)', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'cosa-crawler/3'].map(de))
+      .toEqual(['ia.chatgpt', 'ia.chatgpt', 'ia.claude', 'ia.claude', 'ia.perplexity', 'buscador.google', 'buscador.bing', 'buscador.otro'])
+    expect(['Mozilla/5.0 (Linux; Android 14; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Version/19.0 Mobile/15E148 Safari/604.1 [FBAN/FBIOS]', 'Mozilla/5.0 (Linux; Android 10; CUBOT X30) Chrome/120', ''].map(de)).toEqual([undefined, undefined, undefined, undefined])
+  })
+  it('junta lo contado en un solo envío y no se rompe si falla', async () => {
+    vi.useFakeTimers({ now: 1_000_000 })
+    const enviado: string[] = [], enviar = async (t: string) => { enviado.push(t) }, sumar = contador(20_000)
+    await sumar([['pagina', 'mapa']], enviar)
+    const a = sumar([['pagina', 'mapa'], ['pagina', 'historia']], enviar), b = sumar([['pagina', 'mapa']], enviar)
+    expect(enviado).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(20_000)
+    await Promise.all([a, b])
+    expect(enviado.map((t) => JSON.parse(t))).toEqual([[['pagina', 'mapa', 1]], [['pagina', 'mapa', 2], ['pagina', 'historia', 1]]])
+    const queja = vi.spyOn(console, 'error').mockReturnValue(undefined)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await expect(sumar([['pagina', 'mapa']], () => Promise.reject(new Error('sin base')))).resolves.toBeUndefined()
+    queja.mockRestore(); vi.useRealTimers()
+  })
+  it('de dónde llegó la visita se envía en grupos, nunca el enlace', () => {
+    const de = (r: string) => llegada(r, 'sitio.prueba')
+    expect(['', 'https://sitio.prueba/historia', 'https://www.google.com/', 'https://l.facebook.com/l.php?u=1', 'https://m.youtube.com/watch?v=1', 'https://chatgpt.com/', 'https://gemini.google.com/app', 'https://rauldubon.org/x', 'https://facebook.com.malo.prueba/', 'no es un enlace'].map(de))
+      .toEqual(['directo', 'directo', 'google', 'facebook', 'youtube', 'ia', 'ia', 'rauldubon', 'otro', 'directo'])
+  })
+  it('las pantallas de quien recolecta y del personal no se cuentan', () => {
+    expect(['/', '/publicacion/PRE-1', '/analisis', '/historia'].map(pagina)).toEqual(['mapa', 'publicacion', 'analisis', 'historia'])
+    expect(['/recolectar', '/unirse', '/organizaciones', '/cualquier-cosa'].map(pagina)).toEqual([undefined, undefined, undefined, undefined])
+  })
+})
+
+describe('versión en texto', () => {
+  const malo = '<img src=x onerror=alert(1)>"\''
+  const datos: Record<string, unknown> = {
+    datos_mapa: { indicadores: ['poblacion', 'pobreza'], valores: { 'SV-MO': [100, 31.4], 'SV-MO-NORTE': [60, null] } },
+    indicadores: [{ codigo: 'poblacion', tema: 'Población', nombre: malo, unidad: 'personas', descripcion: '', nivel: 3, niveles: [1, 2, 3], decimales: 0, periodo: 2024, fuente: 'Censo', institucion: 'BCR', enlace: 'javascript:alert(1)', nota: '' },
+      { codigo: 'pobreza', tema: 'Ingresos', nombre: 'Pobreza', unidad: '% de hogares', descripcion: '', nivel: 1, niveles: [1], decimales: 1, periodo: 2025, fuente: 'Encuesta', institucion: 'BCR', enlace: 'https://a.prueba/', nota: '' }],
+    casos_prensa: [{ codigo: 'PRE-1', categoria: 'agua', territorio: 'SV-MO-NORTE', nivel: 2, lugar: malo, publicado: '2026-01-02', hogares: 'no_se', resumen: malo, gestion: 'sin_gestion', medio: malo, titulo: malo, enlace: 'javascript:alert(1)', consultado: '2026-01-02' }],
+    mapa_publico: [], categorias: [{ codigo: 'agua', nombre: 'Agua', ayuda: '', sensible: false }],
+    historia: { fuentes: [{ codigo: 'f', nombre: malo, enlace: 'https://b.prueba/"onclick="x', respaldo: 1 }], hechos: [{ codigo: 'h', nombre: malo, desde: '1981-01-02', hasta: '1981-01-02', territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, atribucion: '', nota: '', fuentes: [{ fuente: 'f', minimo: 2, maximo: 2, detalle: malo }] }] },
+  }
+  const leer: Lector = async <T>(f: string) => datos[f] as T
+  const pide = async (camino: string) => { const r = await atenderTexto('https://sitio.prueba', camino, leer); return r && { estado: r.status, cuerpo: await r.text(), cabeceras: r.headers } }
+  it('ningún texto de la base se convierte en código', async () => {
+    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
+      const r = (await pide(c))!
+      expect(r.estado, c).toBe(200)
+      expect(r.cuerpo, c).not.toMatch(/<img|<script|javascript:|"onclick/i)
+      expect(r.cabeceras.get('content-security-policy'), c).toContain("default-src 'none'")
+    }
+  })
+  it('un lugar trae sus datos, sus casos y su historia, y dice cuándo falta un dato', async () => {
+    const dep = (await pide('/texto/SV-MO'))!.cuerpo, mun = (await pide('/texto/SV-MO-NORTE'))!.cuerpo, dis = (await pide('/texto/SV-MO-NORTE-PERQUIN'))!.cuerpo
+    expect(dep).toContain('31.4% de hogares')
+    expect(mun).not.toContain('Pobreza')
+    expect(mun).toMatch(/Casos: 1[\s\S]*conflicto armado: 1/)
+    expect(dis).toMatch(/Sin dato[\s\S]*Casos: 0[\s\S]*conflicto armado: 1/)
+  })
+  it('una dirección rara no llega a la base', async () => {
+    for (const c of ['/texto/SV', '/texto/no-existe', '/texto/..%2f', "/texto/SV-MO'--", '/texto/', '/textos']) expect((await pide(c))?.estado ?? 404, c).toBe(404)
+    expect((await atenderTexto('https://sitio.prueba', '/texto', () => Promise.reject(new Error('clave secreta'))))!.status).toBe(503)
+  })
+  it('la guía para IA y el mapa del sitio llevan a páginas que existen', async () => {
+    const guia = (await pide('/llms.txt'))!.cuerpo, mapa = (await pide('/sitemap.xml'))!.cuerpo
+    for (const [, camino] of guia.matchAll(/https:\/\/sitio\.prueba(\/texto[^)`\s]*)/g)) if (!camino!.endsWith('CODIGO')) expect((await pide(camino!))!.estado, camino).toBe(200)
+    expect(mapa.match(/<loc>/g)).toHaveLength(9 + 14 + 44 + 262)
+    expect(mapa).not.toMatch(/recolectar|organizaciones|unirse|api/)
+    expect(['/', '/historia', '/publicacion/PRE-1', '/analisis', '/privacidad', '/recolectar'].map(equivalente)).toEqual(['/texto', '/texto/historia', '/texto/casos', '/texto/datos', null, null])
   })
 })

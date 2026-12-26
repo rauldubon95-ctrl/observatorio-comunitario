@@ -1,5 +1,6 @@
-import { Component, lazy, Suspense, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import { contarPagina } from './lib/contar.ts'
 import { Inicio } from './paginas/Inicio.tsx'
 import { Publicacion } from './paginas/Publicacion.tsx'
 import { Solicitud } from './paginas/Solicitud.tsx'
@@ -21,6 +22,7 @@ class Red extends Component<{ children: ReactNode }, { fallo: boolean }> {
 
 function Marco() {
   const { pathname } = useLocation()
+  useEffect(() => contarPagina(pathname), [pathname])
   const recolectando = pathname === '/recolectar' || pathname === '/unirse'
   const enlace = ({ isActive }: { isActive: boolean }) => `flex min-h-11 items-center px-1.5 text-sm no-underline sm:px-2 sm:text-base ${isActive ? 'font-bold text-white underline decoration-maiz decoration-3 underline-offset-8' : 'text-anil-1 hover:text-white'}`
   return (
@@ -59,7 +61,7 @@ function Marco() {
       {!recolectando && (
         <footer className="mt-10 print:hidden border-t border-linea bg-fondo">
           <div className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm">
-            <Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link>
+            <Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link><a href="/texto">Versión en texto</a>
             <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">Código abierto, AGPL-3.0</a>
             <span className="text-suave">No atiende emergencias.</span>
           </div>

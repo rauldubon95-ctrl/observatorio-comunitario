@@ -19,6 +19,8 @@ export const Acerca = () => (
     <p>Cada distrito, municipio y departamento tiene una ficha en PDF, PNG y JPG, con sus datos, sus escuelas y sus hechos históricos. También se descargan el mapa que se ve en pantalla y los cuadros de Análisis. Puede usarlos y compartirlos citando la fuente que traen al pie.</p>
     <h2>Historia</h2>
     <p>La pestaña <Link to="/historia">Historia</Link> ubica las masacres del conflicto armado que registran los informes y recopilaciones consultados. Dice qué afirma cada fuente y distingue lo que investigó un organismo internacional de lo que solo aparece en recopilaciones. No está completa.</p>
+    <h2>Programas de IA y conexiones lentas</h2>
+    <p>Todo lo público está también en una <a href="/texto">versión en texto</a>, sin mapas, que carga rápido. Los programas de IA pueden leerla y citarla.</p>
     <h2>Para participar</h2>
     <p>Hace falta una invitación de una organización. Si ya la tiene, vaya a <Link to="/recolectar">Recolectar</Link>.</p>
     <h2>Datos y código</h2>
@@ -33,6 +35,8 @@ export const Privacidad = () => (
     <p className="text-sm text-suave">Versión 2026-12.</p>
     <h2>Quién responde por los datos</h2>
     <p>José Raúl Dubón Huezo, director del Observatorio Comunitario. Los asuntos sobre datos se atienden por el <Link to="/solicitud">formulario de solicitudes</Link>. De los reportes responde también la organización que los recoge y los publica.</p>
+    <h2>Visitas al sitio</h2>
+    <p>Contamos cuántas visitas, páginas y descargas hay cada día, y en qué grupo de países. Solo guardamos totales: no la dirección IP, ni el dispositivo, ni qué lugar miró usted. No usamos <em>cookies</em> ni servicios de otras empresas para contar. Si su navegador pide que no lo rastreen, no lo contamos.</p>
     <h2>Si usted recolecta información</h2>
     <ul>
       <li>No le pedimos nombre, DUI, teléfono ni correo. No los escriba en los reportes.</li>

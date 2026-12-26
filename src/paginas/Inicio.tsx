@@ -4,6 +4,7 @@ import { Ficha, type Caso } from '../componentes/Territorio.tsx'
 import { Mapa } from '../componentes/Mapa.tsx'
 import { Aviso, Campo, Descarga, fechaCorta, mes, Opciones, useCarga } from '../componentes/ui.tsx'
 import { CASOS, cargarDatos, cortes, NIVELES, nivelDe, numero, PALETAS, rangos, SIN_DATO, rotulo, type Capa } from '../lib/capas.ts'
+import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { escuelasDe } from '../lib/escuelas.ts'
 import { laminaMapa } from '../lib/fichas.ts'
@@ -79,12 +80,14 @@ export function Inicio() {
     })
   }
 
-  const bajar = () =>
+  const bajar = () => {
+    contarDescarga('casos_csv')
     descargar('observatorio-publicaciones.csv', aCsv(lista.map((p) => ({
       codigo: p.codigo, fuente: p.prensa ? 'Prensa' : 'Comunidad', categoria: nombres.get(p.categoria), departamento: ruta(p.territorio)[1]?.nombre, municipio: ruta(p.territorio)[2]?.nombre ?? '',
       distrito: ruta(p.territorio)[3]?.nombre ?? '', lugar: p.prensa?.lugar ?? '', periodo: p.fecha.slice(0, 7), hogares: HOGARES[p.hogares],
       gestion: GESTION[p.gestion], resumen: p.resumen, medio: p.prensa?.medio ?? '', titulo_nota: p.prensa?.titulo ?? '', enlace: p.prensa?.enlace ?? '', fecha_nota: p.prensa?.publicado ?? '',
     }))))
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10 print:block print:p-0">
@@ -124,7 +127,7 @@ export function Inicio() {
         <Mapa conteo={conteo} departamento={departamento} elegido={elegido} elegir={setElegido} escala={escala} capa={capa} datos={capas} rios={rios} escuelas={escuelas} dibujado={(x) => { svg.current = x }} />
         <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.</p>
         <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
-        <div className="mt-4"><Descarga que="el mapa que está viendo" crear={lamina} /></div>
+        <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
         {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
       </section>
 

@@ -30,6 +30,7 @@ export const crearCuenta = (c: Cliente, correo: string, clave: string, codigo: s
 export const entrar = (c: Cliente, correo: string, clave: string) => abrir(c, 'entrar', { correo, clave })
 export const unirse = (c: Cliente, codigo: string) => abrir(c, 'unirse', { codigo })
 export const confirmarFactor = (c: Cliente, codigo: string) => abrir(c, 'confirmar', { codigo })
+export const cambiarClave = (c: Cliente, actual: string, nueva: string, codigo: string) => abrir(c, 'cambiar', { actual, nueva, codigo })
 export const iniciarFactor = (c: Cliente) => llamar<{ activo: true } | { activo: false; secreto: string; correo: string }>(c, 'cuenta/factor')
 
 /** Cierra la sesión en el servidor y la olvida aquí, haya señal o no. */

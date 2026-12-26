@@ -21,10 +21,10 @@ afterAll(cerrar)
 const NULO = '00000000-0000-0000-0000-000000000000'
 
 describe('lo que nunca debe estar abierto', () => {
-  it('el servidor solo puede ejecutar ocho funciones y no alcanza ninguna tabla', async () => {
+  it('el servidor solo puede ejecutar diez funciones y no alcanza ninguna tabla', async () => {
     const f = await sql.query(`select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ('api', 'privado', 'cuentas', 'puerta', 'extensions') and has_schema_privilege('puerta', n.oid, 'usage') and has_function_privilege('puerta', p.oid, 'execute') order by 1`)
-    expect(f.rows.map((x) => x.f)).toEqual(['confirmar_factor', 'crear_cuenta', 'entrar', 'iniciar_factor', 'latido', 'llamar', 'salir', 'unirse'].map((x) => `puerta.${x}`))
+    expect(f.rows.map((x) => x.f)).toEqual(['cambiar_clave', 'confirmar_factor', 'contar', 'crear_cuenta', 'entrar', 'iniciar_factor', 'latido', 'llamar', 'salir', 'unirse'].map((x) => `puerta.${x}`))
     const t = await sql.query(`select c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and c.relkind in ('r', 'v', 'm', 'p', 'S') and has_table_privilege('puerta', c.oid, 'select, insert, update, delete, truncate')`)
     expect(t.rows).toEqual([])
@@ -100,6 +100,7 @@ describe('matriz de permisos', () => {
     ['hechos', () => ({}), ['plataforma']],
     ['guardar_hecho', () => ({ p: { nombre: 'Hecho inventado', desde: '1981-01-02', territorio: 'SV-SV', fuentes: [{ fuente: 'procuraduria', minimo: 3 }] } }), ['plataforma']],
     ['guardar_fuente_historica', () => ({ p_nombre: 'Informe inventado (1990)', p_enlace: `https://informe.prueba/${folio()}`, p_respaldo: 1 }), ['plataforma']],
+    ['metricas', () => ({ p_dias: 7 }), ['plataforma']],
     ['corregir_valor', () => ({ p_indicador: 'poblacion', p_territorio: 'SV-SV-NORTE-APASTEPEQUE', p_valor: 1000, p_motivo: 'Valor inventado para probar' }), ['plataforma']],
   ]
   const quienes = (): Record<string, Cliente> => ({
@@ -133,6 +134,37 @@ describe('matriz de permisos', () => {
   })
   it('la plataforma no puede leer reportes sin publicar', async () =>
     expect((await fallo(plataforma, 'ver_reporte', { p_id: pendiente }))?.status).toBe(403))
+})
+
+describe('métricas del sitio', () => {
+  const total = async () => (await sql.query(`select tipo, detalle, sum(cantidad)::int n from privado.metricas group by 1, 2 order by 1, 2`)).rows.map((x) => `${x.tipo}.${x.detalle} ${x.n}`)
+  const contar = (t: unknown) => puerta.query('select puerta.contar($1)', [typeof t === 'string' ? t : JSON.stringify(t)])
+  it('suma lo que está en la lista e ignora lo demás', async () => {
+    await sql.query('delete from privado.metricas')
+    await contar([['visita', 'sv', 2], ['pagina', 'mapa', 3], ['descarga', 'ficha_pdf', 1]])
+    await contar([['pagina', 'mapa', 1], ['pagina', '<script>', 1], ['pagina', 'SV-MO', 5], ['otra', 'mapa', 1], ['pagina', 'historia', -4], ['pagina', 'historia', '1; drop table x'], ['ia', null, 1], ['ia'], {}, 'x', 7])
+    await contar([])
+    await contar(`[${'["pagina","mapa",1],'.repeat(900)}["pagina","mapa",1]]`)
+    expect(await total()).toEqual(['descarga.ficha_pdf 1', 'pagina.mapa 4', 'visita.sv 2'])
+  })
+  it('un número exagerado no desborda el total', async () => {
+    await sql.query('delete from privado.metricas')
+    await contar([['pagina', 'mapa', 999999]])
+    expect(await total()).toEqual(['pagina.mapa 5000'])
+  })
+  it('la tabla no tiene dónde guardar quién visitó', async () =>
+    expect((await sql.query(`select column_name from information_schema.columns where table_schema = 'privado' and table_name = 'metricas' order by 1`)).rows.map((x) => x.column_name)).toEqual(['cantidad', 'detalle', 'dia', 'tipo']))
+  it('la plataforma ve los totales y el estado, sin contenido de reportes', async () => {
+    await sql.query('delete from privado.metricas')
+    await sql.query(`insert into privado.metricas values ((now() at time zone 'America/El_Salvador')::date, 'visita', 'sv', 4), ((now() at time zone 'America/El_Salvador')::date - 8, 'visita', 'otro', 9), ((now() at time zone 'America/El_Salvador')::date - 300, 'visita', 'otro', 50)`)
+    const m = await rpc(plataforma, 'metricas', { p_dias: 7 })
+    expect(m.dias).toHaveLength(7)
+    expect(m.dias.at(-1)).toMatchObject({ visitas: 4, descargas: 0 })
+    expect(m.totales).toEqual([{ tipo: 'visita', detalle: 'sv', actual: 4, anterior: 0 }, { tipo: 'visita', detalle: 'otro', actual: 0, anterior: 9 }])
+    expect(m.estado.por_revisar).toBeGreaterThan(0)
+    expect(JSON.stringify(m)).not.toContain(pendiente)
+    expect((await rpc(plataforma, 'metricas', { p_dias: 100000 })).dias).toHaveLength(366)
+  })
 })
 
 describe('segundo factor', () => {

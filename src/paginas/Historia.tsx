@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { MapaHechos, puntoDe } from '../componentes/MapaHechos.tsx'
 import { Aviso, Campo, Descarga, useCarga } from '../componentes/ui.tsx'
+import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { fichaCuadro, fichaHecho } from '../lib/fichas.ts'
 import { cargarHistoria, donde, fechaHecho, loQueDice, PRECISION, RESPALDO, respaldoDe, victimas } from '../lib/historia.ts'
@@ -59,9 +60,9 @@ export default function Historia() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b-2 border-tinta pb-2">
           <h2>{!datos ? 'Hechos' : visibles.length === 1 ? '1 hecho' : `${visibles.length} hechos`}{punto && ' en ese punto'}</h2>
           {punto ? <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={() => setPunto('')}>Ver todos</button>
-            : filtrados.length > 0 && <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={csv}>Descargar datos (CSV)</button>}
+            : filtrados.length > 0 && <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={() => { csv(); contarDescarga('historia_csv') }}>Descargar datos (CSV)</button>}
         </div>
-        {!punto && filtrados.length > 0 && <div className="mt-4"><Descarga que="esta lista" crear={(f) => fichaCuadro(f, `Masacres del conflicto armado. ${zona}`, `${filtrados.length} hechos registrados por las fuentes consultadas, de ${filtrados[0]!.desde.slice(0, 4)} a ${filtrados.at(-1)!.desde.slice(0, 4)}.`,
+        {!punto && filtrados.length > 0 && <div className="mt-4"><Descarga tipo="cuadro" que="esta lista" crear={(f) => fichaCuadro(f, `Masacres del conflicto armado. ${zona}`, `${filtrados.length} hechos registrados por las fuentes consultadas, de ${filtrados[0]!.desde.slice(0, 4)} a ${filtrados.at(-1)!.desde.slice(0, 4)}.`,
           [{ titulo: 'Fecha', ancho: 0.2 }, { titulo: 'Hecho', ancho: 0.24 }, { titulo: 'Lugar', ancho: 0.32 }, { titulo: 'Víctimas', ancho: 0.24 }], filtrados.map((h) => ({ celdas: [fechaHecho(h), h.nombre, donde(h), victimas(h)], fuerte: 1 })),
           [`Fuentes: ${[...new Set(filtrados.flatMap((h) => h.fuentes.map((c) => nombreFuente(c.fuente).nombre)))].join('; ')}.`, 'Las cifras son las que da cada fuente. No se suman ni se promedian.'])} /></div>}
         {datos && !visibles.length && <p className="py-8 text-suave">No hay hechos con ese filtro. Pruebe con otro año o departamento.</p>}
@@ -86,7 +87,7 @@ function Uno({ h, fuentes, abierto }: { h: Hecho; fuentes: FuenteHistorica[]; ab
         <ul className="mt-1 space-y-2">{citas.map((c) => <li key={c.fuente} className="border-l-4 border-linea pl-3"><span className="block">{loQueDice(c)}</span><a href={c.enlace} rel="noreferrer" className="text-sm">{c.nombre}</a><span className="block text-sm text-suave">{RESPALDO[c.respaldo]}</span></li>)}</ul>
         {h.nota && <p className="mt-3">{h.nota}</p>}
         <p className="mt-2 text-sm text-suave">{PRECISION[h.precision]}</p>
-        <div className="mt-3 mb-2"><Descarga que="esta ficha" crear={(f) => fichaHecho(f, h, citas.map((c) => ({ nombre: c.nombre, enlace: c.enlace, detalle: loQueDice(c) })), PRECISION[h.precision])} /></div>
+        <div className="mt-3 mb-2"><Descarga tipo="hecho" que="esta ficha" crear={(f) => fichaHecho(f, h, citas.map((c) => ({ nombre: c.nombre, enlace: c.enlace, detalle: loQueDice(c) })), PRECISION[h.precision])} /></div>
       </details>
     </li>
   )

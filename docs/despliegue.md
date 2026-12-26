@@ -55,7 +55,7 @@ En el **SQL Editor** de Neon:
 select privado.nombrar_superadministrador('su@correo.org');
 ```
 
-Devuelve un código que dura un día. En el sitio, abra **Organizaciones → Tengo un código** y cree su contraseña. Guarde la clave de recuperación del segundo factor fuera del teléfono.
+Devuelve un código que dura un día y sirve una vez. En el sitio, abra **Organizaciones → Tengo un código** y cree su contraseña. Después puede cambiarla en **Organizaciones → Mi cuenta**. Guarde la clave de recuperación del segundo factor fuera del teléfono.
 
 ## 4. Mantenerlo
 

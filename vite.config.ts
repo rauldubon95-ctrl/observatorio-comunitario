@@ -2,21 +2,7 @@ import { createHash } from 'node:crypto'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-
-function cabeceras(): Record<string, string> {
-  return {
-    'Content-Security-Policy': [
-      "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self' data: blob:", "connect-src 'self'",
-      "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-    ].join('; '),
-    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'no-referrer',
-    'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()',
-    'Cross-Origin-Opener-Policy': 'same-origin',
-  }
-}
+import { CABECERAS_PAGINA } from './servidor/cabeceras.ts'
 
 /** Escribe las cabeceras de seguridad y el trabajador que permite usar la aplicación sin señal. */
 function publicacion(): Plugin {
@@ -26,7 +12,7 @@ function publicacion(): Plugin {
       const archivos = ['/', '/icono.svg', '/manifiesto.webmanifest', '/geo/sv.json', ...Object.keys(paquete).filter((n) => /\.(js|css|woff2)$/.test(n)).map((n) => `/${n}`)]
       const version = createHash('sha256').update(JSON.stringify(archivos)).update(String(Date.now())).digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: trabajador(version, archivos) })
-      const lineas = Object.entries(cabeceras()).map(([k, v]) => `  ${k}: ${v}`)
+      const lineas = Object.entries(CABECERAS_PAGINA).map(([k, v]) => `  ${k}: ${v}`)
       this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lineas.join('\n')}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/sw.js\n  Cache-Control: no-cache\n` })
     },
   }

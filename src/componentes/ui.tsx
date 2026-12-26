@@ -1,3 +1,4 @@
+import { contarDescarga, type Descargado } from '../lib/contar.ts'
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 
 export function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: ReactNode; children: (p: { id: string; 'aria-describedby'?: string; className: string }) => ReactNode }) {
@@ -37,13 +38,13 @@ export function Opciones({ nombre, leyenda, valores, valor, cambiar }: { nombre:
 }
 
 /** Botones para bajar algo en PDF, PNG o JPG. El archivo se arma en el navegador. */
-export function Descarga({ que, crear, ayuda }: { que: string; crear: (f: 'pdf' | 'png' | 'jpg') => Promise<void>; ayuda?: string }) {
+export function Descarga({ que, tipo, crear, ayuda }: { que: string; tipo: Descargado; crear: (f: 'pdf' | 'png' | 'jpg') => Promise<void>; ayuda?: string }) {
   const { ocupado, error, hacer } = useAccion()
   return (
     <div className="print:hidden">
       <p className="font-semibold">Descargar {que}</p>
       <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label={`Descargar ${que}`}>
-        {(['pdf', 'png', 'jpg'] as const).map((f) => <button key={f} type="button" className="boton-normal" disabled={ocupado} onClick={() => void hacer(() => crear(f))}>{f.toUpperCase()}</button>)}
+        {(['pdf', 'png', 'jpg'] as const).map((f) => <button key={f} type="button" className="boton-normal" disabled={ocupado} onClick={() => void hacer(async () => { await crear(f); contarDescarga(`${tipo}_${f}`) })}>{f.toUpperCase()}</button>)}
       </div>
       {ayuda && <p className="mt-1.5 text-sm text-suave">{ayuda}</p>}
       {error && <div className="mt-2"><Aviso tipo="error">{error}</Aviso></div>}

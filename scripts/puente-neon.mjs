@@ -5,7 +5,7 @@ import pg from 'pg'
 import { esLocal, LOCAL } from './base.mjs'
 
 // Las mismas que alcanza el servidor. El puente no ejecuta ninguna otra consulta.
-const FUNCIONES = ['llamar', 'crear_cuenta', 'entrar', 'iniciar_factor', 'confirmar_factor', 'unirse', 'salir', 'latido']
+const FUNCIONES = ['llamar', 'crear_cuenta', 'entrar', 'iniciar_factor', 'confirmar_factor', 'unirse', 'salir', 'latido', 'contar', 'cambiar_clave']
 
 export function abrirPuente(puerto, url = LOCAL) {
   if (!esLocal(url)) throw new Error('El puente solo funciona con la base local.')

@@ -83,7 +83,7 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo:
         {cifras.map(([i, nombre]) => { const n = v(i); return n === undefined ? null : (
           <div key={i} className="flex flex-col-reverse"><dt className="text-sm text-suave">{nombre}</dt><dd className="text-2xl leading-tight font-bold">{numero(n, i === 'area_km2' ? 1 : 0)}</dd></div>) })}
       </dl>
-      <div className="mt-5"><Descarga que={`la ficha de ${t.nombre}`} ayuda="El PDF trae todos los datos y la lista de escuelas. La imagen trae un resumen en una hoja, para compartir."
+      <div className="mt-5"><Descarga tipo="ficha" que={`la ficha de ${t.nombre}`} ayuda="El PDF trae todos los datos y la lista de escuelas. La imagen trae un resumen en una hoja, para compartir."
         crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos })} /></div>
       {edades && (
         <div className="mt-6">

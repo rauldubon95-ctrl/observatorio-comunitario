@@ -1,17 +1,20 @@
 // El backend. Recibe la petición, frena abusos y se la pasa a la base, que es quien decide.
 // No guarda ni registra direcciones IP, contenidos ni identidades.
+import { programa, sucesos, type Suceso } from './visitas.ts'
 
-export type Tipo = 'general' | 'cuenta'
+export type Tipo = 'general' | 'cuenta' | 'conteo'
 export type Entorno = {
   /** Ejecuta una función del esquema «puerta» y devuelve su respuesta como texto. */
   consultar: (funcion: Puerta, valores: (string | null)[]) => Promise<string>
   /** Dice si quien llama todavía puede hacerlo. */
   permitir: (quien: string, tipo: Tipo) => Promise<boolean>
+  /** Suma a los totales del día. No recibe quién visita. */
+  contar?: (lista: Suceso[]) => void
   /** Secretos que nunca están en la base: si se filtra una copia, las contraseñas y los códigos no se pueden usar. */
   pimienta: string
   llave: string
 }
-export type Puerta = 'llamar' | 'crear_cuenta' | 'entrar' | 'iniciar_factor' | 'confirmar_factor' | 'unirse' | 'salir' | 'latido'
+export type Puerta = 'llamar' | 'crear_cuenta' | 'entrar' | 'iniciar_factor' | 'confirmar_factor' | 'unirse' | 'salir' | 'latido' | 'contar' | 'cambiar_clave'
 
 const TAMANO_MAXIMO = 700_000
 const CABECERAS = {
@@ -50,6 +53,8 @@ async function leerCuerpo(p: Request): Promise<string | null> {
   return t.length > TAMANO_MAXIMO ? null : t
 }
 
+const fuerte = (clave: string) => clave.length >= 12 && clave.length <= 200 && /\p{L}/u.test(clave) && /\d/.test(clave)
+const DEBIL = 'Use al menos 12 caracteres, con letras y números.'
 const texto = (v: unknown) => (typeof v === 'string' ? v : '')
 
 export async function atender(p: Request, e: Entorno): Promise<Response> {
@@ -63,8 +68,14 @@ export async function atender(p: Request, e: Entorno): Promise<Response> {
 
   const cuenta = ruta[1] === 'cuenta' ? ruta[2] : undefined
   if (ruta[2] && !cuenta) return error(404, 'Esa acción no existe.', 'no_existe')
-  const sensible = cuenta === 'crear' || cuenta === 'entrar' || cuenta === 'confirmar'
+  const sensible = cuenta === 'crear' || cuenta === 'entrar' || cuenta === 'confirmar' || cuenta === 'cambiar'
   const quien = p.headers.get('CF-Connecting-IP') ?? 'local'
+  if (ruta[1] === 'contar') {
+    // Contar nunca estorba: si algo no cuadra, se ignora y la página sigue igual.
+    if (Number(p.headers.get('Content-Length') ?? 0) > 1000 || !origen || programa(p) || !(await e.permitir(quien, 'conteo'))) return responder(200, 'null')
+    e.contar?.(sucesos((await p.text()).slice(0, 1000), (p as { cf?: { country?: unknown } }).cf?.country))
+    return responder(200, 'null')
+  }
   if (!(await e.permitir(quien, sensible ? 'cuenta' : 'general'))) return error(429, 'Hizo demasiados intentos. Espere un momento y vuelva a probar.', 'limite')
 
   const cuerpo = await leerCuerpo(p)
@@ -80,12 +91,17 @@ export async function atender(p: Request, e: Entorno): Promise<Response> {
     switch (cuenta) {
       case 'crear': {
         const clave = texto(d.clave)
-        if (clave.length < 12 || clave.length > 200 || !/\p{L}/u.test(clave) || !/\d/.test(clave)) return error(400, 'Use al menos 12 caracteres, con letras y números.', 'clave_debil')
+        if (!fuerte(clave)) return error(400, DEBIL, 'clave_debil')
         return acceso(await e.consultar('crear_cuenta', [texto(d.correo), await huellaDeClave(clave, e.pimienta), texto(d.codigo)]))
       }
       case 'entrar': return acceso(await e.consultar('entrar', [texto(d.correo), await huellaDeClave(texto(d.clave).slice(0, 200), e.pimienta)]))
       case 'factor': return responder(200, await e.consultar('iniciar_factor', [ficha, e.llave]))
       case 'confirmar': return acceso(await e.consultar('confirmar_factor', [ficha, e.llave, texto(d.codigo).replace(/\D/g, '')]))
+      case 'cambiar': {
+        const nueva = texto(d.nueva)
+        if (!fuerte(nueva)) return error(400, DEBIL, 'clave_debil')
+        return acceso(await e.consultar('cambiar_clave', [ficha, e.llave, await huellaDeClave(texto(d.actual).slice(0, 200), e.pimienta), await huellaDeClave(nueva, e.pimienta), texto(d.codigo).replace(/\D/g, '')]))
+      }
       case 'unirse': return acceso(await e.consultar('unirse', [texto(d.codigo)]))
       case 'salir': return responder(200, await e.consultar('salir', [ficha]))
       default: return error(404, 'Esa acción no existe.', 'no_existe')

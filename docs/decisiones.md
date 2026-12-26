@@ -19,3 +19,5 @@
 | Versión libre AGPL-3.0 | Quien ofrezca en línea una versión modificada debe compartirla | Algunas empresas no la usarán |
 | Historia: lo que dice cada fuente, sin elegir una cifra | Las fuentes no coinciden y la mayoría de los hechos no se ha comprobado uno por uno | Un hecho puede mostrar un rango amplio |
 | Fichas hechas en el navegador | Nadie registra qué territorio consulta una persona y no cuesta servidor | El programa pesa unos 20 KB más |
+| Métricas propias, solo totales por día | Permite saber si el sitio sirve sin vigilar a nadie ni depender de otra empresa | No se sabe cuántas personas distintas son |
+| Una versión en texto para las IA | Leen y citan los datos con su fuente en lugar de una pantalla vacía | Hay dos formas de la misma página que mantener iguales |
