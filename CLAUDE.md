@@ -22,7 +22,7 @@ npm run base:reiniciar     # aplica las migraciones desde cero
 npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 ```
 
-- La base publicada ya tiene aplicadas las migraciones 01 a 10: no las edite, solo agregue nuevas.
+- La base publicada ya tiene aplicadas las migraciones 01 a 11: no las edite, solo agregue nuevas.
 - **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
 - Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
 - **Toda función de `api` queda al alcance de cualquiera con sesión.** Una nueva necesita: comprobación de permisos en la primera línea, `set search_path = ''` y su fila en la matriz de `pruebas/base/permisos.test.ts`.

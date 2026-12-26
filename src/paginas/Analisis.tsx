@@ -2,14 +2,13 @@ import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import { Link } from 'react-router'
 import { Aviso, fechaCorta, Tabla, useAccion, useCarga } from '../componentes/ui.tsx'
-import { mediana, numero } from '../lib/capas.ts'
+import { cargarDatos, mediana, numero, type DatosMapa } from '../lib/capas.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { consultar } from '../lib/publico.ts'
 import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
-import type { CasoPrensa, Categoria, Indicador, Publicacion } from '../lib/tipos.ts'
+import type { CasoPrensa, Categoria, Publicacion } from '../lib/tipos.ts'
 
 type Presion = { nombre: string; tipo: string; km2: number; distritos: string[]; personas: number | null; densidad: number | null; sin_sanitario: number | null; recoleccion_basura: number | null }
-const valores = async (p_indicador: string) => new Map((await consultar<{ territorio: string; valor: number }[]>('valores_indicador', { p_indicador })).map((v) => [v.territorio, v.valor]))
 /** Lo que falta se dice; nunca se muestra como cero. */
 const dato = (n: number | null, decimales = 0, unidad = '') => (n === null ? 'Sin dato' : numero(n, decimales) + unidad)
 const AGRO = ['maiz_qq', 'maiz_mz', 'rendimiento_maiz', 'frijol_qq', 'frijol_mz', 'cafe_mz']
@@ -18,14 +17,13 @@ const cuantos = (n: number, uno: string, varios: string) => `${numero(n)} ${n ==
 /** Todo se calcula al abrir la página con lo que hay en la base: si cambia un dato o se agrega una noticia, cambia el análisis. */
 export default function Analisis() {
   const { datos, error } = useCarga(async () => {
-    const [casos, categorias, indicadores, chorro, diaria, escasa, presion, ...agro] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'),
-      consultar<Indicador[]>('indicadores'), valores('agua_chorro'), valores('agua_diaria'), valores('agua_escasa'), consultar<Presion[]>('presion_agua'), ...AGRO.map(valores)])
-    return { casos, categorias, indicadores, chorro, diaria, escasa, presion, agro }
+    const [casos, categorias, capas, presion] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'), cargarDatos(), consultar<Presion[]>('presion_agua')])
+    return { casos, categorias, capas, indicadores: capas.indicadores, chorro: capas.de('agua_chorro'), diaria: capas.de('agua_diaria'), escasa: capas.de('agua_escasa'), presion, agro: AGRO.map(capas.de) }
   }, [])
   const qgis = useAccion()
   if (error) return <div className="mx-auto max-w-5xl px-4 py-8"><Aviso tipo="error">{error}</Aviso></div>
   if (!datos) return <p className="p-8 text-center text-suave">Cargando…</p>
-  const { casos, categorias, indicadores, chorro, diaria, escasa, presion, agro } = datos
+  const { casos, categorias, capas, indicadores, chorro, diaria, escasa, presion, agro } = datos
   const temas = categorias.map((k) => { const x = casos.filter((p) => p.categoria === k.codigo); return { nombre: k.nombre, n: x.length, zonas: new Set(x.map((p) => p.territorio)).size, departamentos: new Set(x.map((p) => ruta(p.territorio)[1]!.codigo)).size } })
     .filter((x) => x.n).sort((a, b) => b.n - a.n)
   const fechas = casos.map((p) => p.publicado).sort()
@@ -96,8 +94,8 @@ export default function Analisis() {
       <h2>Llevar los datos a QGIS o a Excel</h2>
       <p className="texto mt-3">El archivo para QGIS trae los 262 distritos con todas las capas y la cantidad de casos de cada uno. Arrástrelo a la ventana de QGIS y elija «Simbología» para colorear por cualquier columna.</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button type="button" className="boton-principal" disabled={qgis.ocupado} onClick={() => void qgis.hacer(() => paraQgis(indicadores))}>Descargar para QGIS (GeoJSON)</button>
-        <button type="button" className="boton-normal" disabled={qgis.ocupado} onClick={() => void qgis.hacer(() => paraExcel(indicadores))}>Descargar tabla (CSV)</button>
+        <button type="button" className="boton-principal" disabled={qgis.ocupado} onClick={() => void qgis.hacer(() => paraQgis(capas))}>Descargar para QGIS (GeoJSON)</button>
+        <button type="button" className="boton-normal" disabled={qgis.ocupado} onClick={() => void qgis.hacer(() => paraExcel(capas))}>Descargar tabla (CSV)</button>
       </div>
       {qgis.error && <div className="mt-4"><Aviso tipo="error">{qgis.error}</Aviso></div>}
       <p className="mt-4 text-sm text-suave">Los casos, con su enlace, se descargan desde el <Link to="/">mapa</Link>. Los límites son una referencia visual, no límites legales.</p>
@@ -109,15 +107,15 @@ export default function Analisis() {
 }
 
 /** Una fila por distrito, con todas las capas y los casos públicos. */
-async function filas(indicadores: Indicador[]) {
-  const [casos, publicaciones, ...columnas] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Publicacion[]>('mapa_publico'), ...indicadores.map((i) => valores(i.codigo))])
+async function filas({ indicadores, de }: DatosMapa) {
+  const [casos, publicaciones] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Publicacion[]>('mapa_publico')])
   const contar = (lista: { territorio: string }[], c: string) => lista.filter((x) => x.territorio === c).length
   return (codigo: string) => {
     const [, departamento, municipio, distrito] = ruta(codigo)
     return {
       codigo, distrito: distrito!.nombre, municipio: municipio!.nombre, departamento: departamento!.nombre,
       casos_prensa: contar(casos, codigo), casos_comunidad: contar(publicaciones, codigo),
-      ...Object.fromEntries(indicadores.map((i, n) => [i.codigo, columnas[n]!.get(i.nivel === 1 ? departamento!.codigo : codigo) ?? null])),
+      ...Object.fromEntries(indicadores.map((i) => [i.codigo, de(i.codigo).get(i.nivel === 1 ? departamento!.codigo : codigo) ?? null])),
     }
   }
 }
@@ -126,15 +124,15 @@ async function distritos() {
   const topo = await (await fetch('/geo/sv.json')).json() as Topo
   return feature(topo, topo.objects.distritos).features
 }
-async function paraQgis(indicadores: Indicador[]) {
-  const [fila, formas] = await Promise.all([filas(indicadores), distritos()])
+async function paraQgis(capas: DatosMapa) {
+  const [fila, formas] = await Promise.all([filas(capas), distritos()])
   descargar('observatorio-distritos.geojson', JSON.stringify({
     type: 'FeatureCollection', name: 'observatorio-distritos',
-    descripcion: indicadores.map((i) => `${i.codigo}: ${i.nombre}, ${i.unidad}, ${i.periodo}. ${i.fuente}, ${i.institucion}.`),
+    descripcion: capas.indicadores.map((i) => `${i.codigo}: ${i.nombre}, ${i.unidad}, ${i.periodo}. ${i.fuente}, ${i.institucion}.`),
     features: formas.map((f) => ({ type: 'Feature', geometry: f.geometry, properties: fila(f.properties.c) })),
   }), 'application/geo+json')
 }
-async function paraExcel(indicadores: Indicador[]) {
-  const [fila, formas] = await Promise.all([filas(indicadores), distritos()])
+async function paraExcel(capas: DatosMapa) {
+  const [fila, formas] = await Promise.all([filas(capas), distritos()])
   descargar('observatorio-distritos.csv', aCsv(formas.map((f) => fila(f.properties.c)).sort((a, b) => a.codigo.localeCompare(b.codigo))))
 }

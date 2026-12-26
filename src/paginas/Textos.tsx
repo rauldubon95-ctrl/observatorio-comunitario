@@ -16,7 +16,7 @@ export const Acerca = () => (
     <h2>Casos tomados de la prensa</h2>
     <p>Llevan la marca «Prensa» y el enlace a la nota. Se escriben con palabras propias, sin nombres de personas, y se ubican por distrito. Ninguna organización los ha comprobado en el lugar. Los conflictos de tierra, ambientales y de convivencia se muestran, como máximo, por municipio.</p>
     <h2>Datos oficiales alrededor de cada caso</h2>
-    <p>El mapa se puede colorear con datos del censo, del transporte y de la producción. Sirven para leer un caso con su contexto, no para explicar su causa. En <Link to="/analisis">Análisis</Link> están las fuentes, sus límites y un archivo para QGIS.</p>
+    <p>El mapa se colorea con datos del censo, del transporte y de la producción, y muestra los de cada distrito al señalarlo. Sirven para leer un caso con su contexto, no para explicar su causa. En <Link to="/analisis">Análisis</Link> están las fuentes, sus límites y un archivo para QGIS.</p>
     <h2>Para participar</h2>
     <p>Hace falta una invitación de una organización. Si ya la tiene, vaya a <Link to="/recolectar">Recolectar</Link>.</p>
     <h2>Datos y código</h2>

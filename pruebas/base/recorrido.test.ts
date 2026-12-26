@@ -269,6 +269,16 @@ describe('capas de datos', () => {
     expect(await rpc(visita, 'contexto', { p_territorio: 'SV-SV-NORTE-SAN-LORENZO' })).toEqual([])
     expect(await rpc(visita, 'valores_indicador', { p_indicador: 'no_existe' })).toEqual([])
   })
+  it('el mapa recibe en una sola consulta lo mismo que cada capa por separado, y lo que falta va vacío', async () => {
+    const m = await rpc<{ indicadores: string[]; valores: Record<string, (number | null)[]> }>(visita, 'datos_mapa')
+    expect(m.indicadores).toEqual((await rpc<any[]>(visita, 'indicadores')).map((i) => i.codigo))
+    for (const [n, i] of m.indicadores.entries()) {
+      const junto = Object.entries(m.valores).filter(([, v]) => v[n] !== null).map(([territorio, v]) => ({ territorio, valor: v[n] })).sort((a, b) => a.territorio.localeCompare(b.territorio, 'en'))
+      expect(junto, i).toEqual((await rpc<any[]>(visita, 'valores_indicador', { p_indicador: i })).sort((a, b) => a.territorio.localeCompare(b.territorio, 'en')))
+    }
+    expect(m.valores[D]![m.indicadores.indexOf('maiz_por_mil')]).toBeNull()
+    expect(m.valores['SV-SV-NORTE-SAN-LORENZO']).toBeUndefined()
+  })
   it.each([['un dato calculado', 'densidad', 5, D, 'calcula'], ['otro nivel de territorio', 'poblacion', 5, 'SV-SV', 'nivel'], ['más del 100 %', 'sin_sanitario', 101, D, 'fuera'], ['un valor negativo', 'poblacion', -1, D, 'fuera'], ['nada', 'poblacion', null, D, 'Escriba']] as const)(
     'no acepta %s', async (_n, i, v, t, mensaje) => { await expect(corregir(i, v, t)).rejects.toThrow(mensaje) })
   it('pide de dónde sale el dato', async () => { await expect(corregir('poblacion', 5, D, 'porque sí')).rejects.toThrow('de dónde') })

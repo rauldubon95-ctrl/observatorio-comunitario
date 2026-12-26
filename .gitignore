@@ -15,3 +15,5 @@ playwright-report/
 .DS_Store
 .wrangler/
 .dev.vars*
+Base de Datos de *.csv
+Bases-Finales-*

@@ -50,7 +50,7 @@ Recuerda dos minutos lo público (mapa, noticias, categorías y capas), para no 
 
 El rol `puerta` no puede leer tablas, crear objetos ni ejecutar `api` por su cuenta. Quien robe esa credencial puede hacer lo mismo que cualquier visita.
 
-Sin sesión se pueden pedir nueve funciones: `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto` y `presion_agua`. Una prueba falla si aparece otra.
+Sin sesión se pueden pedir diez funciones: `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto`, `presion_agua` y `datos_mapa`. Una prueba falla si aparece otra.
 
 ## Sesiones
 
@@ -92,6 +92,9 @@ erDiagram
 - **Cálculos** (`formulas`, `valores_vigentes`, `presion_agua`): no se guardan. La densidad, por ejemplo, sale de la población y la superficie cada vez que se pide. Agregar otro cálculo es agregar una fila en `formulas`.
 
 Los datos del censo y del agro salen de los Excel del Banco Central de Reserva con `scripts/capas/tabulados.py`, que también dice si algo cambió respecto a lo cargado.
+Los demás datos del censo (edades, hacinamiento, leña, internet, remesas, escuela y otros) salen de las bases de datos completas con `scripts/capas/microdatos.py`. Esas bases tienen una fila por persona y **nunca se copian aquí**: solo entran totales y porcentajes por distrito. El programa vuelve a calcular las columnas de los tabulados para comprobar que coinciden.
+
+El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada distrito y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
 
 Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
 

@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { geoArea } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
-import { conUnidad, cortes, grupo, mediana, rangos } from '../../src/lib/capas.ts'
+import { conUnidad, cortes, grupo, mediana, PALETAS, rangos } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
@@ -138,6 +138,15 @@ describe('territorio de El Salvador', () => {
 })
 
 describe('capas del mapa', () => {
+  it('cada tema tiene su paleta, y siempre va de claro a oscuro', () => {
+    const claridad = (h: string) => [1, 3, 5].reduce((n, i, k) => n + [0.2126, 0.7152, 0.0722][k]! * (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2, 0)
+    const sql = readdirSync('base/migraciones').map((a) => readFileSync(`base/migraciones/${a}`, 'utf8')).join('\n')
+    const temas = new Set([...sql.matchAll(/^ {2}\('[a-z0-9_]+', '([A-ZÁÉÍÓÚ][^']+)', '[^']+', '[^']+', '[^']+', [123], \d, '[a-z0-9_]+', \d+, (?:true|false), (?:true|false)\)/gm)].map((x) => x[1]!))
+    expect(temas.size).toBeGreaterThan(6)
+    // «Vivienda» pasó a llamarse «Vivienda y hogar».
+    for (const t of temas) expect(PALETAS, t).toHaveProperty([t === 'Vivienda' ? 'Vivienda y hogar' : t])
+    for (const colores of Object.values(PALETAS)) { expect(colores).toHaveLength(5); expect(colores.map(claridad)).toEqual(colores.map(claridad).sort((a, b) => b - a)) }
+  })
   it('reparte en grupos parecidos, sin grupos vacíos', () => {
     const v = Array.from({ length: 100 }, (_, i) => i), c = cortes(v)
     expect(c).toEqual([0, 20, 40, 60, 80])
