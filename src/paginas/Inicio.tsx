@@ -94,8 +94,8 @@ export function Inicio() {
         <h2 className="mb-3 hidden print:block">{titulo}</h2>
         {errorCapa && <Aviso tipo="error">No se pudo cargar esa capa. Elija otra o intente de nuevo.</Aviso>}
         <Mapa conteo={conteo} departamento={departamento} elegir={setDepartamento} capa={capa} agua={agua} />
-        <p className="mt-2 text-sm text-suave">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.</p>
-        <p className="mt-2 hidden text-sm print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
+        <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.</p>
+        <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
         <button type="button" className="boton-normal mt-4 print:hidden" onClick={() => print()}>Imprimir lámina o guardarla en PDF</button>
         {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
       </section>

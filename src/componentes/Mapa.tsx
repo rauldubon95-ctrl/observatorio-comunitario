@@ -76,7 +76,7 @@ export function Mapa({ conteo, departamento, elegir, capa, agua }: Datos) {
 
   return (
     <figure>
-      <svg viewBox="0 0 800 460" className="w-full print:max-h-[125mm]" role="group" aria-label={`Mapa de ${departamento ? territorio(departamento)?.nombre : 'El Salvador'}${i ? `: ${i.nombre.toLowerCase()}` : ` por ${departamento ? 'municipio' : 'departamento'}`}`}>
+      <svg viewBox="0 0 800 460" className="w-full print:max-h-[118mm]" role="group" aria-label={`Mapa de ${departamento ? territorio(departamento)?.nombre : 'El Salvador'}${i ? `: ${i.nombre.toLowerCase()}` : ` por ${departamento ? 'municipio' : 'departamento'}`}`}>
         {departamento && <path d={dibujo.fondo} className="fill-white stroke-linea" strokeWidth={0.6} />}
         {dibujo.zonas.map((z) => <path key={z.codigo} d={z.d} className={`${color(z.codigo)} stroke-white`} strokeWidth={nivel === 3 ? 0.5 : 1.5}><title>{rotulo(z.codigo)}</title></path>)}
         {agua && aguas && (
@@ -109,7 +109,7 @@ export function Mapa({ conteo, departamento, elegir, capa, agua }: Datos) {
           {dibujo.puntos.map((p) => <circle key={p.codigo} cx={p.centro[0]} cy={p.centro[1]} r={radio(p.n) * (departamento ? 1.6 : 1)} className="fill-maiz stroke-anil-5" strokeWidth={1.4} />)}
         </g>
       </svg>
-      <figcaption className="mt-2 text-sm text-suave">
+      <figcaption className="mt-2 text-sm text-suave print:text-xs">
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>{i ? `${i.nombre}, ${i.unidad}, ${i.periodo}` : `Publicaciones por ${departamento ? 'municipio' : 'departamento'}`}</span>
           <span className="flex flex-wrap items-center gap-x-3">
