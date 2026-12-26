@@ -248,6 +248,12 @@ describe('capas de datos', () => {
     expect([await valor('poblacion'), await valor('densidad'), await valor('maiz_por_mil', 'SV-SV')]).toEqual([1000, 100, 25])
     expect((await rpc<any[]>(visita, 'indicadores')).find((x) => x.codigo === 'densidad')).toMatchObject({ calculado: true, periodo: 2024, nivel: 3 })
   })
+  it('las fórmulas usan los mismos datos y nunca dividen por cero', async () => {
+    await sql.query(`insert into privado.valores (indicador, territorio, periodo, valor) values ('maiz_qq', 'SV-SV', 2025, 500), ('maiz_mz', 'SV-SV', 2025, 20), ('frijol_qq', 'SV-SV', 2025, 9), ('frijol_mz', 'SV-SV', 2025, 0)`)
+    expect([await valor('rendimiento_maiz', 'SV-SV'), await valor('maiz_km2', 'SV-SV'), await valor('rendimiento_frijol', 'SV-SV')]).toEqual([25, 25, undefined])
+    const sueltos = await sql.query('select codigo from privado.indicadores where calculado <> exists (select 1 from privado.formulas f where f.indicador = codigo)')
+    expect(sueltos.rows).toEqual([])
+  })
   it('al corregir un dato cambian el mapa, los cálculos, la comparación y la presión sobre el agua', async () => {
     const agua = async () => (await rpc<any[]>(visita, 'presion_agua'))[0]
     expect(await agua()).toMatchObject({ personas: 4000, densidad: 200, sin_sanitario: 35, recoleccion_basura: null, sin_dato: 1 })

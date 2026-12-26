@@ -21,5 +21,5 @@ Obras de terceros
 - Ríos, lagos y embalses (public/geo/agua.json y datos/cuerpos-agua.csv): © colaboradores de OpenStreetMap,
   bajo la Open Database License 1.0. https://www.openstreetmap.org/copyright
 - Estadística por territorio (datos/capas): Banco Central de Reserva, Viceministerio de Transporte y Ministerio
-  de Obras Públicas de El Salvador. El enlace de cada fuente está en base/migraciones/09_capas.sql.
+  de Obras Públicas de El Salvador. El enlace de cada fuente está en la página Análisis.
 - Tipografía: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License 1.1.

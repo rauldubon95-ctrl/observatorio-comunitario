@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { conectar } from './base.mjs'
 
-const PERIODO = { rutas_bus: 2026, via_pavimentada: 2026, productores_maiz: 2025 }
+const PERIODO = { rutas_bus: 2026, via_pavimentada: 2026, productores_maiz: 2025, maiz_mz: 2025, maiz_qq: 2025, frijol_mz: 2025, frijol_qq: 2025, cafe_mz: 2024 }
 const DEL_CENSO = 2024
 
 const db = await conectar()

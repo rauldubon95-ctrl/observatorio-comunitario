@@ -82,13 +82,16 @@ erDiagram
   fuentes ||--o{ indicadores : respalda
   indicadores ||--o{ valores : mide
   territorios ||--o{ valores : tiene
+  indicadores ||--o| formulas : "se calcula con"
   cuerpos_agua ||--o{ orillas : toca
   territorios ||--o{ orillas : toca
 ```
 
 - **Noticias** (`casos_prensa`): aparte de los reportes, porque su fuente es pública y nadie las comprobó en el lugar. Exigen medio, título, enlace y fecha. Los temas sensibles se ubican como máximo por municipio y sin escribir el lugar.
 - **Capas** (`fuentes`, `indicadores`, `valores`): un valor por indicador, territorio y año. Se muestra el año más reciente. Lo que falta queda sin fila y se ve en gris, nunca como cero.
-- **Cálculos** (`valores_vigentes`, `presion_agua`): no se guardan. La densidad, por ejemplo, sale de la población y la superficie cada vez que se pide.
+- **Cálculos** (`formulas`, `valores_vigentes`, `presion_agua`): no se guardan. La densidad, por ejemplo, sale de la población y la superficie cada vez que se pide. Agregar otro cálculo es agregar una fila en `formulas`.
+
+Los datos del censo y del agro salen de los Excel del Banco Central de Reserva con `scripts/capas/tabulados.py`, que también dice si algo cambió respecto a lo cargado.
 
 Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
 

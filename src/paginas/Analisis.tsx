@@ -12,24 +12,28 @@ type Presion = { nombre: string; tipo: string; km2: number; distritos: string[];
 const valores = async (p_indicador: string) => new Map((await consultar<{ territorio: string; valor: number }[]>('valores_indicador', { p_indicador })).map((v) => [v.territorio, v.valor]))
 /** Lo que falta se dice; nunca se muestra como cero. */
 const dato = (n: number | null, decimales = 0, unidad = '') => (n === null ? 'Sin dato' : numero(n, decimales) + unidad)
+const AGRO = ['maiz_qq', 'maiz_mz', 'rendimiento_maiz', 'frijol_qq', 'frijol_mz', 'cafe_mz']
 const cuantos = (n: number, uno: string, varios: string) => `${numero(n)} ${n === 1 ? uno : varios}`
 
 /** Todo se calcula al abrir la página con lo que hay en la base: si cambia un dato o se agrega una noticia, cambia el análisis. */
 export default function Analisis() {
   const { datos, error } = useCarga(async () => {
-    const [casos, categorias, indicadores, chorro, presion] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'),
-      consultar<Indicador[]>('indicadores'), valores('agua_chorro'), consultar<Presion[]>('presion_agua')])
-    return { casos, categorias, indicadores, chorro, presion }
+    const [casos, categorias, indicadores, chorro, diaria, escasa, presion, ...agro] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'),
+      consultar<Indicador[]>('indicadores'), valores('agua_chorro'), valores('agua_diaria'), valores('agua_escasa'), consultar<Presion[]>('presion_agua'), ...AGRO.map(valores)])
+    return { casos, categorias, indicadores, chorro, diaria, escasa, presion, agro }
   }, [])
   const qgis = useAccion()
   if (error) return <div className="mx-auto max-w-5xl px-4 py-8"><Aviso tipo="error">{error}</Aviso></div>
   if (!datos) return <p className="p-8 text-center text-suave">Cargando…</p>
-  const { casos, categorias, indicadores, chorro, presion } = datos
+  const { casos, categorias, indicadores, chorro, diaria, escasa, presion, agro } = datos
   const temas = categorias.map((k) => { const x = casos.filter((p) => p.categoria === k.codigo); return { nombre: k.nombre, n: x.length, zonas: new Set(x.map((p) => p.territorio)).size, departamentos: new Set(x.map((p) => ruta(p.territorio)[1]!.codigo)).size } })
     .filter((x) => x.n).sort((a, b) => b.n - a.n)
   const fechas = casos.map((p) => p.publicado).sort()
-  const agua = [...new Set(casos.filter((p) => p.categoria === 'agua' && chorro.has(p.territorio)).map((p) => p.territorio))].map((t) => ({ t, valor: chorro.get(t)! })).sort((a, b) => b.valor - a.valor)
+  const agua = [...new Set(casos.filter((p) => p.categoria === 'agua' && chorro.has(p.territorio)).map((p) => p.territorio))].map((t) => ({ t, valor: chorro.get(t)! })).sort((a, b) => (escasa.get(b.t) ?? 0) - (escasa.get(a.t) ?? 0) || b.valor - a.valor)
   const mitad = Math.round(mediana(chorro.values()) * 10) / 10, arriba = agua.filter((x) => x.valor >= mitad).length
+  const seco = agua.filter((x) => (escasa.get(x.t) ?? 0) >= 50).length
+  const conChorroSinAgua = [...chorro].filter(([t, v]) => v >= mitad && (diaria.get(t) ?? 100) < 50).length
+  const siembra = [...agro[0]!].sort((a, b) => b[1] - a[1]), total = siembra.reduce((n, x) => n + x[1], 0)
   const censo = indicadores.find((i) => i.codigo === 'agua_chorro')
 
   return (
@@ -52,12 +56,13 @@ export default function Analisis() {
       {agua.length > 0 && censo && (
         <>
           <h2>Tener chorro no es lo mismo que recibir agua</h2>
-          <p className="texto mt-3">De los {cuantos(agua.length, 'distrito con casos', 'distritos con casos')} de agua, <strong>{arriba}</strong> {arriba === 1 ? 'tiene' : 'tienen'} una cobertura de chorro igual o mayor que la del distrito que queda a la mitad del país ({numero(mitad, 1)}%). El censo cuenta si la vivienda tiene chorro; las notas cuentan qué pasa con el servicio.</p>
+          <p className="texto mt-3">De los {cuantos(agua.length, 'distrito con casos', 'distritos con casos')} de agua, <strong>{arriba}</strong> {arriba === 1 ? 'tiene' : 'tienen'} una cobertura de chorro igual o mayor que la del distrito que queda a la mitad del país ({numero(mitad, 1)}%).{escasa.size > 0 && <> En <strong>{seco}</strong>, la mitad o más de las viviendas con suministro recibe agua cada tres días o menos.</>}</p>
+          {diaria.size > 0 && <p className="texto mt-3">No pasa solo donde hay noticias: en <strong>{conChorroSinAgua}</strong> de los {chorro.size} distritos del país la cobertura de chorro también es igual o mayor que esa, y aun así menos de la mitad de las viviendas con suministro recibe agua todos los días.</p>}
           <Tabla nombre="Cobertura de chorro en los distritos con casos de agua">
-            <thead><tr><th>Distrito</th><th>Viviendas con chorro, {censo.periodo}</th><th>Diferencia con el distrito a la mitad</th></tr></thead>
-            <tbody>{agua.map((x) => <tr key={x.t}><th scope="row" className="font-normal">{nombreZona(x.t)}</th><td className="font-semibold">{numero(x.valor, 1)}%</td><td>{x.valor >= mitad ? '+' : '−'}{numero(Math.abs(x.valor - mitad), 1)} puntos</td></tr>)}</tbody>
+            <thead><tr><th>Distrito</th><th>Tienen chorro</th><th>Reciben agua todos los días</th><th>Cada tres días o menos</th></tr></thead>
+            <tbody>{agua.map((x) => <tr key={x.t}><th scope="row" className="font-normal">{nombreZona(x.t)}</th><td>{numero(x.valor, 1)}%</td><td>{dato(diaria.get(x.t) ?? null, 1, '%')}</td><td className="font-semibold">{dato(escasa.get(x.t) ?? null, 1, '%')}</td></tr>)}</tbody>
           </Tabla>
-          <p className="mt-3 text-sm text-suave">Fuente: <a href={censo.enlace} rel="noreferrer">{censo.fuente}</a>. Es el dato de todo el distrito, no de la comunidad del caso. Con tan pocos casos esto describe, no demuestra una relación.</p>
+          <p className="mt-3 text-sm text-suave">Fuente: <a href={censo.enlace} rel="noreferrer">{censo.fuente}</a>. Los días de servicio se preguntaron a las viviendas que se abastecen por cañería, chorro público, vecino o pipa. Es el dato de todo el distrito en {censo.periodo}, no de la comunidad del caso ni de la fecha de la noticia. Con tan pocos casos esto describe, no demuestra una relación.</p>
         </>
       )}
 
@@ -72,6 +77,19 @@ export default function Analisis() {
                 <td className="font-semibold">{dato(x.personas)}</td><td>{dato(x.densidad)}</td><td>{dato(x.sin_sanitario, 1, '%')}</td><td>{dato(x.recoleccion_basura, 1, '%')}</td></tr>))}</tbody>
           </Tabla>
           <p className="mt-3 text-sm text-suave">Es una medida gruesa: suma distritos completos, también a quienes viven lejos del agua, y por eso exagera donde hay una ciudad grande, como en Coatepeque con Santa Ana. Los porcentajes de vivienda se promedian según la población de cada distrito. En Güija no se cuenta la orilla de Guatemala. No mide contaminación. Fuentes: censo de {censo.periodo} y <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© colaboradores de OpenStreetMap</a>.</p>
+        </>
+      )}
+
+      {siembra.length > 0 && (
+        <>
+          <h2>Qué produce cada departamento</h2>
+          <p className="texto mt-3">{territorio(siembra[0]![0])?.nombre} y {territorio(siembra[1]?.[0] ?? '')?.nombre} cosecharon el {numero(100 * (siembra[0]![1] + (siembra[1]?.[1] ?? 0)) / total, 1)}% del maíz del país. El rendimiento muestra otra cosa: cuánto se obtiene por cada manzana.</p>
+          <Tabla nombre="Producción agrícola por departamento">
+            <thead><tr><th>Departamento</th><th>Maíz, quintales</th><th>Parte del país</th><th>Maíz, manzanas</th><th>Quintales por manzana</th><th>Frijol, quintales</th><th>Frijol, manzanas</th><th>Café, manzanas</th></tr></thead>
+            <tbody>{siembra.map(([t, qq]) => { const v = (n: number) => agro[n]!.get(t) ?? null; return (
+              <tr key={t}><th scope="row" className="font-normal">{territorio(t)?.nombre}</th><td className="font-semibold">{numero(qq)}</td><td>{numero(100 * qq / total, 1)}%</td><td>{dato(v(1))}</td><td>{dato(v(2), 1)}</td><td>{dato(v(3))}</td><td>{dato(v(4))}</td><td>{dato(v(5))}</td></tr>) })}</tbody>
+          </Tabla>
+          <p className="mt-3 text-sm text-suave">Fuente: V Censo Agropecuario y I de Pesca 2025, Banco Central de Reserva. Maíz y frijol: lo cosechado de mayo de 2024 a abril de 2025, entre grano y semilla. Café: área cultivada de octubre de 2023 a septiembre de 2024.</p>
         </>
       )}
 

@@ -72,7 +72,7 @@ Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a ca
 ## Datos de terceros
 
 - Límites: [geoBoundaries](https://www.geoboundaries.org).
-- Censo 2024 y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas. Cada fuente, con su enlace y sus límites, está en `base/migraciones/09_capas.sql` y en la página **Análisis**.
+- Censo 2024 y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas. Cada fuente, con su enlace y sus límites, está en la página **Análisis**. Se toman de sus tabulados oficiales con `scripts/capas/tabulados.py`.
 - Ríos y lagos (`public/geo/agua.json`, `datos/cuerpos-agua.csv`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL 1.0.
 
 ## Documentación
