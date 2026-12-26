@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { Lugar } from '../../componentes/Lugar.tsx'
 import { Aviso, Campo, mensajeDe, Opciones } from '../../componentes/ui.tsx'
 import type { DatosReporte } from '../../lib/cola.ts'
 import { prepararFoto } from '../../lib/foto.ts'
 import { datoPersonal, posibleNombre } from '../../lib/privacidad.ts'
-import { hijos, nombreZona, ruta } from '../../lib/territorio.ts'
+import { nombreZona, territorio } from '../../lib/territorio.ts'
 import { DESDE, GESTION_PREVIA, HOGARES, type Pregunta, type Trabajo } from '../../lib/tipos.ts'
 
 type Props = {
@@ -16,11 +17,9 @@ type Props = {
 }
 
 export function Formulario({ levantamiento: l, aviso, inicial = {}, nota, guardar, cancelar }: Props) {
-  const lugar = inicial.territorio ? ruta(inicial.territorio) : []
   const [categoria, setCategoria] = useState(inicial.categoria ?? '')
-  const [departamento, setDepartamento] = useState(lugar[1]?.codigo ?? '')
-  const [municipio, setMunicipio] = useState(lugar[2]?.codigo ?? '')
-  const [distrito, setDistrito] = useState(lugar[3]?.codigo ?? '')
+  const [zona, setZona] = useState(inicial.territorio ?? '')
+  const completa = (territorio(zona)?.nivel ?? 0) >= 2
   const [desde, setDesde] = useState(inicial.desde ?? '')
   const [hogares, setHogares] = useState(inicial.hogares ?? '')
   const [gestion, setGestion] = useState(inicial.gestion_previa ?? '')
@@ -40,7 +39,7 @@ export function Formulario({ levantamiento: l, aviso, inicial = {}, nota, guarda
   const revisar = () => {
     const e: string[] = []
     if (!c) e.push('Elija el tema.')
-    if (!municipio) e.push('Elija el departamento y el municipio.')
+    if (!completa) e.push('Elija el departamento y el municipio.')
     if (!desde) e.push('Indique desde cuándo ocurre.')
     if (!hogares) e.push('Indique cuántos hogares afecta.')
     if (!gestion) e.push('Indique si ya se gestionó.')
@@ -62,7 +61,7 @@ export function Formulario({ levantamiento: l, aviso, inicial = {}, nota, guarda
     setGuardando(true)
     try {
       await guardar({
-        levantamiento: l.id, categoria, territorio: distrito || municipio, desde, hogares, gestion_previa: gestion, descripcion: descripcion.trim(), aviso,
+        levantamiento: l.id, categoria, territorio: zona, desde, hogares, gestion_previa: gestion, descripcion: descripcion.trim(), aviso,
         respuestas: Object.fromEntries(Object.entries(respuestas).filter(([, v]) => v !== '' && v !== undefined)),
         ...(c!.sensible ? {} : { ...punto, foto }),
       }, c!.nombre)
@@ -98,19 +97,8 @@ export function Formulario({ levantamiento: l, aviso, inicial = {}, nota, guarda
 
       <fieldset className="grid gap-4 sm:grid-cols-3">
         <legend className="mb-2 text-lg font-bold">¿Dónde ocurre?</legend>
-        <Campo etiqueta="Departamento">{(p) => (
-          <select {...p} value={departamento} onChange={(e) => { setDepartamento(e.target.value); setMunicipio(''); setDistrito('') }}>
-            <option value="">Elija</option>{hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
-          </select>)}</Campo>
-        <Campo etiqueta="Municipio">{(p) => (
-          <select {...p} value={municipio} disabled={!departamento} onChange={(e) => { setMunicipio(e.target.value); setDistrito('') }}>
-            <option value="">Elija</option>{hijos(departamento).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
-          </select>)}</Campo>
-        <Campo etiqueta="Distrito (opcional)">{(p) => (
-          <select {...p} value={distrito} disabled={!municipio} onChange={(e) => setDistrito(e.target.value)}>
-            <option value="">No indicar</option>{hijos(municipio).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
-          </select>)}</Campo>
-        {municipio && <p className="text-sm text-suave sm:col-span-3">Se guardará: {nombreZona(distrito || municipio)}</p>}
+        <Lugar valor={zona} cambiar={setZona} desde={2} />
+        {completa && <p className="text-sm text-suave sm:col-span-3">Se guardará: {nombreZona(zona)}</p>}
       </fieldset>
 
       <Opciones nombre="desde" leyenda="¿Desde cuándo ocurre?" valores={DESDE} valor={desde} cambiar={setDesde} />

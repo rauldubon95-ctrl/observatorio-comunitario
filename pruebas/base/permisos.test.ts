@@ -14,6 +14,7 @@ beforeAll(async () => {
   const r = reporte(a)
   await rpc(a.recolector, 'enviar_reporte', { p: r })
   pendiente = await idReporte(r.folio)
+  await sql.query(`insert into privado.valores (indicador, territorio, periodo, valor) values ('poblacion', 'SV-SV-NORTE-APASTEPEQUE', 2024, 1) on conflict do nothing`)
 })
 afterAll(cerrar)
 
@@ -53,11 +54,11 @@ describe('lo que nunca debe estar abierto', () => {
       and not coalesce(proconfig::text, '') like '%search_path=%'`)
     expect(r.rows).toEqual([])
   })
-  it('una visita solo puede pedir las cuatro funciones públicas', async () => {
+  it('una visita solo puede pedir las nueve funciones públicas', async () => {
     const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace order by 1`)
     const abiertas = []
     for (const { proname } of r.rows) if ((await fallo(visita, proname))?.status !== 401) abiertas.push(proname)
-    expect(abiertas).toEqual(['categorias', 'enviar_solicitud', 'gestiones_publicas', 'mapa_publico'])
+    expect(abiertas).toEqual(['casos_prensa', 'categorias', 'contexto', 'enviar_solicitud', 'gestiones_publicas', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
   })
   it('un reporte no guarda autor ni hora', async () => {
     const r = await sql.query(`select column_name, data_type from information_schema.columns where table_schema = 'privado' and table_name = 'reportes'`)
@@ -94,6 +95,9 @@ describe('matriz de permisos', () => {
     ['crear_organizacion', () => ({ p_nombre: `Org ${folio()}`, p_tipo: 'ong', p_correo: 'a@b.org' }), ['plataforma']],
     ['activar_organizacion', () => ({ p_id: a.id, p_activa: true }), ['plataforma']],
     ['solicitudes', () => ({}), ['plataforma']],
+    ['prensa', () => ({}), ['plataforma']],
+    ['guardar_prensa', () => ({ p: { categoria: 'agua', territorio: 'SV-SV', medio: 'Medio de prueba', titulo: 'Nota de prueba', enlace: `https://diario.prueba/${folio()}`, publicado: '2026-01-02', resumen: 'Resumen inventado para probar permisos.' } }), ['plataforma']],
+    ['corregir_valor', () => ({ p_indicador: 'poblacion', p_territorio: 'SV-SV-NORTE-APASTEPEQUE', p_valor: 1000, p_motivo: 'Valor inventado para probar' }), ['plataforma']],
   ]
   const quienes = (): Record<string, Cliente> => ({
     visita, sinRol, anonimoSinRol, recolector: a.recolector, moderador: a.moderador, admin: a.admin, plataforma,

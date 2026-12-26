@@ -39,4 +39,6 @@
   .boton-peligro { @apply border border-alerta bg-white text-alerta hover:bg-red-50; }
   .texto { @apply max-w-[70ch]; }
 }
+/* Láminas: se imprime solo el mapa, apaisado y con sus colores. */
+@media print { @page { size: letter landscape; margin: 12mm; } * { print-color-adjust: exact; } a { text-decoration: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

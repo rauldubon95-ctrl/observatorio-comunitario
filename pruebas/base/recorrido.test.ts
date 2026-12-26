@@ -175,6 +175,99 @@ describe('publicación', () => {
   })
 })
 
+describe('casos de prensa', () => {
+  const caso = (c: Record<string, unknown> = {}) => ({ categoria: 'agua', territorio: 'SV-SV-NORTE-APASTEPEQUE', lugar: 'Caserío inventado', resumen: 'Caso inventado para probar: el agua llega un día por semana.',
+    medio: 'Diario de prueba', titulo: 'Título inventado', enlace: `https://diario.prueba/${folio()}`, publicado: '2026-11-02', consultado: '2026-11-03', visible: true, ...c })
+  const guardar = async (c: Record<string, unknown> = {}): Promise<string> => {
+    const d = caso(c), k = Object.keys(d)
+    return (await sql.query(`insert into privado.casos_prensa (${k.join(', ')}) values (${k.map((_, i) => `$${i + 1}`).join(', ')}) returning codigo`, Object.values(d))).rows[0].codigo
+  }
+  const publicos = () => rpc<any[]>(visita, 'casos_prensa')
+  it('se ven con su fuente, y los ocultos no', async () => {
+    const visible = await guardar(), oculto = await guardar({ visible: false })
+    const todos = await publicos()
+    expect(todos.find((x) => x.codigo === visible)).toMatchObject({ nivel: 3, medio: 'Diario de prueba', titulo: 'Título inventado', publicado: '2026-11-02' })
+    expect(todos.some((x) => x.codigo === oculto)).toBe(false)
+    expect((await rpc<any[]>(visita, 'mapa_publico')).some((x) => x.codigo.startsWith('PRE-'))).toBe(false)
+  })
+  it.each([
+    ['un tema sensible por distrito', { categoria: 'tierra', lugar: '' }], ['un tema sensible con el lugar escrito', { categoria: 'tierra', territorio: 'SV-SV-NORTE' }],
+    ['todo el país', { territorio: 'SV' }], ['un teléfono', { resumen: 'Caso inventado, llamar al 7123-4567 para más datos.' }], ['un enlace que no es https', { enlace: 'javascript:alert(1)' }],
+    ['sin nota', { enlace: null }], ['consultado antes de publicarse', { consultado: '2026-11-01' }],
+  ])('no se guarda con %s', async (_n, c) => { await expect(guardar(c)).rejects.toThrow() })
+  it('un tema sensible se guarda por municipio y sin lugar', async () => expect(await guardar({ categoria: 'tierra', territorio: 'SV-SV-NORTE', lugar: '' })).toMatch(/^PRE-/))
+  it('se puede pedir su corrección y solo la plataforma lo retira', async () => {
+    const codigo = await guardar()
+    await rpc(visita, 'enviar_solicitud', { p_tipo: 'correccion', p_mensaje: 'La nota dice otra cosa.', p_publicacion: codigo })
+    for (const c of [visita, o.recolector, o.moderador, o.admin]) expect((await fallo(c, 'retirar_publicacion', { p_codigo: codigo, p_motivo: 'No corresponde' }))?.status).toBeOneOf([401, 403])
+    await rpc(plataforma, 'retirar_publicacion', { p_codigo: codigo, p_motivo: 'La nota fue corregida' })
+    expect((await publicos()).some((x) => x.codigo === codigo)).toBe(false)
+  })
+})
+
+describe('pantalla de noticias', () => {
+  const nota = (c: Record<string, unknown> = {}) => ({ categoria: 'agua', territorio: 'SV-SV-NORTE-APASTEPEQUE', lugar: 'Cantón inventado', medio: 'Diario de prueba', titulo: 'Título inventado', enlace: `https://diario.prueba/${folio()}`,
+    publicado: '2026-03-04', resumen: 'Resumen inventado: la calle se inunda cada invierno.', hogares: '1_a_10', gestion: 'enviada', ...c })
+  const guardar = (p: Record<string, unknown>) => rpc<string>(plataforma, 'guardar_prensa', { p })
+  const publico = async (codigo: string) => (await rpc<any[]>(visita, 'casos_prensa')).find((x) => x.codigo === codigo)
+  it('se guarda oculta, se publica, se corrige y se quita', async () => {
+    const n = nota(), codigo = await guardar(n)
+    expect(await publico(codigo)).toBeUndefined()
+    expect((await rpc<any[]>(plataforma, 'prensa')).find((x) => x.codigo === codigo)).toMatchObject({ ...n, visible: false })
+    await sql.query(`update privado.casos_prensa set consultado = '2026-03-05' where codigo = $1`, [codigo])
+    expect(await guardar({ ...n, codigo, visible: true })).toBe(codigo)
+    expect(await publico(codigo)).toMatchObject({ consultado: '2026-03-05', lugar: 'Cantón inventado', nivel: 3 })
+    await guardar({ ...n, codigo, visible: true, territorio: 'SV-SV-SUR', lugar: '', resumen: 'Resumen corregido después de leer otra vez la nota.' })
+    const corregida = await publico(codigo)
+    expect(corregida).toMatchObject({ territorio: 'SV-SV-SUR', nivel: 2, resumen: 'Resumen corregido después de leer otra vez la nota.' })
+    expect(corregida.consultado > '2026-03-05').toBe(true)
+    await guardar({ ...n, codigo, visible: false })
+    expect(await publico(codigo)).toBeUndefined()
+  })
+  it('explica qué falta', async () => {
+    const repetida = nota()
+    await guardar(repetida)
+    for (const [cambio, mensaje] of [[{ resumen: 'Corto' }, 'resumen'], [{ enlace: 'http://diario.prueba/x' }, 'https'], [{ medio: '' }, 'medio'], [{ publicado: '2999-01-01' }, 'futura'], [{ publicado: null }, 'fecha'], [{ territorio: 'SV' }, 'lugar'],
+      [{ categoria: 'tierra' }, 'municipio'], [{ codigo: 'PRE-00000000' }, 'No existe'], [{ enlace: repetida.enlace }, 'ya está registrada']] as const)
+      await expect(guardar(nota(cambio)), JSON.stringify(cambio)).rejects.toThrow(mensaje)
+  })
+})
+
+describe('capas de datos', () => {
+  const D = 'SV-SV-NORTE-APASTEPEQUE', corregir = (i: string, valor: number | null, t = D, motivo = 'Valor inventado para la prueba') => rpc(plataforma, 'corregir_valor', { p_indicador: i, p_territorio: t, p_valor: valor, p_motivo: motivo })
+  const valor = async (i: string, t = D) => (await rpc<any[]>(visita, 'valores_indicador', { p_indicador: i })).find((x) => x.territorio === t)?.valor
+  beforeAll(async () => {
+    // Territorio, periodo y valor inventados: estas pruebas no dependen de los archivos de datos/capas.
+    await sql.query('begin; delete from privado.valores; delete from privado.cuerpos_agua; commit')
+    await sql.query(`insert into privado.valores (indicador, territorio, periodo, valor) values ('poblacion', $1, 2020, 1), ('poblacion', $1, 2024, 1000), ('area_km2', $1, 2024, 10), ('sin_sanitario', $1, 2024, 20),
+      ('poblacion', $2, 2024, 3000), ('area_km2', $2, 2024, 10), ('sin_sanitario', $2, 2024, 40), ('productores_maiz', 'SV-SV', 2025, 100)`, [D, 'SV-SV-NORTE-SANTA-CLARA'])
+    await sql.query(`insert into privado.cuerpos_agua values ('Laguna inventada', 'lago', 5)`)
+    await sql.query(`insert into privado.orillas select 'Laguna inventada', unnest($1::text[])`, [[D, 'SV-SV-NORTE-SANTA-CLARA', 'SV-SV-NORTE-SAN-LORENZO']])
+  })
+  it('usa el dato más reciente y calcula a partir de él', async () => {
+    expect([await valor('poblacion'), await valor('densidad'), await valor('maiz_por_mil', 'SV-SV')]).toEqual([1000, 100, 25])
+    expect((await rpc<any[]>(visita, 'indicadores')).find((x) => x.codigo === 'densidad')).toMatchObject({ calculado: true, periodo: 2024, nivel: 3 })
+  })
+  it('al corregir un dato cambian el mapa, los cálculos, la comparación y la presión sobre el agua', async () => {
+    const agua = async () => (await rpc<any[]>(visita, 'presion_agua'))[0]
+    expect(await agua()).toMatchObject({ personas: 4000, densidad: 200, sin_sanitario: 35, recoleccion_basura: null, sin_dato: 1 })
+    await corregir('poblacion', 5000)
+    expect([await valor('poblacion'), await valor('densidad'), await valor('maiz_por_mil', 'SV-SV')]).toEqual([5000, 500, 12.5])
+    expect((await rpc<any[]>(visita, 'contexto', { p_territorio: D })).find((x) => x.indicador === 'densidad')).toEqual({ indicador: 'densidad', valor: 500, mediana: 400 })
+    expect(await agua()).toMatchObject({ personas: 8000, densidad: 400, sin_sanitario: 27.5 })
+    const b = (await sql.query(`select detalle from privado.bitacora where accion = 'corregir_valor' and objeto = $1 order by id desc limit 1`, [`poblacion ${D}`])).rows[0].detalle
+    expect(b).toEqual({ antes: 1000, ahora: 5000, motivo: 'Valor inventado para la prueba' })
+  })
+  it('lo que no tiene dato no aparece como cero', async () => {
+    expect(await valor('poblacion', 'SV-SV-NORTE-SAN-LORENZO')).toBeUndefined()
+    expect(await rpc(visita, 'contexto', { p_territorio: 'SV-SV-NORTE-SAN-LORENZO' })).toEqual([])
+    expect(await rpc(visita, 'valores_indicador', { p_indicador: 'no_existe' })).toEqual([])
+  })
+  it.each([['un dato calculado', 'densidad', 5, D, 'calcula'], ['otro nivel de territorio', 'poblacion', 5, 'SV-SV', 'nivel'], ['más del 100 %', 'sin_sanitario', 101, D, 'fuera'], ['un valor negativo', 'poblacion', -1, D, 'fuera'], ['nada', 'poblacion', null, D, 'Escriba']] as const)(
+    'no acepta %s', async (_n, i, v, t, mensaje) => { await expect(corregir(i, v, t)).rejects.toThrow(mensaje) })
+  it('pide de dónde sale el dato', async () => { await expect(corregir('poblacion', 5, D, 'porque sí')).rejects.toThrow('de dónde') })
+})
+
 describe('solicitudes sobre datos', () => {
   it('se reciben sin cuenta, vencen en 20 días hábiles y al resolver se borra el contacto', async () => {
     const { vence } = await rpc(visita, 'enviar_solicitud', { p_tipo: 'retiro', p_mensaje: 'Pido retirar esta publicación.', p_contacto: 'x@y.org' })

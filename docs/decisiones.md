@@ -11,6 +11,9 @@
 | Una base real en las pruebas, no una imitación | Los permisos se comprueban igual que en producción | Hace falta Docker para correrlas |
 | Funciones en lugar de tablas expuestas | Una sola puerta que revisar; no depende de no olvidar una política | Cada consulta nueva exige una función |
 | Mapa propio en SVG | No avisa a terceros qué zona se mira, funciona sin señal y pesa menos de 25 KB | No muestra calles ni relieve |
+| Noticias en su propia tabla, con marca y enlace | No se confunden con lo que verificó una organización | El mapa une dos listas |
+| Colorear tasas y no totales | Un mapa de totales solo muestra dónde vive más gente | Los totales se ven en la ficha de cada caso, no en el mapa |
+| Cálculos en una vista, no guardados | Un dato corregido no deja cifras viejas en otra parte | Se calculan en cada consulta |
 | Fotos dentro de la base, nunca públicas | No existe una dirección que se pueda compartir | Poco espacio: tope de 250 MB en total |
 | La sesión del personal termina al cerrar la pestaña | Reduce el daño de una computadora compartida | Hay que entrar más seguido |
 | Versión libre AGPL-3.0 | Quien ofrezca en línea una versión modificada debe compartirla | Algunas empresas no la usarán |

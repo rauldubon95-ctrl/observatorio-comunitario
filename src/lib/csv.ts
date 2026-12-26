@@ -11,7 +11,7 @@ export function aCsv(filas: Record<string, unknown>[]): string {
 }
 
 export function descargar(nombre: string, texto: string, tipo = 'text/csv;charset=utf-8'): void {
-  const url = URL.createObjectURL(new Blob(['\ufeff', texto], { type: tipo }))
+  const url = URL.createObjectURL(new Blob([tipo.startsWith('text/csv') ? '\ufeff' : '', texto], { type: tipo }))
   const a = Object.assign(document.createElement('a'), { href: url, download: nombre })
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)

@@ -102,16 +102,18 @@ function acceso(respuesta: string): Response {
   return error(r.pista === 'limite' ? 429 : r.pista === 'credencial' ? 401 : 400, r.motivo ?? 'No se pudo completar.', r.pista ?? null)
 }
 
-/** Lo público es igual para todos: se recuerda un momento para no despertar la base en cada visita. */
+/** Lo público es igual para todas las visitas: se recuerda un momento para no despertar la base. Con sesión iniciada se consulta siempre, para ver lo recién guardado. */
 export function recordador(milisegundos: number) {
   const guardado = new Map<string, { hasta: number; cuerpo: string }>()
   return async (p: Request, e: () => Entorno): Promise<Response> => {
-    const funcion = /^\/api\/(mapa_publico|categorias)$/.exec(new URL(p.url).pathname)?.[1]
-    if (!funcion || p.method !== 'POST') return atender(p, e())
-    const ya = guardado.get(funcion)
+    const funcion = /^\/api\/(mapa_publico|casos_prensa|categorias|indicadores|valores_indicador|presion_agua)$/.exec(new URL(p.url).pathname)?.[1]
+    if (!funcion || p.method !== 'POST' || /^Bearer ./.test(p.headers.get('Authorization') ?? '') || Number(p.headers.get('Content-Length') ?? 0) > 100) return atender(p, e())
+    const pedido = `${funcion} ${await p.clone().text()}`
+    const ya = guardado.get(pedido)
     if (ya && ya.hasta > Date.now()) return responder(200, ya.cuerpo)
     const r = await atender(p, e())
-    if (r.ok) guardado.set(funcion, { hasta: Date.now() + milisegundos, cuerpo: await r.clone().text() })
+    if (guardado.size >= 60) guardado.clear()
+    if (r.ok) guardado.set(pedido, { hasta: Date.now() + milisegundos, cuerpo: await r.clone().text() })
     return r
   }
 }

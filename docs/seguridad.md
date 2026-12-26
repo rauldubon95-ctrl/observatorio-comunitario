@@ -16,6 +16,8 @@
 | --- | --- | --- |
 | Saber quién reportó | El reporte no tiene autor ni hora. Dar de baja a un recolector borra su cuenta y sus sesiones | `reportes`, `dar_de_baja` |
 | Deducirlo por el mapa | Zona y mes; mínimo de tres publicaciones por zona; trimestre en temas sensibles | `mapa_publico` |
+| Señalar a una comunidad con una noticia | Resumen propio y sin nombres; en temas sensibles, municipio como máximo y sin lugar. Solo la plataforma publica, y cualquiera puede pedir el retiro | `revisar_caso_prensa` |
+| Alterar las cifras oficiales | Solo la plataforma, con motivo escrito; la bitácora guarda el valor anterior | `corregir_valor` |
 | Datos personales en el texto | Se detectan DUI, NIT, teléfonos y correos en el teléfono y otra vez en la base. Los nombres los revisa una persona | `dato_personal` |
 | Fotos que delatan | Se redibujan y se les quitan los datos ocultos. La base rechaza las que aún los traigan. Nunca se publican | `foto.ts`, `leer_foto` |
 | Teléfono perdido o revisado | Todo cifrado con una clave personal, cierre automático, salida rápida y borrado a los 10 intentos | `boveda.ts` |

@@ -4,7 +4,7 @@ Registro protegido de problemáticas territoriales. Dirige José Raúl Dubón Hu
 
 ## Reglas que no se rompen
 
-1. **Este repositorio es público.** Nunca escriba aquí datos reales, nombres de comunidades piloto, organizaciones participantes, claves ni análisis de riesgo sobre personas o lugares concretos. Ni en código, ni en pruebas, ni en mensajes de commit.
+1. **Este repositorio es público.** Nunca escriba aquí datos reales, nombres de comunidades piloto, organizaciones participantes, claves ni análisis de riesgo sobre personas o lugares concretos. Ni en código, ni en pruebas, ni en mensajes de commit. Tampoco las noticias: viven solo en la base. La única excepción es la estadística oficial ya publicada, en `datos/`.
 2. **Un reporte nunca guarda autor ni hora.** No agregue columnas, registros ni bitácora que lo relacionen con quien recolecta.
 3. **Las tablas no se exponen.** El servidor entra con el rol `puerta`, que solo ejecuta funciones de `puerta`. Todo acceso pasa por funciones de `api` que comprueban permisos en la primera línea.
 4. **La base decide, la pantalla ayuda.** Toda validación de seguridad existe en SQL y tiene una prueba que intenta romperla.
@@ -19,9 +19,12 @@ npm install && npm run base   # necesita Docker
 npm run dev
 npm run test:todo          # antes de proponer cualquier cambio
 npm run base:reiniciar     # aplica las migraciones desde cero
+npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 ```
 
-- Mientras no haya producción se pueden editar las migraciones existentes. Después, solo agregar nuevas.
+- La base publicada ya tiene aplicadas las migraciones 01 a 09: no las edite, solo agregue nuevas.
+- **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
+- Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
 - **Toda función de `api` queda al alcance de cualquiera con sesión.** Una nueva necesita: comprobación de permisos en la primera línea, `set search_path = ''` y su fila en la matriz de `pruebas/base/permisos.test.ts`.
 - Los secretos (`URL_BASE`, `PIMIENTA`, `LLAVE`) viven en Cloudflare. Nunca los pida, muestre ni escriba.
 - La regla de datos personales vive en dos sitios, `src/lib/privacidad.ts` y `privado.dato_personal`. Cámbielas juntas; una prueba las compara.

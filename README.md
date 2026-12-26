@@ -21,7 +21,7 @@ flowchart LR
 
 | Rol | Se identifica | Qué puede hacer |
 | --- | --- | --- |
-| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra y atender solicitudes. **No ve reportes sin publicar** |
+| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias, corregir datos del mapa y atender solicitudes. **No ve reportes sin publicar** |
 | Administra una organización | Sí, con segundo factor | Crear formularios, armar su equipo, revisar, publicar, retirar y descargar |
 | Revisa | Sí, con segundo factor | Revisar, devolver, publicar y registrar gestiones |
 | Recolecta | **No.** Entra con una invitación, sin nombre, correo ni teléfono | Llenar reportes y ver en qué estado van |
@@ -32,6 +32,8 @@ flowchart LR
 - **Funciona sin señal.** Lo pendiente queda cifrado en el teléfono y se borra al enviarse.
 - **El mapa no señala.** Si una zona tiene menos de tres publicaciones, se muestra la zona mayor.
 - **Temas sensibles** (tierra, ambiente, convivencia): sin ubicación ni foto, dos revisiones y detalle máximo de municipio.
+- **Contexto con datos oficiales.** Cada caso se lee junto al censo, el transporte y la producción de su distrito. Hay láminas para imprimir y un archivo para QGIS.
+- **Noticias con su fuente.** Llevan marca propia y enlace, y no se mezclan con lo que verificó una organización.
 - **Sin terceros mirando.** Mapa y tipografía propios; no hay analítica ni rastreadores.
 - **La seguridad vive en la base de datos,** no en la pantalla ni en el servidor, y se prueba contra una base real en cada cambio.
 
@@ -42,6 +44,7 @@ Necesita [Node.js 22](https://nodejs.org) y [Docker Desktop](https://www.docker.
 ```bash
 npm install
 npm run base        # enciende una base de datos local
+npm run capas       # censo, transporte, producción y agua por territorio
 npm run ejemplo     # opcional: 90 publicaciones inventadas
 npm run dev         # abre http://localhost:5173
 ```
@@ -63,6 +66,14 @@ npm run test:todo
 | `npm test` | Datos personales, limpieza de fotos, cifrado del teléfono, envío sin señal, territorio |
 | `npm run test:base` | El backend completo: cuentas, segundo factor, cada rol contra cada función, límites, publicación, borrado y respaldo, contra PostgreSQL real |
 | `npm run test:recorrido` | El mismo servidor que se publica, de la invitación al mapa en pantalla de teléfono, con accesibilidad y sin señal |
+
+Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a cargarlas con `npm run capas`.
+
+## Datos de terceros
+
+- Límites: [geoBoundaries](https://www.geoboundaries.org).
+- Censo 2024 y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas. Cada fuente, con su enlace y sus límites, está en `base/migraciones/09_capas.sql` y en la página **Análisis**.
+- Ríos y lagos (`public/geo/agua.json`, `datos/cuerpos-agua.csv`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL 1.0.
 
 ## Documentación
 

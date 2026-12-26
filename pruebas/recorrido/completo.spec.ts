@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { cerrar, sinBarreras, sql, totp, vigilar } from './ayuda.ts'
 
@@ -52,7 +53,7 @@ async function llenar(p: Page, tema: string, texto: string) {
 
 test.describe.configure({ mode: 'serial' })
 test.beforeAll(async ({ browser }) => {
-  await sql.query('delete from privado.publicaciones')
+  await sql.query('delete from privado.publicaciones; delete from privado.casos_prensa')
   ;[plataforma, admin, segunda] = await Promise.all([abrir(browser), abrir(browser), abrir(browser)])
   telefono = await abrir(browser, { viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true })
 })
@@ -221,9 +222,70 @@ test('salir ya cierra la bóveda y deja la página', async () => {
   await expect(telefono.getByRole('heading', { name: 'Abrir' })).toBeVisible()
 })
 
+test('la plataforma agrega una noticia y corrige un dato, y el mapa cambia', async ({ browser }) => {
+  await sql.query(`insert into privado.valores (indicador, territorio, periodo, valor) select i, t.codigo, 2024, v from privado.territorios t, (values ('poblacion', 1000), ('area_km2', 10), ('agua_chorro', 80)) x(i, v) where t.nivel = 3
+    on conflict (indicador, territorio, periodo) do update set valor = excluded.valor`)
+  await sql.query(`insert into privado.cuerpos_agua values ('Laguna del recorrido', 'lago', 5) on conflict do nothing`)
+  await sql.query(`insert into privado.orillas values ('Laguna del recorrido', 'SV-SV-NORTE-APASTEPEQUE') on conflict do nothing`)
+  await plataforma.getByRole('button', { name: 'Noticias' }).click()
+  await plataforma.getByRole('button', { name: 'Agregar noticia' }).click()
+  await plataforma.getByLabel('Enlace').fill(`https://diario.prueba/${marca}`)
+  await plataforma.getByLabel('Título').fill(`Nota inventada ${marca}`)
+  await plataforma.getByLabel('Medio').fill('Diario de prueba')
+  await plataforma.getByLabel('Fecha de la nota').fill('2026-03-04')
+  await plataforma.getByLabel('Tema').selectOption({ label: 'Conflicto de tierra o desalojo' })
+  await expect(plataforma.getByText('Tema sensible.')).toBeVisible()
+  await expect(plataforma.getByLabel('Distrito')).toHaveCount(0)
+  await plataforma.getByLabel('Tema').selectOption({ label: 'Agua y saneamiento' })
+  await plataforma.getByLabel('Resumen').fill(`Resumen inventado ${marca}: el agua llega un día por semana.`)
+  await plataforma.getByLabel('Departamento').selectOption({ label: 'San Vicente' })
+  await plataforma.getByLabel('Municipio (opcional)').selectOption({ label: 'San Vicente Norte' })
+  await plataforma.getByLabel('Distrito (opcional)').selectOption({ label: 'Apastepeque' })
+  await sinBarreras(plataforma)
+  await plataforma.getByRole('button', { name: 'Guardar sin publicar' }).click()
+  await expect(plataforma.getByText('Noticia guardada sin publicar')).toBeVisible()
+  await plataforma.getByRole('listitem').filter({ hasText: marca }).getByRole('button', { name: 'Publicar' }).click()
+  await expect(plataforma.getByText('Noticia publicada')).toBeVisible()
+  await sinBarreras(plataforma)
+
+  await plataforma.getByRole('button', { name: 'Datos del mapa' }).click()
+  await plataforma.getByLabel('Dato', { exact: true }).selectOption({ label: 'Población, 2024' })
+  await plataforma.getByLabel('Departamento').selectOption({ label: 'San Vicente' })
+  await plataforma.getByLabel('Municipio').selectOption({ label: 'San Vicente Norte' })
+  await plataforma.getByLabel('Distrito').selectOption({ label: 'Apastepeque' })
+  await expect(plataforma.getByText('1,000 personas')).toBeVisible()
+  await plataforma.getByLabel('Valor correcto (personas)').fill('7000')
+  await plataforma.getByLabel('De dónde sale el dato correcto').fill('Dato inventado para la prueba')
+  await sinBarreras(plataforma)
+  await plataforma.getByRole('button', { name: 'Guardar dato' }).click()
+  await expect(plataforma.getByText('7,000 personas')).toBeVisible()
+
+  const visita = await abrir(browser)
+  await visita.goto('/')
+  await visita.getByLabel('Color del mapa').selectOption({ label: 'Densidad de población' })
+  await visita.getByLabel('Mostrar ríos y lagos').check()
+  await expect(visita.getByText('Densidad de población, habitantes por km², 2024')).toBeVisible()
+  await expect(visita.getByText('OpenStreetMap')).toBeVisible()
+  await expect(visita.locator('svg title', { hasText: 'Apastepeque: 700 habitantes por km². 1 publicación' })).toHaveCount(1)
+  await sinBarreras(visita)
+  await visita.getByLabel('Fuente').selectOption('prensa')
+  await visita.getByRole('listitem').filter({ hasText: marca }).getByRole('link', { name: 'Agua y saneamiento' }).click()
+  await expect(visita.getByRole('link', { name: `Nota inventada ${marca}` })).toHaveAttribute('href', `https://diario.prueba/${marca}`)
+  await expect(visita.getByRole('row', { name: /Densidad de población/ })).toContainText('700')
+  await sinBarreras(visita)
+  await visita.goto('/analisis')
+  await expect(visita.getByRole('row', { name: /Laguna del recorrido/ })).toContainText(/7,000.*Sin dato/)
+  await sinBarreras(visita)
+  const descarga = visita.waitForEvent('download')
+  await visita.getByRole('button', { name: 'Descargar para QGIS' }).click()
+  const mapa = JSON.parse(readFileSync(await (await descarga).path(), 'utf8'))
+  expect(mapa.features).toHaveLength(262)
+  expect(mapa.features.find((f: any) => f.properties.distrito === 'Apastepeque').properties).toMatchObject({ poblacion: 7000, densidad: 700, casos_prensa: 1, departamento: 'San Vicente' })
+})
+
 test('páginas públicas accesibles, solicitud y cabeceras', async ({ page }) => {
   vigilar(page, problemas)
-  for (const r of ['/acerca', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
+  for (const r of ['/acerca', '/analisis', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
   const h = (await page.goto('/solicitud'))!.headers()
   expect(h['content-security-policy']).toContain("default-src 'none'")
   expect(h['referrer-policy']).toBe('no-referrer')

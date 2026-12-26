@@ -25,6 +25,12 @@ Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](h
 
 **No cree el rol `puerta` desde la consola de Neon:** los roles creados ahí pueden leer toda la base. Lo crea la migración, sin ese permiso.
 
+Después cargue las capas públicas (censo, transporte, producción y agua) con la misma dirección:
+
+```bash
+URL_BASE='postgresql://...' npm run capas
+```
+
 ## 2. Servidor y página
 
 1. En Cloudflare → **Workers & Pages → Create**, conecte este repositorio. Nombre: `observatorio-comunitario`.
@@ -38,7 +44,7 @@ Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](h
    | `LLAVE` | La misma orden, otra vez: debe ser distinta |
 
    Guarde `PIMIENTA` y `LLAVE` en un gestor de contraseñas. **Si se pierden, todo el personal deberá crear otra vez su contraseña y su segundo factor.**
-4. En las variables de **compilación** agregue `VITE_RESPONSABLE`: quién responde por los datos, domicilio y correo. Mientras el sitio solo tenga datos inventados, agregue también `VITE_PRUEBA` con el valor `si`: muestra un aviso y pide a los buscadores que no lo incluyan. Quítela antes de recibir datos reales.
+4. En las variables de **compilación** agregue `VITE_RESPONSABLE`: quién responde por los datos, domicilio y correo. Mientras el sitio no reciba reportes reales de comunidades, agregue también `VITE_PRUEBA` con el valor `si`: muestra un aviso y pide a los buscadores que no lo incluyan. Quítela antes de recibir datos reales.
 5. Deje apagados los registros (*Workers Logs*): guardarían la dirección IP de cada visita.
 
 ## 3. Su cuenta de plataforma
@@ -61,6 +67,8 @@ Devuelve un código que dura un día. En el sitio, abra **Organizaciones → Ten
   ```
 
   Use la dirección del rol dueño. Guarde el archivo, la frase y los secretos del servidor en lugares distintos.
+  El respaldo incluye las noticias, pero no las capas: se vuelven a cargar con `npm run capas`. Eso reemplaza las correcciones hechas desde **Datos del mapa**; páselas antes a los archivos de `datos/capas`.
+- **Noticias y datos.** Se agregan y corrigen en el sitio, en **Organizaciones → Noticias** y **Datos del mapa**, con la cuenta de plataforma.
 - **Consumo.** Neon da 100 horas de cómputo al mes por proyecto. Si se acaban, la base se detiene hasta el mes siguiente: revíselo en **Monitoring**.
 - **Cambios en la base.** Agregue un archivo nuevo en `base/migraciones` y repita `migrar.mjs`. Nunca edite uno ya aplicado; el programa se niega.
 

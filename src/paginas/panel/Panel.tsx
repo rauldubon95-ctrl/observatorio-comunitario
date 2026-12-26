@@ -5,12 +5,14 @@ import type { Sesion } from '../../lib/tipos.ts'
 import { Entrar, Factor, Invitacion } from './Acceso.tsx'
 import { Bitacora, Equipo } from './Equipo.tsx'
 import { Levantamientos } from './Levantamientos.tsx'
+import { Datos } from './Datos.tsx'
 import { Organizaciones, Solicitudes } from './Plataforma.tsx'
+import { Prensa } from './Prensa.tsx'
 import { Revisar } from './Revisar.tsx'
 
-type Vista = 'recibido' | 'publicado' | 'levantamientos' | 'equipo' | 'bitacora' | 'organizaciones' | 'solicitudes'
+type Vista = 'recibido' | 'publicado' | 'levantamientos' | 'equipo' | 'bitacora' | 'prensa' | 'datos' | 'organizaciones' | 'solicitudes'
 const NOMBRES: Record<Vista, string> = {
-  recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
+  recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', prensa: 'Noticias', datos: 'Datos del mapa', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
 }
 
 export default function Panel() {
@@ -47,7 +49,7 @@ export default function Panel() {
   const vistas: Vista[] = [
     ...(m ? (['recibido', 'publicado', 'levantamientos'] as const) : []),
     ...(m?.rol === 'administrador' ? (['equipo', 'bitacora'] as const) : []),
-    ...(sesion.superadministrador ? (['organizaciones', 'solicitudes'] as const) : []),
+    ...(sesion.superadministrador ? (['organizaciones', 'prensa', 'datos', 'solicitudes'] as const) : []),
   ]
   const v = vista && vistas.includes(vista) ? vista : vistas[0]!
 
@@ -72,6 +74,8 @@ export default function Panel() {
       {v === 'equipo' && <Equipo key={organizacion} c={c} organizacion={organizacion} />}
       {v === 'bitacora' && <Bitacora key={organizacion} c={c} organizacion={organizacion} />}
       {v === 'organizaciones' && <Organizaciones c={c} />}
+      {v === 'prensa' && <Prensa c={c} />}
+      {v === 'datos' && <Datos c={c} />}
       {v === 'solicitudes' && <Solicitudes c={c} />}
     </div>
   )

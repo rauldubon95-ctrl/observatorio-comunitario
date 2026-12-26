@@ -5,6 +5,14 @@ export type Pregunta = { id: string; texto: string; tipo: 'texto' | 'numero' | '
 export type Publicacion = {
   codigo: string; categoria: string; territorio: string; nivel: number; periodo: string; hogares: string; resumen: string; gestion: string
 }
+export type CasoPrensa = {
+  codigo: string; categoria: string; territorio: string; nivel: number; lugar: string; publicado: string; hogares: string; resumen: string; gestion: string
+  medio: string; titulo: string; enlace: string; consultado: string
+}
+export type Indicador = {
+  codigo: string; tema: string; nombre: string; unidad: string; descripcion: string; nivel: number; decimales: number; en_mapa: boolean; calculado: boolean
+  periodo: number; fuente: string; institucion: string; enlace: string; nota: string
+}
 export type Trabajo = {
   aviso: string
   levantamientos: { id: string; nombre: string; descripcion: string; organizacion: string; preguntas: Pregunta[]; categorias: Categoria[] }[]

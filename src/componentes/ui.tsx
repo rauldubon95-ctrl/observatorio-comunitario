@@ -16,6 +16,11 @@ export function Aviso({ tipo = 'dato', children }: { tipo?: 'dato' | 'error' | '
   return <div role={tipo === 'error' ? 'alert' : 'status'} className={`border-l-4 px-4 py-3 ${c}`}>{children}</div>
 }
 
+/** Tabla que se desliza de lado cuando no cabe, también con el teclado. */
+export const Tabla = ({ nombre, children }: { nombre: string; children: ReactNode }) => (
+  <div role="region" aria-label={nombre} tabIndex={0} className="mt-4 overflow-x-auto"><table className="w-full text-left">{children}</table></div>
+)
+
 export function Opciones({ nombre, leyenda, valores, valor, cambiar }: { nombre: string; leyenda: string; valores: Record<string, string>; valor: string; cambiar: (v: string) => void }) {
   return (
     <fieldset>

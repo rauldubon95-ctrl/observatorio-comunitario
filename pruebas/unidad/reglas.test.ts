@@ -4,6 +4,7 @@ import { geoArea } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
+import { conUnidad, cortes, grupo, mediana, rangos } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
@@ -133,5 +134,24 @@ describe('territorio de El Salvador', () => {
   it('nombra las zonas', () => {
     expect(ruta('SV-SV-NORTE-APASTEPEQUE').map((t) => t.nombre)).toEqual(['El Salvador', 'San Vicente', 'San Vicente Norte', 'Apastepeque'])
     expect(nombreZona('SV-SV')).toBe('Departamento de San Vicente')
+  })
+})
+
+describe('capas del mapa', () => {
+  it('reparte en grupos parecidos, sin grupos vacíos', () => {
+    const v = Array.from({ length: 100 }, (_, i) => i), c = cortes(v)
+    expect(c).toEqual([0, 20, 40, 60, 80])
+    expect([0, 19, 20, 99].map((n) => grupo(n, c))).toEqual([0, 0, 1, 4])
+    expect(cortes([0, 0, 0, 0, 0, 0, 0, 0, 5, 9])).toEqual([0, 5])
+    expect(cortes([])).toEqual([])
+  })
+  it('la leyenda no repite límites y dice el máximo', () => {
+    expect(rangos([0, 20, 40], 99, 0)).toEqual(['0 a 19', '20 a 39', '40 a 99'])
+    expect(rangos([1.5, 8.2], 30, 1)).toEqual(['1.5 a 8.1', '8.2 a 30'])
+  })
+  it('mediana y unidades', () => {
+    expect([mediana([3, 1, 2]), mediana([4, 1, 2, 3])]).toEqual([2, 2.5])
+    expect(conUnidad(1234.5, { unidad: 'habitantes por km²', decimales: 0 })).toMatch(/^1,23[45] habitantes por km²$/)
+    expect(conUnidad(12.34, { unidad: '% de viviendas', decimales: 1 })).toBe('12.3% de viviendas')
   })
 })

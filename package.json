@@ -20,6 +20,7 @@
     "base:reiniciar": "node scripts/migrar.mjs --desde-cero",
     "base:apagar": "docker compose down",
     "ejemplo": "node scripts/datos-de-ejemplo.mjs",
+    "capas": "node scripts/cargar-capas.mjs",
     "test": "vitest run --project unidad",
     "test:base": "vitest run --project base",
     "test:recorrido": "playwright test",

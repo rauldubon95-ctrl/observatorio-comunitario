@@ -30,7 +30,8 @@ flowchart TB
 | `servidor/nucleo.ts` | El backend, sin depender de Cloudflare: así se prueba entero |
 | `servidor/trabajador.ts` | Lo conecta con Cloudflare y Neon |
 | `base/migraciones` | La base completa: cuentas, estructura, reglas, funciones, territorio y puerta |
-| `scripts` | Migraciones, territorio, respaldo, entorno local y datos de ejemplo |
+| `datos/capas`, `datos/cuerpos-agua.csv` | Estadística pública por territorio, que se carga con `npm run capas` |
+| `scripts` | Migraciones, capas, territorio, respaldo, entorno local y datos de ejemplo |
 | `pruebas` | `unidad`, `base` y `recorrido` |
 
 ## El servidor
@@ -39,7 +40,7 @@ Es delgado a propósito: frena abusos, revisa método, origen y tamaño, y pasa 
 
 Tiene tres secretos, cargados en Cloudflare: `URL_BASE` (la conexión), `PIMIENTA` (se mezcla con cada contraseña antes de enviarla a la base) y `LLAVE` (cifra los secretos del segundo factor). Una copia de la base sin ellos no permite probar contraseñas ni generar códigos.
 
-Recuerda dos minutos el mapa y las categorías, para no despertar la base en cada visita. Por eso un retiro puede tardar hasta dos minutos en verse.
+Recuerda dos minutos lo público (mapa, noticias, categorías y capas), para no despertar la base en cada visita. Por eso un retiro puede tardar hasta dos minutos en verse. Con sesión iniciada consulta siempre.
 
 ## La base
 
@@ -49,7 +50,7 @@ Recuerda dos minutos el mapa y las categorías, para no despertar la base en cad
 
 El rol `puerta` no puede leer tablas, crear objetos ni ejecutar `api` por su cuenta. Quien robe esa credencial puede hacer lo mismo que cualquier visita.
 
-Sin sesión se pueden pedir cuatro funciones: `mapa_publico`, `categorias`, `gestiones_publicas` y `enviar_solicitud`. Una prueba falla si aparece una quinta.
+Sin sesión se pueden pedir nueve funciones: `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto` y `presion_agua`. Una prueba falla si aparece otra.
 
 ## Sesiones
 
@@ -65,6 +66,31 @@ La base guarda solo la huella de cada ficha. No hay *cookies*.
 ## Recorrido de un reporte
 
 `recibido` → `publicado`, `devuelto` o `rechazado`. Uno devuelto se corrige y vuelve a `recibido` con una vuelta más, así que las aprobaciones anteriores ya no cuentan. Uno publicado puede pasar a `retirado`.
+
+## Noticias y capas
+
+Todo se une por el código del territorio. Un dato vive en una sola fila: al cambiarla cambian el mapa, la comparación de cada caso, el análisis y los cálculos.
+
+```mermaid
+erDiagram
+  territorios ||--o{ territorios : contiene
+  territorios ||--o{ reportes : "ocurre en"
+  reportes ||--o| publicaciones : "se publica como"
+  territorios ||--o{ casos_prensa : "ocurre en"
+  categorias ||--o{ casos_prensa : clasifica
+  categorias ||--o{ reportes : clasifica
+  fuentes ||--o{ indicadores : respalda
+  indicadores ||--o{ valores : mide
+  territorios ||--o{ valores : tiene
+  cuerpos_agua ||--o{ orillas : toca
+  territorios ||--o{ orillas : toca
+```
+
+- **Noticias** (`casos_prensa`): aparte de los reportes, porque su fuente es pública y nadie las comprobó en el lugar. Exigen medio, título, enlace y fecha. Los temas sensibles se ubican como máximo por municipio y sin escribir el lugar.
+- **Capas** (`fuentes`, `indicadores`, `valores`): un valor por indicador, territorio y año. Se muestra el año más reciente. Lo que falta queda sin fila y se ve en gris, nunca como cero.
+- **Cálculos** (`valores_vigentes`, `presion_agua`): no se guardan. La densidad, por ejemplo, sale de la población y la superficie cada vez que se pide.
+
+Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
 
 ## Territorio y otros países
 

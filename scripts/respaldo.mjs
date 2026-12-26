@@ -13,7 +13,7 @@ const CUENTAS = { 'cuentas.usuarios': 'correo is not null' }
 const TABLAS = {
   'privado.organizaciones': 'true', 'privado.superadministradores': 'true', 'privado.personal': 'true', 'privado.membresias': "rol <> 'recolector'",
   'privado.levantamientos': 'true', 'privado.reportes': 'true', 'privado.revisiones': 'true', 'privado.publicaciones': 'true', 'privado.gestiones': 'true',
-  'privado.solicitudes': 'true', 'privado.bitacora': 'true',
+  'privado.casos_prensa': 'true', 'privado.solicitudes': 'true', 'privado.bitacora': 'true',
 }
 const llave = (clave, sal) => scryptSync(clave, sal, 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 2 ** 28 })
 

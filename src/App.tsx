@@ -5,6 +5,7 @@ import { Publicacion } from './paginas/Publicacion.tsx'
 import { Solicitud } from './paginas/Solicitud.tsx'
 import { Acerca, Privacidad } from './paginas/Textos.tsx'
 
+const Analisis = lazy(() => import('./paginas/Analisis.tsx'))
 const Recolectar = lazy(() => import('./paginas/recolectar/Recolectar.tsx'))
 const Panel = lazy(() => import('./paginas/panel/Panel.tsx'))
 
@@ -17,7 +18,7 @@ class Red extends Component<{ children: ReactNode }, { fallo: boolean }> {
   }
 }
 
-// Se activa al compilar con VITE_PRUEBA=si, mientras el sitio solo tenga datos inventados.
+// Se activa al compilar con VITE_PRUEBA=si, mientras el sitio no reciba reportes reales de comunidades.
 const PRUEBA = import.meta.env.VITE_PRUEBA === 'si'
 
 function Marco() {
@@ -27,13 +28,13 @@ function Marco() {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3">Ir al contenido</a>
-      {PRUEBA && <p role="note" className="bg-maiz px-4 py-2 text-center text-sm font-bold text-anil-5">Sitio de prueba. Todo lo que muestra es inventado: no escriba datos reales.</p>}
-      <header className="bg-anil-5 text-white">
+      {PRUEBA && <p role="note" className="print:hidden bg-maiz px-4 py-2 text-center text-sm font-bold text-anil-5">Sitio en prueba. Los casos vienen de noticias publicadas. No escriba datos personales.</p>}
+      <header className="bg-anil-5 text-white print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 py-1.5">
           <Link to="/" className="py-2 text-lg font-bold text-white no-underline">{recolectando ? 'Comunidad' : 'Observatorio Comunitario'}</Link>
           {!recolectando && (
             <nav aria-label="Principal" className="-mx-1.5 flex flex-wrap sm:-mx-2">
-              <NavLink to="/" end className={enlace}>Mapa</NavLink><NavLink to="/acerca" className={enlace}>Cómo funciona</NavLink>
+              <NavLink to="/" end className={enlace}>Mapa</NavLink><NavLink to="/analisis" className={enlace}>Análisis</NavLink><NavLink to="/acerca" className={enlace}>Acerca</NavLink>
               <NavLink to="/recolectar" className={enlace}>Recolectar</NavLink><NavLink to="/organizaciones" className={enlace}>Organizaciones</NavLink>
             </nav>
           )}
@@ -45,6 +46,7 @@ function Marco() {
             <Routes>
               <Route path="/" element={<Inicio />} />
               <Route path="/publicacion/:codigo" element={<Publicacion />} />
+              <Route path="/analisis" element={<Analisis />} />
               <Route path="/solicitud" element={<Solicitud />} />
               <Route path="/acerca" element={<Acerca />} />
               <Route path="/privacidad" element={<Privacidad />} />
@@ -57,7 +59,7 @@ function Marco() {
         </Red>
       </main>
       {!recolectando && (
-        <footer className="mt-10 border-t border-linea bg-fondo">
+        <footer className="mt-10 print:hidden border-t border-linea bg-fondo">
           <div className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm">
             <Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link>
             <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">Código abierto, AGPL-3.0</a>
