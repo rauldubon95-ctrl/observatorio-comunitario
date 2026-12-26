@@ -38,7 +38,7 @@ Necesita cuentas gratuitas en [Neon](https://console.neon.tech) y [Cloudflare](h
    | `LLAVE` | La misma orden, otra vez: debe ser distinta |
 
    Guarde `PIMIENTA` y `LLAVE` en un gestor de contraseñas. **Si se pierden, todo el personal deberá crear otra vez su contraseña y su segundo factor.**
-4. En las variables de **compilación** agregue `VITE_RESPONSABLE`: quién responde por los datos, domicilio y correo.
+4. En las variables de **compilación** agregue `VITE_RESPONSABLE`: quién responde por los datos, domicilio y correo. Mientras el sitio solo tenga datos inventados, agregue también `VITE_PRUEBA` con el valor `si`: muestra un aviso y pide a los buscadores que no lo incluyan. Quítela antes de recibir datos reales.
 5. Deje apagados los registros (*Workers Logs*): guardarían la dirección IP de cada visita.
 
 ## 3. Su cuenta de plataforma
@@ -77,7 +77,8 @@ En **Settings → Rules → Rulesets**, cree una regla para `main`: exigir *pull
 ## Antes de recibir datos reales
 
 - [ ] Una persona abogada revisó el aviso de privacidad, el alojamiento fuera del país y los temas sensibles.
-- [ ] `VITE_RESPONSABLE` está completo.
+- [ ] `VITE_RESPONSABLE` está completo, y se quitaron `VITE_PRUEBA` y los datos inventados.
+- [ ] Se cambiaron la contraseña del rol `puerta`, `PIMIENTA` y `LLAVE` usadas durante la prueba.
 - [ ] Hay al menos dos personas que revisan en cada organización que use temas sensibles.
 - [ ] Alguien distinto de quien programó revisó la seguridad, sobre todo el inicio de sesión.
 - [ ] Se hizo un respaldo y se restauró en un proyecto de prueba.

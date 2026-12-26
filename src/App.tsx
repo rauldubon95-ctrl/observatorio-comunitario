@@ -17,6 +17,9 @@ class Red extends Component<{ children: ReactNode }, { fallo: boolean }> {
   }
 }
 
+// Se activa al compilar con VITE_PRUEBA=si, mientras el sitio solo tenga datos inventados.
+const PRUEBA = import.meta.env.VITE_PRUEBA === 'si'
+
 function Marco() {
   const { pathname } = useLocation()
   const recolectando = pathname === '/recolectar' || pathname === '/unirse'
@@ -24,6 +27,7 @@ function Marco() {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3">Ir al contenido</a>
+      {PRUEBA && <p role="note" className="bg-maiz px-4 py-2 text-center text-sm font-bold text-anil-5">Sitio de prueba. Todo lo que muestra es inventado: no escriba datos reales.</p>}
       <header className="bg-anil-5 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 py-1.5">
           <Link to="/" className="py-2 text-lg font-bold text-white no-underline">{recolectando ? 'Comunidad' : 'Observatorio Comunitario'}</Link>
