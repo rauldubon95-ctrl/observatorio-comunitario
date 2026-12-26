@@ -102,7 +102,7 @@ export function Inicio() {
 
       <section aria-labelledby="lista" className="mt-10 lg:mt-0 print:hidden">
         <div className="flex items-baseline justify-between gap-4 border-b-2 border-tinta pb-2">
-          <h2 id="lista">{lista.length === 1 ? '1 publicación' : `${lista.length} publicaciones`}</h2>
+          <h2 id="lista">{!datos ? 'Publicaciones' : lista.length === 1 ? '1 publicación' : `${lista.length} publicaciones`}</h2>
           {lista.length > 0 && <button type="button" onClick={bajar} className="min-h-11 font-semibold text-anil-4 underline underline-offset-3">Descargar datos (CSV)</button>}
         </div>
         {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}

@@ -223,6 +223,7 @@ test('salir ya cierra la bóveda y deja la página', async () => {
 })
 
 test('la plataforma agrega una noticia y corrige un dato, y el mapa cambia', async ({ browser }) => {
+  await sql.query('delete from privado.valores; delete from privado.cuerpos_agua')
   await sql.query(`insert into privado.valores (indicador, territorio, periodo, valor) select i, t.codigo, 2024, v from privado.territorios t, (values ('poblacion', 1000), ('area_km2', 10), ('agua_chorro', 80)) x(i, v) where t.nivel = 3
     on conflict (indicador, territorio, periodo) do update set valor = excluded.valor`)
   await sql.query(`insert into privado.cuerpos_agua values ('Laguna del recorrido', 'lago', 5) on conflict do nothing`)
