@@ -78,7 +78,7 @@ function Uno({ h, fuentes, abierto }: { h: Hecho; fuentes: FuenteHistorica[]; ab
     <li id={h.codigo} className="scroll-mt-4 border-b border-linea py-4">
       <p className="text-sm text-suave">{fechaHecho(h)}. {donde(h)}</p>
       <h3 className="mt-0.5">{h.nombre}</h3>
-      <p className="mt-0.5 font-semibold">{victimas(h)}{respaldoDe(h, fuentes) === 1 && citas.length === 1 && citas[0]!.minimo !== null && ', según una recopilación'}</p>
+      <p className="mt-0.5 font-semibold">{victimas(h)}{respaldoDe(h, fuentes) === 1 && citas.length === 1 && citas[0]!.minimo !== null && citas[0]!.minimo === citas[0]!.maximo && ', según una recopilación'}</p>
       {h.resumen && <p className="mt-1">{h.resumen}</p>}
       {h.atribucion && <p className="mt-1">{h.atribucion}</p>}
       <details open={abierto} className="mt-1.5">
