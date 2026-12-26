@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+
+/* Añil: el tinte que El Salvador exportó por siglos. Cada inmersión lo oscurece; el mapa usa la misma idea. */
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --color-anil-0: #edf0fb;
+  --color-anil-1: #c9d2f3;
+  --color-anil-2: #97a6e4;
+  --color-anil-3: #6276cf;
+  --color-anil-4: #3a4dac;
+  --color-anil-5: #1b2559;
+  --color-tinta: #151c40;
+  --color-suave: #505a86;
+  --color-linea: #cdd4ea;
+  --color-fondo: #f6f8fd;
+  --color-maiz: #f4b73f;
+  --color-izote: #22683f;
+  --color-alerta: #a3231b;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-white font-sans text-base leading-relaxed text-tinta antialiased; }
+  h1, h2, h3 { @apply font-bold leading-tight tracking-tight text-balance; }
+  h1 { @apply text-3xl sm:text-4xl; }
+  h2 { @apply text-xl sm:text-2xl; }
+  h3 { @apply text-lg; }
+  a { @apply text-anil-4 underline underline-offset-3; }
+  :focus-visible { @apply outline-3 outline-offset-2 outline-maiz; }
+  button { @apply cursor-pointer disabled:cursor-not-allowed; }
+}
+
+@layer components {
+  .campo { @apply block w-full rounded-md border border-suave bg-white px-3 py-2.5 text-base; }
+  .boton-principal, .boton-normal, .boton-peligro { @apply inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 font-semibold no-underline transition-colors disabled:opacity-60; }
+  .boton-principal { @apply bg-anil-5 text-white hover:bg-anil-4; }
+  .boton-normal { @apply border border-suave bg-white text-tinta hover:bg-anil-0; }
+  .boton-peligro { @apply border border-alerta bg-white text-alerta hover:bg-red-50; }
+  .texto { @apply max-w-[70ch]; }
+}
+/* Láminas: se imprime solo el mapa, apaisado y con sus colores. */
+@media print { @page { size: letter landscape; margin: 12mm; } * { print-color-adjust: exact; } a { text-decoration: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

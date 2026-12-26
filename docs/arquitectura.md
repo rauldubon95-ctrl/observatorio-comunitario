@@ -1,0 +1,125 @@
+# Arquitectura
+
+```mermaid
+flowchart TB
+  subgraph Telefono[Teléfono o computadora]
+    W[Aplicación web instalable<br/>React + TypeScript]
+    B[(Bóveda cifrada<br/>IndexedDB + AES-GCM)]
+    W --- B
+  end
+  subgraph Cloudflare[Cloudflare Workers]
+    S[Servidor<br/>límites, tamaño, origen]
+  end
+  subgraph Neon[Neon · PostgreSQL]
+    PU[Esquema puerta<br/>reconoce a quien llama]
+    API[Esquema api<br/>comprueba permisos]
+    PR[(Esquemas privado y cuentas<br/>tablas, sin acceso directo)]
+    PU --> API --> PR
+  end
+  W -->|HTTPS, mismo sitio| S
+  S -->|rol «puerta»| PU
+```
+
+## Piezas
+
+| Carpeta | Contenido |
+| --- | --- |
+| `src/lib` | Reglas sin pantalla: cifrado, cola de envío, limpieza de fotos, territorio |
+| `src/paginas/recolectar` | Lo que usa quien recolecta. Todo lo que guarda pasa por la bóveda |
+| `src/paginas/panel` | Lo que usa el personal de las organizaciones y la plataforma |
+| `servidor/nucleo.ts` | El backend, sin depender de Cloudflare: así se prueba entero |
+| `servidor/trabajador.ts` | Lo conecta con Cloudflare y Neon |
+| `servidor/texto.ts` | Las mismas páginas públicas, en texto: para IA, buscadores y conexiones lentas |
+| `servidor/visitas.ts` | Cuenta visitas y descargas sin saber de quién son |
+| `base/migraciones` | La base completa: cuentas, estructura, reglas, funciones, territorio y puerta |
+| `datos/capas`, `datos/cuerpos-agua.csv` | Estadística pública por territorio, que se carga con `npm run capas` |
+| `scripts` | Migraciones, capas, territorio, respaldo, entorno local y datos de ejemplo |
+| `pruebas` | `unidad`, `base` y `recorrido` |
+
+## El servidor
+
+Es delgado a propósito: frena abusos, revisa método, origen y tamaño, y pasa el contenido **sin abrirlo**. La base lo valida.
+
+Tiene tres secretos, cargados en Cloudflare: `URL_BASE` (la conexión), `PIMIENTA` (se mezcla con cada contraseña antes de enviarla a la base) y `LLAVE` (cifra los secretos del segundo factor). Una copia de la base sin ellos no permite probar contraseñas ni generar códigos.
+
+Recuerda dos minutos lo público (mapa, noticias, categorías y capas), para no despertar la base en cada visita. Por eso un retiro puede tardar hasta dos minutos en verse. Con sesión iniciada consulta siempre.
+
+### Métricas
+
+La página avisa «visita», «pagina.mapa» o «descarga.ficha_pdf»; el servidor junta esos avisos unos segundos y suma los totales del día en `privado.metricas`. No hay una fila por visita. No se cuenta a quien recolecta, al personal con sesión abierta ni a quien pide que no lo rastreen. Se ven en **Organizaciones → Resumen**, solo con la cuenta de plataforma.
+
+### Programas de IA
+
+`/llms.txt` los guía y `/texto` tiene todo lo público en páginas sencillas, una por territorio. Si una IA que se identifica pide el mapa, recibe la página en texto con el mismo contenido, porque no ejecuta la aplicación. `robots.txt` les cierra las pantallas de quien recolecta y del personal.
+
+## La base
+
+- **`puerta`** es lo único que alcanza el servidor: diez funciones. Reconoce la sesión y ejecuta la función pedida; nombres y tipos salen del catálogo, nunca del texto recibido.
+- **`api`** contiene lo que la aplicación puede pedir. Cada función comprueba quién llama antes de hacer nada.
+- **`privado` y `cuentas`** contienen las tablas. Todas tienen RLS activo sin políticas, que equivale a negar todo.
+
+El rol `puerta` no puede leer tablas, crear objetos ni ejecutar `api` por su cuenta. Quien robe esa credencial puede hacer lo mismo que cualquier visita.
+
+Sin sesión se pueden pedir once funciones: `historia`, `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto`, `presion_agua` y `datos_mapa`. Una prueba falla si aparece otra.
+
+## Sesiones
+
+| | Personal | Recolecta |
+| --- | --- | --- |
+| Cómo entra | Correo, contraseña y código de seis cifras | Una invitación |
+| Duración | Una hora sin uso, doce como máximo | Un año fijo |
+| Dónde vive la ficha | En la pestaña; al cerrarla se pierde | Cifrada en la bóveda |
+| Se anota el uso | Sí, para renovarla | No |
+
+La base guarda solo la huella de cada ficha. No hay *cookies*.
+
+## Recorrido de un reporte
+
+`recibido` → `publicado`, `devuelto` o `rechazado`. Uno devuelto se corrige y vuelve a `recibido` con una vuelta más, así que las aprobaciones anteriores ya no cuentan. Uno publicado puede pasar a `retirado`.
+
+## Noticias y capas
+
+Todo se une por el código del territorio. Un dato vive en una sola fila: al cambiarla cambian el mapa, la comparación de cada caso, el análisis y los cálculos.
+
+```mermaid
+erDiagram
+  territorios ||--o{ territorios : contiene
+  territorios ||--o{ reportes : "ocurre en"
+  reportes ||--o| publicaciones : "se publica como"
+  territorios ||--o{ casos_prensa : "ocurre en"
+  categorias ||--o{ casos_prensa : clasifica
+  categorias ||--o{ reportes : clasifica
+  fuentes ||--o{ indicadores : respalda
+  indicadores ||--o{ valores : mide
+  territorios ||--o{ valores : tiene
+  indicadores ||--o| formulas : "se calcula con"
+  cuerpos_agua ||--o{ orillas : toca
+  territorios ||--o{ orillas : toca
+```
+
+- **Noticias** (`casos_prensa`): aparte de los reportes, porque su fuente es pública y nadie las comprobó en el lugar. Exigen medio, título, enlace y fecha. Los temas sensibles se ubican como máximo por municipio y sin escribir el lugar.
+- **Capas** (`fuentes`, `indicadores`, `valores`): un valor por indicador, territorio y año. Se muestra el año más reciente. Lo que falta queda sin fila y se ve en gris, nunca como cero.
+- **Cálculos** (`formulas`, `valores_vigentes`, `presion_agua`): no se guardan. La densidad, por ejemplo, sale de la población y la superficie cada vez que se pide. Agregar otro cálculo es agregar una fila en `formulas`.
+- **Tres niveles** (`agrega` y `peso` en `indicadores`): los conteos se suman y los porcentajes se promedian según su denominador, por ejemplo las viviendas o la población de esa edad. Un municipio o departamento solo tiene valor si lo tienen todos sus distritos. Los denominadores están guardados como indicadores auxiliares y no se muestran.
+- **Historia** (`fuentes_historicas`, `hechos`, `hechos_fuentes`): cada fuente guarda su propia cifra y su propia frase; no se promedian ni se elige una. Los hechos viven solo en la base y se corrigen desde el panel de la plataforma.
+
+Los datos del censo y del agro salen de los Excel del Banco Central de Reserva con `scripts/capas/tabulados.py`, que también dice si algo cambió respecto a lo cargado.
+Los demás datos del censo (edades, hacinamiento, leña, internet, remesas, escuela y otros) salen de las bases de datos completas con `scripts/capas/microdatos.py`. Esas bases tienen una fila por persona y **nunca se copian aquí**: solo entran totales y porcentajes por distrito. El programa vuelve a calcular las columnas de los tabulados para comprobar que coinciden.
+
+Las capas de otras instituciones se descargan con `scripts/capas/servicios.py`. También compara cada centro escolar con OpenStreetMap (mismo nombre a menos de un kilómetro) y escribe la lista por departamento en `public/geo/escuelas`.
+
+El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada territorio y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
+
+Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
+
+## Fichas y láminas
+
+Se hacen en el navegador y no salen de él. `src/lib/fichas.ts` arma el contenido y `src/lib/lienzo.ts` lo dibuja de dos maneras: como imagen (PNG y JPG) o como PDF con texto que se puede buscar y copiar. No usa ninguna librería externa.
+
+## Territorio y otros países
+
+`privado.territorios` guarda país, nivel y territorio superior. El Salvador usa departamento, municipio y distrito (14, 44 y 262).
+
+Para agregar un país: preparar su lista y su mapa como en `scripts/territorio/construir.mjs`, crear una migración y permitir elegir país en la aplicación. Esto último todavía no existe.
+
+Los límites son los del censo 2024. `scripts/territorio/limites.py` los descarga, cierra los huecos de pocos metros que hay entre distritos vecinos y los simplifica; ningún distrito cambia más de 0.3 % de superficie. Sirven para ubicarse, no como límite legal.

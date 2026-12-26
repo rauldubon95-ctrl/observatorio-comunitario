@@ -1,0 +1,25 @@
+Observatorio Comunitario
+Copyright (C) 2026 José Raúl Dubón Huezo
+
+Este programa es software libre: puede redistribuirlo y modificarlo según los términos de la
+Licencia Pública General Affero de GNU (AGPL), versión 3 o posterior. Vea el archivo LICENSE.
+Se distribuye SIN NINGUNA GARANTÍA.
+
+Término adicional, según la sección 7(b) de la AGPL-3.0:
+Toda versión que se distribuya u ofrezca en línea debe conservar, en un lugar visible para quien
+la usa, esta atribución de autoría:
+
+    Basado en Observatorio Comunitario, de José Raúl Dubón Huezo
+    https://github.com/rauldubon95-ctrl/observatorio-comunitario
+
+Additional term under section 7(b) of the AGPL-3.0: every version conveyed or offered over a network
+must preserve the author attribution above in a place visible to its users.
+
+Obras de terceros
+- Límites territoriales (datos/territorio y public/geo/sv.json): capa de distritos del VII Censo de Población y
+  VI de Vivienda 2024, simplificada.
+- Ríos, lagos y embalses (public/geo/agua.json y datos/cuerpos-agua.csv): © colaboradores de OpenStreetMap,
+  bajo la Open Database License 1.0. https://www.openstreetmap.org/copyright
+- Estadística por territorio (datos/capas): Banco Central de Reserva y otras instituciones
+  públicas de El Salvador. El enlace de cada fuente está en la página Análisis.
+- Tipografía: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License 1.1.

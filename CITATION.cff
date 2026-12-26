@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "Si usa este programa o se basa en él, cítelo así."
+type: software
+title: "Observatorio Comunitario: registro protegido de problemáticas territoriales"
+authors:
+  - family-names: "Dubón Huezo"
+    given-names: "José Raúl"
+version: 0.1.0
+date-released: 2026-12-25
+license: AGPL-3.0-or-later
+repository-code: "https://github.com/rauldubon95-ctrl/observatorio-comunitario"

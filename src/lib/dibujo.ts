@@ -1,0 +1,49 @@
+import { geoMercator, geoPath, type GeoPermissibleObjects } from 'd3-geo'
+import { useEffect, useState } from 'react'
+import { feature, merge, mesh } from 'topojson-client'
+import type { GeometryCollection, MultiPolygon, Polygon, Topology } from 'topojson-specification'
+import { ruta } from './territorio.ts'
+import type { Nivel } from './tipos.ts'
+
+export type Topo = Topology<{ distritos: GeometryCollection<{ c: string }>}>
+export type Agua = { features: { properties: { n: string; t: 'rio' | 'lago' }; geometry: GeoPermissibleObjects }[] }
+export type Zona = { codigo: string; d: string; centro: [number, number]; ancho: number }
+export const ANCHO = 800, ALTO = 460
+
+const recordados = new Map<string, Promise<unknown>>()
+/** Archivos propios del sitio. Se piden una sola vez. */
+export function cargar<T>(archivo: string): Promise<T> {
+  if (!recordados.has(archivo)) recordados.set(archivo, fetch(archivo).then((r) => { if (!r.ok) throw new Error('No se pudo cargar el mapa. Recargue la página.'); return r.json() }).catch((e) => { recordados.delete(archivo); throw e }))
+  return recordados.get(archivo) as Promise<T>
+}
+export const cargarTopo = () => cargar<Topo>('/geo/sv.json')
+export function useArchivo<T>(archivo: string | null): T | undefined {
+  const [x, setX] = useState<{ archivo: string; datos: T }>()
+  useEffect(() => {
+    let vigente = true
+    if (archivo) void cargar<T>(archivo).then((datos) => { if (vigente) setX({ archivo, datos }) }, () => {})
+    return () => { vigente = false }
+  }, [archivo])
+  return x && x.archivo === archivo ? x.datos : undefined
+}
+
+/** Prepara el país, o un departamento, para dibujarlo en un cuadro de ANCHO por ALTO. */
+export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCHO, alto = ALTO) {
+  type Forma = Polygon<{ c: string }> | MultiPolygon<{ c: string }>
+  const formas = topo.objects.distritos.geometries as Forma[]
+  const zonaDe = (c: string, n: number) => ruta(c)[n]!.codigo
+  const visibles = formas.filter((g) => !departamento || zonaDe(g.properties!.c, 1) === departamento)
+  const todo = { type: 'GeometryCollection' as const, geometries: visibles }
+  const proyeccion = geoMercator().fitExtent([[margen, margen], [ancho - margen, alto - margen]], feature(topo, todo))
+  const trazo = geoPath(proyeccion)
+  const zonas = (nivel: Nivel): Zona[] => {
+    const m = new Map<string, Forma[]>()
+    for (const g of visibles) { const z = zonaDe(g.properties!.c, nivel); m.set(z, [...(m.get(z) ?? []), g]) }
+    return [...m].map(([codigo, g]) => {
+      const forma = (nivel === 3 ? feature(topo, g[0]!) : merge(topo, g)) as GeoPermissibleObjects, [[a], [b]] = trazo.bounds(forma)
+      return { codigo, d: trazo(forma) ?? '', centro: trazo.centroid(forma), ancho: b - a }
+    })
+  }
+  const linea = (nivel: Nivel) => trazo(mesh(topo, todo, (x, y) => x === y || zonaDe((x as Forma).properties!.c, nivel) !== zonaDe((y as Forma).properties!.c, nivel))) ?? ''
+  return { trazo, zonas, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
+}

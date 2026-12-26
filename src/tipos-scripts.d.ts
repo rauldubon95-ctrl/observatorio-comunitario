@@ -1,0 +1,5 @@
+declare module '*/scripts/respaldo.mjs' {
+  export function crear(url: string, clave: string): Promise<{ archivo: Buffer; filas: Record<string, number> }>
+  export function abrir(archivo: Buffer, clave: string): { datos: Record<string, unknown[]> }
+  export function restaurar(url: string, clave: string, archivo: Buffer): Promise<Record<string, number>>
+}

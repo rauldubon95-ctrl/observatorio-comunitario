@@ -1,0 +1,38 @@
+# Observatorio Comunitario
+
+Registro protegido de problemáticas territoriales. Dirige José Raúl Dubón Huezo, sociólogo; responda en español, de usted, breve y sin inventar datos.
+
+## Reglas que no se rompen
+
+1. **Este repositorio es público.** Nunca escriba aquí datos reales, nombres de comunidades piloto, organizaciones participantes, claves ni análisis de riesgo sobre personas o lugares concretos. Ni en código, ni en pruebas, ni en mensajes de commit. Tampoco las noticias ni los hechos históricos: viven solo en la base. La única excepción es la estadística oficial ya publicada, en `datos/` y `public/geo/`.
+2. **Un reporte nunca guarda autor ni hora.** No agregue columnas, registros ni bitácora que lo relacionen con quien recolecta.
+3. **Las tablas no se exponen.** El servidor entra con el rol `puerta`, que solo ejecuta funciones de `puerta`. Todo acceso pasa por funciones de `api` que comprueban permisos en la primera línea.
+4. **La base decide, la pantalla ayuda.** Toda validación de seguridad existe en SQL y tiene una prueba que intenta romperla.
+5. **Quien recolecta guarda solo en la bóveda** (`src/lib/boveda.ts`). Nada en `localStorage`.
+6. **Sin terceros:** ni analítica, ni mapas o tipografías externas, ni registros con direcciones IP. Las métricas propias son solo totales por día (`privado.metricas`): nunca una fila por visita, ni el territorio que se miró, ni nada de quien recolecta.
+7. Los textos públicos son neutrales: describen el servicio, no opinan sobre gobiernos ni partidos.
+
+## Trabajo diario
+
+```bash
+npm install && npm run base   # necesita Docker
+npm run dev
+npm run test:todo          # antes de proponer cualquier cambio
+npm run base:reiniciar     # aplica las migraciones desde cero
+npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
+```
+
+- La base publicada ya tiene aplicadas las migraciones 01 a 15: no las edite, solo agregue nuevas.
+- **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
+- Lo público existe dos veces: la aplicación y la versión en texto (`servidor/texto.ts`). Si agrega contenido público, póngalo en las dos y escape todo con `e()`.
+- Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
+- **Toda función de `api` queda al alcance de cualquiera con sesión.** Una nueva necesita: comprobación de permisos en la primera línea, `set search_path = ''` y su fila en la matriz de `pruebas/base/permisos.test.ts`.
+- Los secretos (`URL_BASE`, `PIMIENTA`, `LLAVE`) viven en Cloudflare. Nunca los pida, muestre ni escriba.
+- La regla de datos personales vive en dos sitios, `src/lib/privacidad.ts` y `privado.dato_personal`. Cámbielas juntas; una prueba las compara.
+- El territorio se genera con `npm run territorio` y las escuelas con `scripts/capas/servicios.py`. No edite a mano los archivos que producen.
+- Un porcentaje por municipio o departamento necesita su denominador (`agrega` y `peso` en `privado.indicadores`). Nunca promedie distritos sin peso.
+- Trabaje en una rama y proponga *pull request*. No integre a `main` sin el visto bueno de Raúl.
+
+## Dónde mirar
+
+Arquitectura, seguridad, decisiones y despliegue están en `docs/`. Lo pendiente, en los *Issues*.

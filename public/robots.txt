@@ -1,0 +1,9 @@
+# Buscadores y programas de IA son bienvenidos. Empiece por /llms.txt o por /texto.
+User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /recolectar
+Disallow: /unirse
+Disallow: /organizaciones
+
+Sitemap: https://observatorio-comunitario.raul-dubon95.workers.dev/sitemap.xml

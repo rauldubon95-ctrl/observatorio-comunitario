@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+.env.*
+*.env
+!.env.example
+*.local
+respaldos/
+*.dump
+*.age
+resultados/
+informe-pruebas/
+test-results/
+playwright-report/
+.DS_Store
+.wrangler/
+.dev.vars*
+Base de Datos de *.csv
+Bases-Finales-*
+__pycache__/

@@ -1,0 +1,23 @@
+# Decisiones y sus razones
+
+| Decisión | Razón | Qué se pierde |
+| --- | --- | --- |
+| Los reportes no guardan autor | Ninguna persona ni autoridad puede obtener un dato que no existe | La organización no puede medir a cada recolector ni preguntarle directamente |
+| Quien recolecta usa una cuenta anónima, sin contraseña en el servidor | No hay correo ni teléfono que pedir o filtrar | Si pierde el teléfono, necesita otra invitación |
+| Neon y Cloudflare en lugar de un servicio todo en uno | Proyecto propio sin costo, sin pausa semanal, y control de qué se registra | El inicio de sesión queda a cargo de este proyecto |
+| Permisos en PostgreSQL y no en el servidor | Un error en el servidor no abre la base, y se puede cambiar de proveedor sin reescribirlos | Hay que saber SQL para tocarlos |
+| Sin *cookies*: la ficha va en cada petición | Otro sitio no puede hacer que el navegador actúe por la persona | La ficha vive en la pestaña; la protege la política de contenido |
+| Registros de Cloudflare apagados | Guardarían la dirección IP de cada visita | Diagnosticar una falla es más difícil |
+| Una base real en las pruebas, no una imitación | Los permisos se comprueban igual que en producción | Hace falta Docker para correrlas |
+| Funciones en lugar de tablas expuestas | Una sola puerta que revisar; no depende de no olvidar una política | Cada consulta nueva exige una función |
+| Mapa propio en SVG | No avisa a terceros qué zona se mira, funciona sin señal y pesa menos de 40 KB | No muestra calles ni relieve |
+| Noticias en su propia tabla, con marca y enlace | No se confunden con lo que verificó una organización | El mapa une dos listas |
+| Colorear tasas y no totales | Un mapa de totales solo muestra dónde vive más gente | Los totales se ven en la ficha de cada caso, no en el mapa |
+| Cálculos en una vista, no guardados | Un dato corregido no deja cifras viejas en otra parte | Se calculan en cada consulta |
+| Fotos dentro de la base, nunca públicas | No existe una dirección que se pueda compartir | Poco espacio: tope de 250 MB en total |
+| La sesión del personal termina al cerrar la pestaña | Reduce el daño de una computadora compartida | Hay que entrar más seguido |
+| Versión libre AGPL-3.0 | Quien ofrezca en línea una versión modificada debe compartirla | Algunas empresas no la usarán |
+| Historia: lo que dice cada fuente, sin elegir una cifra | Las fuentes no coinciden y la mayoría de los hechos no se ha comprobado uno por uno | Un hecho puede mostrar un rango amplio |
+| Fichas hechas en el navegador | Nadie registra qué territorio consulta una persona y no cuesta servidor | El programa pesa unos 20 KB más |
+| Métricas propias, solo totales por día | Permite saber si el sitio sirve sin vigilar a nadie ni depender de otra empresa | No se sabe cuántas personas distintas son |
+| Una versión en texto para las IA | Leen y citan los datos con su fuente en lugar de una pantalla vacía | Hay dos formas de la misma página que mantener iguales |
