@@ -142,7 +142,7 @@ test('se registra sin señal y se envía al recuperarla', async () => {
   await telefono.context().setOffline(false)
   await telefono.getByRole('button', { name: 'Actualizar' }).click()
   await expect(telefono.getByText('En revisión')).toBeVisible()
-  const f = (await sql.query('select foto from privado.reportes order by recibido desc, id limit 50')).rows.map((r) => r.foto?.toString('latin1') ?? '').join()
+  const f = (await sql.query(`select foto from privado.reportes where descripcion like 'El pozo comunitario está seco y las familias%'`)).rows.map((r) => r.foto?.toString('latin1') ?? '').join()
   expect(f).toContain('JFIF')
   expect(f).not.toMatch(/Exif|GPS/)
 })
