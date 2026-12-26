@@ -7,6 +7,10 @@ export interface Lienzo {
   circulo: (x: number, y: number, r: number, p: Pinta) => void
   /** Un trazo de SVG con órdenes M, L y Z, movido a (x, y) y multiplicado por k. */
   ruta: (d: string, x: number, y: number, k: number, p: Pinta) => void
+  /** Pega una imagen ya dibujada. */
+  imagen: (c: HTMLCanvasElement, x: number, y: number, ancho: number, alto: number) => void
+  /** Lo que se dibuje dentro no se sale de ese cuadro. */
+  recorte: (x: number, y: number, ancho: number, alto: number, dibujar: () => void) => void
   pagina: () => void
 }
 
@@ -46,6 +50,8 @@ export class LienzoImagen implements Lienzo {
     this.pintar({ ...p, grosor: (p.grosor ?? 1) / k }, new Path2D(d))
     this.c.restore()
   }
+  imagen(c: HTMLCanvasElement, x: number, y: number, ancho: number, alto: number) { if (this.hoja === 1) this.c.drawImage(c, x, y, ancho, alto) }
+  recorte(x: number, y: number, ancho: number, alto: number, dibujar: () => void) { this.c.save(); this.c.beginPath(); this.c.rect(x, y, ancho, alto); this.c.clip(); dibujar(); this.c.restore() }
   pagina() { this.hoja++ }
   async archivo(tipo: 'image/png' | 'image/jpeg'): Promise<Blob> {
     return new Promise((si, no) => this.canvas.toBlob((b) => (b ? si(b) : no(new Error('No se pudo crear la imagen.'))), tipo, 0.92))
@@ -66,6 +72,7 @@ const rgb = (h: string) => { const c = h.length === 4 ? [...h.slice(1)].map((x) 
 /** PDF con texto de verdad: se puede buscar, copiar y leer con un lector de pantalla. */
 export class LienzoPdf implements Lienzo {
   private hojas: string[][] = [[]]
+  private imagenes: HTMLCanvasElement[] = []
   constructor(private readonly ancho: number, private readonly alto: number, private readonly titulo: string) {}
   private get o() { return this.hojas.at(-1)! }
   medir(t: string, tam: number, negrita?: boolean) { return codigos(t).reduce((n, c) => n + ANCHOS[negrita ? 1 : 0]!(c), 0) * tam / 1000 }
@@ -87,6 +94,8 @@ export class LienzoPdf implements Lienzo {
     const forma = d.replace(/([ML])(-?[\d.]+),(-?[\d.]+)/g, (_, o, a, b) => `${n2(Number(a))} ${n2(Number(b))} ${o === 'M' ? 'm' : 'l'} `).replace(/Z/g, 'h ')
     this.o.push(`q ${n2(k)} 0 0 ${n2(k)} ${n2(x)} ${n2(y)} cm`); this.pintar(forma, p, k); this.o.push('Q')
   }
+  imagen(c: HTMLCanvasElement, x: number, y: number, ancho: number, alto: number) { this.imagenes.push(c); this.o.push(`q ${n2(ancho)} 0 0 ${n2(-alto)} ${n2(x)} ${n2(y + alto)} cm /I${this.imagenes.length} Do Q`) }
+  recorte(x: number, y: number, ancho: number, alto: number, dibujar: () => void) { this.o.push(`q ${n2(x)} ${n2(y)} ${n2(ancho)} ${n2(alto)} re W n`); dibujar(); this.o.push('Q') }
   pagina() { this.hojas.push([]) }
   async archivo(): Promise<Blob> {
     const k = 612 / Math.min(this.ancho, this.alto), partes: Uint8Array[] = [], donde: number[] = []
@@ -99,13 +108,18 @@ export class LienzoPdf implements Lienzo {
     objeto(2, `<< /Type /Pages /Count ${this.hojas.length} /Kids [${this.hojas.map((_, i) => `${6 + i * 2} 0 R`).join(' ')}] >>`)
     for (const [i, f] of ['Helvetica', 'Helvetica-Bold'].entries()) objeto(3 + i, `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`)
     objeto(5, `<< /Title ${utf16} /Creator (Observatorio Comunitario) >>`)
+    const primera = 6 + this.hojas.length * 2, dibujos = this.imagenes.length ? ` /XObject << ${this.imagenes.map((_, i) => `/I${i + 1} ${primera + i} 0 R`).join(' ')} >>` : ''
     for (const [i, h] of this.hojas.entries()) {
       const crudo = new TextEncoder().encode(`${n2(k)} 0 0 ${n2(-k)} 0 ${n2(this.alto * k)} cm 1 j\n${h.join('\n')}`)
       const datos = new Uint8Array(await new Response(new Blob([crudo]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())
-      objeto(6 + i * 2, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(this.ancho * k)} ${n2(this.alto * k)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${7 + i * 2} 0 R >>`)
+      objeto(6 + i * 2, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(this.ancho * k)} ${n2(this.alto * k)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${dibujos} >> /Contents ${7 + i * 2} 0 R >>`)
       objeto(7 + i * 2, `<< /Length ${datos.length} /Filter /FlateDecode >>`, datos)
     }
-    const inicio = largo, total = 6 + this.hojas.length * 2
+    for (const [i, c] of this.imagenes.entries()) {
+      const jpg = await new Promise<Blob>((si, no) => c.toBlob((b) => (b ? si(b) : no(new Error('No se pudo crear la imagen.'))), 'image/jpeg', 0.86)), datos = new Uint8Array(await jpg.arrayBuffer())
+      objeto(primera + i, `<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${datos.length} >>`, datos)
+    }
+    const inicio = largo, total = primera + this.imagenes.length
     poner(`xref\n0 ${total}\n0000000000 65535 f \n${Array.from({ length: total - 1 }, (_, i) => `${String(donde[i + 1]).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${total} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${inicio}\n%%EOF`)
     return new Blob(partes as BlobPart[], { type: 'application/pdf' })
   }

@@ -371,6 +371,52 @@ test('la plataforma agrega un hecho histórico con su fuente y el público lo de
   expect(readFileSync(await (await espera).path()).toString('latin1').startsWith('%PDF')).toBe(true)
 })
 
+test('la plataforma agrega un caso ambiental y el público lo ve sobre el satélite y lo descarga', async ({ browser }) => {
+  await plataforma.getByRole('button', { name: 'Ambiente' }).click()
+  await plataforma.getByRole('button', { name: 'Agregar caso' }).click()
+  await plataforma.getByLabel('Nombre', { exact: true }).fill(`Río inventado ${marca}`)
+  await plataforma.getByLabel('Resumen').fill('Resumen inventado: las comunidades señalan contaminación.')
+  await plataforma.getByLabel('Departamento').selectOption({ label: 'San Vicente' })
+  await plataforma.getByLabel('Municipio (opcional)').selectOption({ label: 'San Vicente Norte' })
+  await plataforma.getByLabel('Distrito (opcional)').selectOption({ label: 'Apastepeque' })
+  await plataforma.getByLabel('Quién lo publica').fill('Medio de prueba')
+  await plataforma.getByLabel('Título').fill(`Nota ${marca}`)
+  await plataforma.getByLabel('Enlace').fill(`https://diario.prueba/${marca}`)
+  await sinBarreras(plataforma)
+  await plataforma.getByRole('button', { name: 'Guardar y publicar' }).click()
+  await expect(plataforma.getByText('Caso publicado')).toBeVisible()
+
+  const visita = await abrir(browser)
+  await visita.goto('/ambiente?departamento=SV-SV')
+  // El satélite sale del mismo sitio: la política de seguridad no deja pedirlo a otro.
+  await expect(visita.locator('svg image').first()).toHaveAttribute('href', /^\/teselas\/imagen\/\d+\/\d+\/\d+\.webp$/)
+  await visita.locator('[data-p="SV-SV-NORTE-APASTEPEQUE"]').click()
+  const caso = visita.getByRole('region', { name: 'Lo que eligió' }).getByRole('listitem').filter({ hasText: marca }).first()
+  await expect(caso).toContainText('Contaminación del agua')
+  if (!(await caso.getByRole('link', { name: `Nota ${marca}` }).isVisible())) await caso.getByText('1 fuente').click()
+  await expect(caso.getByRole('link', { name: `Nota ${marca}` })).toHaveAttribute('href', `https://diario.prueba/${marca}`)
+  const antes = await visita.locator('figure svg').first().getAttribute('viewBox')
+  await visita.getByRole('button', { name: 'Acercar', exact: true }).click()
+  await expect(visita.locator('figure svg').first()).not.toHaveAttribute('viewBox', antes!)
+  await sinBarreras(visita)
+  const espera = visita.waitForEvent('download')
+  await visita.getByRole('button', { name: 'PDF' }).first().click()
+  const pdf = readFileSync(await (await espera).path()).toString('latin1')
+  expect(pdf.startsWith('%PDF')).toBe(true)
+  expect(pdf).toContain('/DCTDecode')
+})
+
+test('el transporte se lee por nivel y dice lo que no se publica', async ({ browser }) => {
+  const visita = await abrir(browser)
+  await visita.goto('/transporte')
+  await expect(visita.getByText('Para el resto no se encontró el dato y aquí no se estima').first()).toBeVisible()
+  await expect(visita.locator('svg image').first()).toHaveAttribute('href', /^\/teselas\/rutas\//)
+  await visita.getByText('Departamento', { exact: true }).last().click()
+  await expect(visita.getByRole('columnheader', { name: 'Flota total' })).toBeVisible()
+  await expect(visita.getByRole('rowheader')).toHaveCount(14)
+  await sinBarreras(visita)
+})
+
 test('la plataforma ve cuántas visitas y descargas hay, sin saber de quién', async ({ browser }) => {
   await sql.query('delete from privado.metricas')
   const contexto = await browser.newContext()
@@ -438,7 +484,7 @@ test('cada persona del equipo cambia su contraseña desde el panel', async () =>
 
 test('páginas públicas accesibles, solicitud y cabeceras', async ({ page }) => {
   vigilar(page, problemas)
-  for (const r of ['/acerca', '/analisis', '/historia', '/texto', '/texto/datos', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
+  for (const r of ['/acerca', '/analisis', '/historia', '/ambiente', '/transporte', '/texto', '/texto/datos', '/texto/ambiente', '/texto/transporte', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
   const h = (await page.goto('/solicitud'))!.headers()
   expect(h['content-security-policy']).toContain("default-src 'none'")
   expect(h['referrer-policy']).toBe('no-referrer')

@@ -93,6 +93,8 @@ erDiagram
   indicadores ||--o{ valores : mide
   territorios ||--o{ valores : tiene
   indicadores ||--o| formulas : "se calcula con"
+  territorios ||--o{ ambientales : "ocurre en"
+  ambientales ||--|{ ambientales_fuentes : cita
   cuerpos_agua ||--o{ orillas : toca
   territorios ||--o{ orillas : toca
 ```
@@ -103,6 +105,9 @@ erDiagram
 - **Tres niveles** (`agrega` y `peso` en `indicadores`): los conteos se suman y los porcentajes se promedian según su denominador, por ejemplo las viviendas o la población de esa edad. Un municipio o departamento solo tiene valor si lo tienen todos sus distritos. Los denominadores están guardados como indicadores auxiliares y no se muestran.
 - **Historia** (`fuentes_historicas`, `hechos`, `hechos_fuentes`): cada fuente guarda su propia cifra y su propia frase; no se promedian ni se elige una. Los hechos viven solo en la base y se corrigen desde el panel de la plataforma.
 
+- **Ambiente** (`ambientales`, `ambientales_fuentes`): casos ya publicados por organizaciones, prensa e instituciones. Viven solo en la base y se corrigen desde el panel. Un punto exacto solo se carga cuando la coordenada de la fuente cae en el distrito que ella misma dice; si no, se deja solo el territorio.
+- **Conteos que no se suman** (`cada_nivel` en `indicadores`): una ruta que pasa por tres distritos es una sola en el municipio. Por eso las rutas se cuentan y se cargan aparte en cada nivel.
+
 Los datos del censo y del agro salen de los Excel del Banco Central de Reserva con `scripts/capas/tabulados.py`, que también dice si algo cambió respecto a lo cargado.
 Los demás datos del censo (edades, hacinamiento, leña, internet, remesas, escuela y otros) salen de las bases de datos completas con `scripts/capas/microdatos.py`. Esas bases tienen una fila por persona y **nunca se copian aquí**: solo entran totales y porcentajes por distrito. El programa vuelve a calcular las columnas de los tabulados para comprobar que coinciden.
 
@@ -110,11 +115,20 @@ Las capas de otras instituciones se descargan con `scripts/capas/servicios.py`. 
 
 El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada territorio y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
 
+### Satélite
+
+Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proyección del mapa: de 1.9 a 13 MB por capa. Se sirven desde el propio sitio para que nadie más sepa qué lugar se mira. `src/lib/fondos.ts` calcula qué cuadros caen dentro de lo que se ve y pide solo esos.
+
+- `satelite.py`: mediana sin nubes de Sentinel-2, tipo de suelo de ESA WorldCover y árboles perdidos de Hansen/UMD. También suma las hectáreas por distrito.
+- `transporte.py`: recorridos, rutas por territorio, flota, terminales y siniestros del Viceministerio de Transporte. **No usa** las capas de ese servidor que traen datos de personas.
+- `ambiente.py`: contornos de los sitios Ramsar y de las áreas protegidas.
+- `indice.py`: anota qué cuadros existen.
+
 Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
 
 ## Fichas y láminas
 
-Se hacen en el navegador y no salen de él. `src/lib/fichas.ts` arma el contenido y `src/lib/lienzo.ts` lo dibuja de dos maneras: como imagen (PNG y JPG) o como PDF con texto que se puede buscar y copiar. No usa ninguna librería externa.
+Se hacen en el navegador y no salen de él. `src/lib/fichas.ts` arma el contenido y `src/lib/lienzo.ts` lo dibuja de dos maneras: como imagen (PNG y JPG) o como PDF con texto que se puede buscar y copiar. No usa ninguna librería externa. `informe` junta el mapa que se ve en pantalla (con su satélite), las lecturas de `src/lib/resumen.ts` y el detalle por departamento, municipio y distrito.
 
 ## Territorio y otros países
 

@@ -2,6 +2,7 @@ import { geoMercator, geoPath, type GeoPermissibleObjects } from 'd3-geo'
 import { useEffect, useState } from 'react'
 import { feature, merge, mesh } from 'topojson-client'
 import type { GeometryCollection, MultiPolygon, Polygon, Topology } from 'topojson-specification'
+import type { Contorno } from './fondos.ts'
 import { ruta } from './territorio.ts'
 import type { Nivel } from './tipos.ts'
 
@@ -26,6 +27,8 @@ export function useArchivo<T>(archivo: string | null): T | undefined {
   }, [archivo])
   return x && x.archivo === archivo ? x.datos : undefined
 }
+/** Los contornos de los sitios Ramsar y de las áreas protegidas. */
+export const useContornos = (pedir: boolean) => useArchivo<Contorno>(pedir ? '/geo/ambiente.json' : null)
 
 /** Prepara el país, o un departamento, para dibujarlo en un cuadro de ANCHO por ALTO. */
 export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCHO, alto = ALTO) {
@@ -45,5 +48,11 @@ export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCH
     })
   }
   const linea = (nivel: Nivel) => trazo(mesh(topo, todo, (x, y) => x === y || zonaDe((x as Forma).properties!.c, nivel) !== zonaDe((y as Forma).properties!.c, nivel))) ?? ''
-  return { trazo, zonas, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
+  // Los cuadros de satélite usan la misma proyección: basta con saber dónde cae su esquina.
+  const mundo = 2 * Math.PI * proyeccion.scale()
+  const tesela = (z: number, x: number, y: number): [number, number, number] => {
+    const n = 2 ** z, [a, b] = proyeccion([(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI])!
+    return [a, b, mundo / n]
+  }
+  return { mundo, tesela, trazo, zonas, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
 }

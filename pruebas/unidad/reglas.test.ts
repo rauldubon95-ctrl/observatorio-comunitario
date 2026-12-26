@@ -1,17 +1,20 @@
 import 'fake-indexeddb/auto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { geoArea } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ajustar, hacia, TODO, TOPE } from '../../src/componentes/acercar.ts'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
 import { armarDatos, conUnidad, cortes, grupo, mediana, nivelDe, PALETAS, rangos, relacion, rotulo } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { llegada, pagina } from '../../src/lib/contar.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
+import { cuadros, type Indice } from '../../src/lib/fondos.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
 import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
 import { datoPersonal, posibleNombre } from '../../src/lib/privacidad.ts'
+import { desglose, leerHechos } from '../../src/lib/resumen.ts'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../../src/lib/territorio.ts'
 import type { Hecho, Indicador } from '../../src/lib/tipos.ts'
 import { atenderTexto, equivalente, type Lector } from '../../servidor/texto.ts'
@@ -235,6 +238,43 @@ describe('fichas en PDF', () => {
   })
 })
 
+describe('mapa con satélite', () => {
+  it('al acercar no se mueve el punto señalado y nunca se sale del mapa', () => {
+    const v = hacia(TODO, 4, 200, 100)
+    expect([v.k, (200 - v.x) * v.k, (100 - v.y) * v.k]).toEqual([4, 200, 100])
+    expect(hacia(v, 0.01, 400, 230)).toEqual(TODO)
+    expect(hacia(TODO, 99, 799, 459).k).toBe(TOPE)
+    expect(ajustar(2, 9999, -5)).toEqual({ k: 2, x: 400, y: 0 })
+  })
+  it('pide solo los cuadros que existen y que se ven', () => {
+    const indice = { imagen: { 8: { 117: [[63, 65]] as [number, number][] }, 9: { 234: [[126, 126], [130, 131]] as [number, number][] } } }, tesela = (z: number, x: number, y: number): [number, number, number] => { const l = 512 / 2 ** (z - 8); return [(x - 63 * 2 ** (z - 8)) * l, (y - 117 * 2 ** (z - 8)) * l, l] }
+    const mundo = 512 * 256
+    expect(cuadros(indice, 'imagen', mundo, 1, [0, 0, 800, 460], tesela).map((c) => c.archivo)).toEqual(['/teselas/imagen/8/63/117.webp', '/teselas/imagen/8/64/117.webp'])
+    expect(cuadros(indice, 'imagen', mundo, 2, [0, 0, 400, 230], tesela).map((c) => c.archivo)).toEqual(['/teselas/imagen/9/126/234.webp'])
+    expect(cuadros(indice, 'no-existe', mundo, 1, [0, 0, 800, 460], tesela)).toEqual([])
+  })
+  it('todo cuadro del índice es un archivo del sitio', () => {
+    const indice = JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice
+    for (const [capa, niveles] of Object.entries(indice)) for (const [z, filas] of Object.entries(niveles)) for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (const x of [a, b]) expect(existsSync(`public/teselas/${capa}/${z}/${x}/${y}.webp`), `${capa} ${z} ${x} ${y}`).toBe(true)
+  })
+})
+
+describe('lecturas del análisis', () => {
+  const hecho = (codigo: string, desde: string, territorio: string | null): Hecho => ({ codigo, nombre: codigo, desde, hasta: desde, territorio, lugar: '', lon: null, lat: null, precision: 'distrito', resumen: '', atribucion: '', nota: '', fuentes: [{ fuente: 'f', minimo: null, maximo: null, detalle: '' }] })
+  const hechos = [hecho('a', '1980-01-01', 'SV-MO-NORTE-PERQUIN'), hecho('b', '1980-02-01', 'SV-MO-NORTE-PERQUIN'), hecho('c', '1981-01-01', 'SV-CA'), hecho('d', '1974-01-01', null)]
+  it('cuenta lo que hay y separa lo que no se sabe', () => {
+    const frases = leerHechos(hechos, [{ codigo: 'f', nombre: 'F', enlace: '', respaldo: 1 }], '').join(' ')
+    expect(frases).toContain('Morazán (2) y Cabañas (1) reúnen 3 de los 4 hechos, el 75 %')
+    expect(frases).toContain('2 no se pueden ubicar en un distrito')
+    expect(leerHechos(hechos.slice(0, 2), [], '')).toEqual([])
+  })
+  it('el detalle por territorio no pierde ningún registro', () => {
+    const d = desglose(hechos)
+    expect(d.map((x) => [x.departamento, x.n])).toEqual([['Morazán', 2], ['Cabañas', 1], ['Sin departamento conocido', 1]])
+    expect(d[1]!.filas).toEqual([{ municipio: 'No se sabe', distrito: 'No se sabe', n: 1, codigos: [2] }])
+  })
+})
+
 describe('visitas', () => {
   it('reconoce programas de IA y buscadores, y no confunde a una persona', () => {
     const de = (ua: string) => { const q = programa(new Request('https://x.prueba/', { headers: { 'User-Agent': ua } })); return q && `${q.tipo}.${q.nombre}` }
@@ -263,7 +303,7 @@ describe('visitas', () => {
       .toEqual(['directo', 'directo', 'google', 'facebook', 'youtube', 'ia', 'ia', 'rauldubon', 'otro', 'directo'])
   })
   it('las pantallas de quien recolecta y del personal no se cuentan', () => {
-    expect(['/', '/publicacion/PRE-1', '/analisis', '/historia'].map(pagina)).toEqual(['mapa', 'publicacion', 'analisis', 'historia'])
+    expect(['/', '/publicacion/PRE-1', '/analisis', '/historia', '/ambiente', '/transporte'].map(pagina)).toEqual(['mapa', 'publicacion', 'analisis', 'historia', 'ambiente', 'transporte'])
     expect(['/recolectar', '/unirse', '/organizaciones', '/cualquier-cosa'].map(pagina)).toEqual([undefined, undefined, undefined, undefined])
   })
 })
@@ -275,13 +315,14 @@ describe('versión en texto', () => {
     indicadores: [{ codigo: 'poblacion', tema: 'Población', nombre: malo, unidad: 'personas', descripcion: '', nivel: 3, niveles: [1, 2, 3], decimales: 0, periodo: 2024, fuente: 'Censo', institucion: 'BCR', enlace: 'javascript:alert(1)', nota: '' },
       { codigo: 'pobreza', tema: 'Ingresos', nombre: 'Pobreza', unidad: '% de hogares', descripcion: '', nivel: 1, niveles: [1], decimales: 1, periodo: 2025, fuente: 'Encuesta', institucion: 'BCR', enlace: 'https://a.prueba/', nota: '' }],
     casos_prensa: [{ codigo: 'PRE-1', categoria: 'agua', territorio: 'SV-MO-NORTE', nivel: 2, lugar: malo, publicado: '2026-01-02', hogares: 'no_se', resumen: malo, gestion: 'sin_gestion', medio: malo, titulo: malo, enlace: 'javascript:alert(1)', consultado: '2026-01-02' }],
+    ambiente: [{ codigo: 'rio', nombre: malo, tipo: 'agua', estado: 'abierto', desde: 2020, territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, situacion: malo, nota: malo, fuentes: [{ nombre: malo, titulo: malo, enlace: 'javascript:alert(1)', publicado: null }] }],
     mapa_publico: [], categorias: [{ codigo: 'agua', nombre: 'Agua', ayuda: '', sensible: false }],
     historia: { fuentes: [{ codigo: 'f', nombre: malo, enlace: 'https://b.prueba/"onclick="x', respaldo: 1 }], hechos: [{ codigo: 'h', nombre: malo, desde: '1981-01-02', hasta: '1981-01-02', territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, atribucion: '', nota: '', fuentes: [{ fuente: 'f', minimo: 2, maximo: 2, detalle: malo }] }] },
   }
   const leer: Lector = async <T>(f: string) => datos[f] as T
   const pide = async (camino: string) => { const r = await atenderTexto('https://sitio.prueba', camino, leer); return r && { estado: r.status, cuerpo: await r.text(), cabeceras: r.headers } }
   it('ningún texto de la base se convierte en código', async () => {
-    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
+    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/ambiente', '/texto/transporte', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
       const r = (await pide(c))!
       expect(r.estado, c).toBe(200)
       expect(r.cuerpo, c).not.toMatch(/<img|<script|javascript:|"onclick/i)
@@ -293,7 +334,7 @@ describe('versión en texto', () => {
     expect(dep).toContain('31.4% de hogares')
     expect(mun).not.toContain('Pobreza')
     expect(mun).toMatch(/Casos: 1[\s\S]*conflicto armado: 1/)
-    expect(dis).toMatch(/Sin dato[\s\S]*Casos: 0[\s\S]*conflicto armado: 1/)
+    expect(dis).toMatch(/Sin dato[\s\S]*Casos: 0[\s\S]*ambientales: 1[\s\S]*conflicto armado: 1/)
   })
   it('una dirección rara no llega a la base', async () => {
     for (const c of ['/texto/SV', '/texto/no-existe', '/texto/..%2f', "/texto/SV-MO'--", '/texto/', '/textos']) expect((await pide(c))?.estado ?? 404, c).toBe(404)
@@ -302,8 +343,8 @@ describe('versión en texto', () => {
   it('la guía para IA y el mapa del sitio llevan a páginas que existen', async () => {
     const guia = (await pide('/llms.txt'))!.cuerpo, mapa = (await pide('/sitemap.xml'))!.cuerpo
     for (const [, camino] of guia.matchAll(/https:\/\/sitio\.prueba(\/texto[^)`\s]*)/g)) if (!camino!.endsWith('CODIGO')) expect((await pide(camino!))!.estado, camino).toBe(200)
-    expect(mapa.match(/<loc>/g)).toHaveLength(9 + 14 + 44 + 262)
+    expect(mapa.match(/<loc>/g)).toHaveLength(13 + 14 + 44 + 262)
     expect(mapa).not.toMatch(/recolectar|organizaciones|unirse|api/)
-    expect(['/', '/historia', '/publicacion/PRE-1', '/analisis', '/privacidad', '/recolectar'].map(equivalente)).toEqual(['/texto', '/texto/historia', '/texto/casos', '/texto/datos', null, null])
+    expect(['/', '/historia', '/ambiente', '/transporte', '/publicacion/PRE-1', '/analisis', '/privacidad', '/recolectar'].map(equivalente)).toEqual(['/texto', '/texto/historia', '/texto/ambiente', '/texto/transporte', '/texto/casos', '/texto/datos', null, null])
   })
 })

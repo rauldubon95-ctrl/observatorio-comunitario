@@ -1,6 +1,6 @@
 /** Suma una visita o una descarga a los totales del día. No envía quién es, ni qué territorio mira, ni deja nada guardado en el equipo.
  *  No cuenta a quien recolecta, al personal con sesión abierta ni a quien pide en su navegador que no lo rastreen. */
-const PAGINAS: [RegExp, string][] = [[/^\/$/, 'mapa'], [/^\/publicacion\//, 'publicacion'], [/^\/(analisis|historia|acerca|privacidad|solicitud)$/, '']]
+const PAGINAS: [RegExp, string][] = [[/^\/$/, 'mapa'], [/^\/publicacion\//, 'publicacion'], [/^\/(analisis|ambiente|transporte|historia|acerca|privacidad|solicitud)$/, '']]
 const LLEGADAS: [RegExp, string][] = [
   [/(^|\.)google\./, 'google'], [/(^|\.)(bing|duckduckgo|yahoo|ecosia|brave)\./, 'buscador'], [/(^|\.)(facebook\.com|fb\.me|messenger\.com)$/, 'facebook'], [/(^|\.)instagram\.com$/, 'instagram'],
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'], [/(^|\.)(x\.com|twitter\.com|t\.co)$/, 'x'],
@@ -25,7 +25,7 @@ function enviar() {
   clearTimeout(espera)
   if (!cola.length) return
   const cuerpo = JSON.stringify({ sucesos: cola.splice(0, 12) })
-  if (cola.length) espera = setTimeout(enviar, 1500)
+  if (cola.length) espera = setTimeout(enviar, 800)
   // Si no hay señal, no pasa nada.
   void fetch('/api/contar', { method: 'POST', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: cuerpo }).catch(() => undefined)
 }
@@ -34,7 +34,7 @@ function sumar(...sucesos: string[]) {
   if (n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1' || sessionStorage.getItem('ficha')) return
   cola.push(...sucesos)
   clearTimeout(espera)
-  espera = setTimeout(enviar, 1500)
+  espera = setTimeout(enviar, 800)
 }
 export function contarPagina(camino: string): void {
   const p = pagina(camino)
@@ -43,6 +43,10 @@ export function contarPagina(camino: string): void {
   visita = true
   sumar(...primera, `pagina.${p}`)
 }
-export type Descargado = 'ficha' | 'mapa' | 'cuadro' | 'hecho'
-export const contarDescarga = (que: `${Descargado}_${'pdf' | 'png' | 'jpg'}` | 'casos_csv' | 'historia_csv' | 'datos_csv' | 'datos_geojson') => sumar(`descarga.${que}`)
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviar() })
+export type Descargado = 'ficha' | 'mapa' | 'cuadro' | 'hecho' | 'informe'
+export const contarDescarga = (que: `${Descargado}_${'pdf' | 'png' | 'jpg'}` | 'casos_csv' | 'historia_csv' | 'ambiente_csv' | 'transporte_csv' | 'datos_csv' | 'datos_geojson') => sumar(`descarga.${que}`)
+if (typeof document !== 'undefined') {
+  // Quien sale antes de que pase la espera también cuenta. Según el navegador avisa uno u otro.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviar() })
+  addEventListener('pagehide', enviar)
+}

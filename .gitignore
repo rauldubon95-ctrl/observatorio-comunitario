@@ -18,3 +18,4 @@ playwright-report/
 Base de Datos de *.csv
 Bases-Finales-*
 __pycache__/
+*.tsbuildinfo

@@ -20,6 +20,11 @@ export type Hecho = {
   codigo: string; nombre: string; desde: string; hasta: string; territorio: string | null; lugar: string; lon: number | null; lat: number | null
   precision: 'lugar' | 'distrito' | 'municipio' | 'departamento' | 'sin_ubicar'; resumen: string; atribucion: string; nota: string; fuentes: Cita[]
 }
+export type Ambiental = {
+  codigo: string; nombre: string; tipo: 'agua' | 'vertidos' | 'mineria' | 'energia' | 'agro' | 'desechos' | 'bosque' | 'obras'; estado: 'abierto' | 'detenido' | 'resuelto'; desde: number | null
+  territorio: string; lugar: string; lon: number | null; lat: number | null; precision: 'lugar' | 'distrito' | 'municipio' | 'departamento'; resumen: string; situacion: string; nota: string
+  fuentes: { nombre: string; titulo: string; enlace: string; publicado: string | null }[]
+}
 export type Trabajo = {
   aviso: string
   levantamientos: { id: string; nombre: string; descripcion: string; organizacion: string; preguntas: Pregunta[]; categorias: Categoria[] }[]

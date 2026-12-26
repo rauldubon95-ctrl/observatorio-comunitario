@@ -67,7 +67,7 @@ Devuelve un código que dura un día y sirve una vez. En el sitio, abra **Organi
   ```
 
   Use la dirección del rol dueño. Guarde el archivo, la frase y los secretos del servidor en lugares distintos.
-  El respaldo incluye las noticias, pero no las capas: se vuelven a cargar con `npm run capas`. Eso reemplaza las correcciones hechas desde **Datos del mapa**; páselas antes a los archivos de `datos/capas`.
+  El respaldo incluye las noticias, la historia, los casos ambientales y las métricas, pero no las capas: se vuelven a cargar con `npm run capas`. Eso reemplaza las correcciones hechas desde **Datos del mapa**; páselas antes a los archivos de `datos/capas`.
 - **Noticias y datos.** Se agregan y corrigen en el sitio, en **Organizaciones → Noticias** y **Datos del mapa**, con la cuenta de plataforma.
 - **Consumo.** Neon da 100 horas de cómputo al mes por proyecto. Si se acaban, la base se detiene hasta el mes siguiente: revíselo en **Monitoring**.
 - **Cambios en la base.** Agregue un archivo nuevo en `base/migraciones` y repita `migrar.mjs`. Nunca edite uno ya aplicado; el programa se niega.

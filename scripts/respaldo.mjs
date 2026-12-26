@@ -14,6 +14,7 @@ const TABLAS = {
   'privado.organizaciones': 'true', 'privado.superadministradores': 'true', 'privado.personal': 'true', 'privado.membresias': "rol <> 'recolector'",
   'privado.levantamientos': 'true', 'privado.reportes': 'true', 'privado.revisiones': 'true', 'privado.publicaciones': 'true', 'privado.gestiones': 'true',
   'privado.casos_prensa': 'true', 'privado.solicitudes': 'true', 'privado.bitacora': 'true',
+  'privado.fuentes_historicas': 'true', 'privado.hechos': 'true', 'privado.hechos_fuentes': 'true', 'privado.ambientales': 'true', 'privado.ambientales_fuentes': 'true', 'privado.metricas': 'true',
 }
 const llave = (clave, sal) => scryptSync(clave, sal, 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 2 ** 28 })
 
@@ -49,7 +50,7 @@ export async function restaurar(url, clave, archivo) {
       // Las columnas calculadas por la base no se pueden escribir.
       const { rows } = await db.query(`select column_name c from information_schema.columns where table_schema || '.' || table_name = $1 and is_generated = 'NEVER'`, [t])
       const columnas = rows.map((r) => `"${r.c}"`).join(', ')
-      await db.query(`insert into ${t} (${columnas}) overriding system value select ${columnas} from jsonb_populate_recordset(null::${t}, $1)`, [JSON.stringify(filas)])
+      await db.query(`insert into ${t} (${columnas}) overriding system value select ${columnas} from jsonb_populate_recordset(null::${t}, $1) ${t === 'privado.fuentes_historicas' ? 'on conflict do nothing' : ''}`, [JSON.stringify(filas)])
     }
     for (const t of ['revisiones', 'gestiones', 'bitacora']) await db.query(`select setval(pg_get_serial_sequence('privado.${t}', 'id'), coalesce(max(id), 0) + 1, false) from privado.${t}`)
     await db.query('commit')

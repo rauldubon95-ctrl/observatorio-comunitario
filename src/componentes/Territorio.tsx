@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { cargarAmbientales } from '../lib/ambiente.ts'
 import { conUnidad, NIVELES, numero, type Capa, type DatosMapa } from '../lib/capas.ts'
 import { enOsm, escuelasDe, type Escuela } from '../lib/escuelas.ts'
 import { corto, fichaTerritorio, filasDe, type FilaDato } from '../lib/fichas.ts'
+import { ESTADOS, TIPOS } from '../lib/fondos.ts'
 import { cargarHistoria, fechaHecho, ocurrioEn, victimas } from '../lib/historia.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
-import type { Hecho, Nivel } from '../lib/tipos.ts'
+import type { Ambiental, Hecho, Nivel } from '../lib/tipos.ts'
 import { Descarga, Tabla, useCarga } from './ui.tsx'
 
 export type Caso = { codigo: string; categoria: string; resumen: string }
@@ -66,6 +68,7 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo:
   const camino = ruta(codigo), t = camino.at(-1)!, departamento = camino[1]!, nivel = t.nivel as Nivel, { uno } = NIVELES[nivel]
   const { datos: escuelas = [] } = useCarga(() => escuelasDe(codigo), [codigo])
   const { datos: hechos = [] } = useCarga<Hecho[]>(async () => (await cargarHistoria()).hechos.filter((h) => ocurrioEn(h, codigo)), [codigo])
+  const { datos: ambientales = [] } = useCarga<Ambiental[]>(async () => (await cargarAmbientales()).filter((c) => c.territorio === codigo || c.territorio.startsWith(`${codigo}-`)), [codigo])
   const v = (i: string) => datos.en(i, codigo), filas = filasDe(datos, codigo)
   const cifras = [['poblacion', 'habitantes'], ['hogares', 'hogares'], ['viviendas', 'viviendas'], ['area_km2', 'km²']] as const
   const [ninez, juventud, mayores] = [v('ninez'), v('juventud'), v('mayores')]
@@ -84,7 +87,7 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo:
           <div key={i} className="flex flex-col-reverse"><dt className="text-sm text-suave">{nombre}</dt><dd className="text-2xl leading-tight font-bold">{numero(n, i === 'area_km2' ? 1 : 0)}</dd></div>) })}
       </dl>
       <div className="mt-5"><Descarga tipo="ficha" que={`la ficha de ${t.nombre}`} ayuda="El PDF trae todos los datos y la lista de escuelas. La imagen trae un resumen en una hoja, para compartir."
-        crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos })} /></div>
+        crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos, ambientales })} /></div>
       {edades && (
         <div className="mt-6">
           <h3 className="text-base">Edades de la población</h3>
@@ -100,6 +103,13 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo:
         <div className="mt-6">
           <h3 className="text-base">{cuantosCasos(casos.length)} en este {uno}</h3>
           <ul className="mt-1 list-disc pl-5">{casos.map((c) => <li key={c.codigo}><Link to={`/publicacion/${c.codigo}`}>{c.categoria}</Link>. {c.resumen}</li>)}</ul>
+        </div>
+      )}
+      {ambientales.length > 0 && (
+        <div className="mt-6">
+          <h3 className="text-base">Ambiente: {ambientales.length} {ambientales.length === 1 ? 'caso registrado' : 'casos registrados'}</h3>
+          <ul className="mt-1 list-disc pl-5">{ambientales.slice(0, 6).map((c) => <li key={c.codigo}><Link to={`/ambiente?caso=${c.codigo}`}>{c.nombre}</Link>. {TIPOS[c.tipo].nombre}, {ESTADOS[c.estado].toLowerCase()}.</li>)}</ul>
+          {ambientales.length > 6 && <p className="mt-1"><Link to={`/ambiente?departamento=${departamento.codigo}`}>Ver todos en {departamento.nombre}</Link></p>}
         </div>
       )}
       <Escuelas key={codigo} lista={escuelas} codigo={codigo} />
@@ -119,7 +129,7 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo:
 const RESUMEN = [['densidad', 'Habitantes por km²'], ['agua_diaria', 'Reciben agua a diario'], ['carencias', 'Hogares con carencias'], ['escuelas', 'Centros escolares'], ['matricula', 'Estudiantes'], ['analfabetismo', 'No saben leer ni escribir'], ['remesas', 'Hogares con remesas'], ['riesgo', 'Riesgo de desastres, 0 a 10']] as const
 
 /** Lo que muestra la viñeta del mapa. Todo está también en la ficha, que se puede abrir con el teclado. */
-export function ResumenTerritorio({ codigo, datos, capa, casos }: { codigo: string; datos?: DatosMapa; capa?: Capa; casos: number }) {
+export function ResumenTerritorio({ codigo, datos, capa, casos, lista = RESUMEN }: { codigo: string; datos?: DatosMapa; capa?: Capa; casos: number; lista?: readonly (readonly [string, string])[] }) {
   const camino = ruta(codigo), t = camino.at(-1)!, zona = capa && capa.nivel < t.nivel ? camino[capa.nivel]!.codigo : codigo
   const valor = capa?.valores.get(zona), gente = datos?.en('poblacion', codigo)
   const puesto = valor === undefined ? 0 : [...capa!.valores.values()].filter((x) => x > valor).length + 1
@@ -136,7 +146,7 @@ export function ResumenTerritorio({ codigo, datos, capa, casos }: { codigo: stri
         </div>
       )}
       <dl className="mt-2 space-y-0.5">
-        {RESUMEN.filter(([i]) => i !== capa?.indicador.codigo).map(([c, nombre]) => {
+        {lista.filter(([i]) => i !== capa?.indicador.codigo).map(([c, nombre]) => {
           const n = datos?.en(c, codigo), i = datos?.indicadores.find((x) => x.codigo === c)
           return n === undefined || !i ? null : <div key={c} className="flex justify-between gap-3"><dt>{nombre}</dt><dd className="font-bold">{corto(n, i)}</dd></div>
         })}

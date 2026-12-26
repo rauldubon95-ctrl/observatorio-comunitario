@@ -4,15 +4,16 @@ import type { Escuela } from './escuelas.ts'
 import { donde, fechaHecho, victimas } from './historia.ts'
 import { cargarLetra, LienzoImagen, LienzoPdf, type Lienzo } from './lienzo.ts'
 import { ruta, territorio } from './territorio.ts'
-import type { Hecho, Indicador, Nivel } from './tipos.ts'
+import { ESTADOS, TIPOS, type Muestra } from './fondos.ts'
+import type { Ambiental, Hecho, Indicador, Nivel } from './tipos.ts'
 
 export type Formato = 'pdf' | 'png' | 'jpg'
 const TINTA = '#151c40', SUAVE = '#505a86', LINEA = '#cdd4ea', ANIL = '#1b2559', MAIZ = '#f4b73f', FONDO = '#f6f8fd'
 const CARTA = [1275, 1650] as const, M = 70, PIE = 74
 const hoy = () => new Date().toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' })
 
-type Celda = { ancho: number; titulo: string; derecha?: boolean }
-type Fila = { celdas: string[]; nota?: string; fuerte?: number }
+export type Celda = { ancho: number; titulo: string; derecha?: boolean }
+export type Fila = { celdas: string[]; nota?: string; fuerte?: number }
 /** Una hoja que crece hacia abajo y pasa a la siguiente cuando se llena. */
 class Documento {
   y = 0
@@ -42,7 +43,8 @@ class Documento {
     for (const linea of this.partir(t, ancho, tam, negrita)) { this.cabe(tam * 1.4); this.y += tam * 1.35; this.l.texto(linea, x, this.y - tam * 0.3, tam, color, negrita) }
     this.y += despues
   }
-  titulo(t: string, tam = 27) { this.cabe(tam * 3); this.y += 14; this.parrafo(t, { tam, negrita: true, despues: 4 }); this.l.rect(M, this.y, this.util, 2.5, { relleno: TINTA }); this.y += 8 }
+  /** «con»: cuánto debe caber debajo, para que el título no quede solo al pie de la hoja. */
+  titulo(t: string, tam = 27, con = 60) { this.cabe(tam * 2 + con); this.y += 14; this.parrafo(t, { tam, negrita: true, despues: 4 }); this.l.rect(M, this.y, this.util, 2.5, { relleno: TINTA }); this.y += 8 }
   cabecera(titulo: string, sub: string) {
     const lineas = this.partir(titulo, this.util, 46, true), alto = 66 + lineas.length * 52 + (sub ? 36 : 8)
     this.l.rect(0, 0, this.ancho, alto, { relleno: ANIL }); this.l.rect(0, alto, this.ancho, 7, { relleno: MAIZ })
@@ -50,6 +52,27 @@ class Documento {
     lineas.forEach((t, i) => this.l.texto(t, M, 94 + i * 52, 46, '#ffffff', true))
     if (sub) this.l.texto(sub, M, 94 + lineas.length * 52 - 14, 22, '#c9d2f3')
     this.y = alto + 30
+  }
+  leyenda(lista: Muestra[]) {
+    let x = M
+    for (const c of lista) {
+      const ancho = 34 + this.l.medir(c.texto, 18) + 28
+      if (x > M && x + ancho > this.ancho - M) { x = M; this.y += 28 }
+      this.l.rect(x, this.y + 2, 26, 18, { relleno: c.color, trazo: '#8a90ad', grosor: 1 }); this.l.texto(c.texto, x + 34, this.y + 18, 18, TINTA); x += ancho
+    }
+    this.y += lista.length ? 34 : 0
+  }
+  /** Barras paradas, con su número encima. */
+  columnas(titulo: string, datos: [string, number][], nota: string) {
+    this.cabe(250); this.parrafo(titulo, { tam: 20, negrita: true, despues: 6 })
+    const paso = this.util / datos.length, mayor = Math.max(1, ...datos.map(([, n]) => n))
+    for (const [i, [t, n]] of datos.entries()) {
+      const h = (n / mayor) * 110, x = M + i * paso, medio = (s: string, tam: number, negrita?: boolean) => x + (paso - this.l.medir(s, tam, negrita)) / 2
+      this.l.rect(x + 4, this.y + 134 - h, paso - 8, h, { relleno: '#3a4dac' })
+      if (n) this.l.texto(String(n), medio(String(n), 17, true), this.y + 127 - h, 17, TINTA, true)
+      this.l.texto(t, medio(t, 16), this.y + 155, 16, SUAVE)
+    }
+    this.y += 168; this.parrafo(nota, { tam: 16, color: SUAVE })
   }
   tabla(columnas: Celda[], grupos: { titulo?: string; filas: Fila[] }[], tam = 18) {
     const xs = columnas.map((_, i) => M + columnas.slice(0, i).reduce((n, c) => n + c.ancho, 0) * this.util), anchos = columnas.map((c) => c.ancho * this.util - 14)
@@ -59,15 +82,15 @@ class Documento {
       lineas.forEach((x, i) => x.forEach((t, k) => poner(t, i, this.y + 18 + (n - x.length + k) * 19, SUAVE, true, 16)))
       this.y += n * 19 + 10; this.l.rect(M, this.y, this.util, 1.5, { relleno: SUAVE })
     }
+    const medidas = (f: Fila) => { const lineas = f.celdas.map((t, i) => this.partir(t, anchos[i]!, tam, i === f.fuerte)), n = Math.max(1, ...lineas.map((x) => x.length)), notas = f.nota ? this.partir(f.nota, anchos[0]!, 15) : []; return { lineas, n, notas, alto: n * tam * 1.25 + notas.length * 18 + 11 } }
     this.cabe(120); encabezar()
     for (const g of grupos) {
       if (g.titulo) {
-        if (this.y + 100 > this.alto - PIE) { this.nuevaHoja(); encabezar() }
+        if (this.y + 44 + (g.filas[0] ? medidas(g.filas[0]).alto : 50) > this.alto - PIE) { this.nuevaHoja(); encabezar() }
         this.y += 34; this.l.texto(g.titulo, M, this.y, 20, '#3a4dac', true); this.y += 6
       }
       for (const f of g.filas) {
-        const lineas = f.celdas.map((t, i) => this.partir(t, anchos[i]!, tam, i === f.fuerte)), n = Math.max(1, ...lineas.map((x) => x.length)), notas = f.nota ? this.partir(f.nota, anchos[0]!, 15) : []
-        const alto = n * tam * 1.25 + notas.length * 18 + 11
+        const { lineas, n, notas, alto } = medidas(f)
         if (this.y + alto > this.alto - PIE) { this.nuevaHoja(); encabezar() }
         lineas.forEach((x, i) => x.forEach((t, k) => poner(t, i, this.y + tam * 1.2 + k * tam * 1.25, TINTA, i === f.fuerte)))
         notas.forEach((t, k) => this.l.texto(t, xs[0]!, this.y + n * tam * 1.25 + 17 + k * 18, 15, SUAVE))
@@ -113,11 +136,11 @@ export function filasDe(datos: DatosMapa, codigo: string): FilaDato[] {
 }
 export const corto = (n: number | undefined, i: Indicador) => (n === undefined ? 'Sin dato' : numero(n, i.decimales) + (i.unidad.startsWith('%') ? '%' : ''))
 
-const RESUMEN = ['densidad', 'ninez', 'mayores', 'rural', 'agua_chorro', 'agua_diaria', 'sin_sanitario', 'recoleccion_basura', 'carencias', 'piso_tierra', 'hacinamiento', 'internet', 'analfabetismo', 'escolaridad', 'fuera_escuela', 'escuelas', 'matricula', 'alumnos_docente', 'habitantes_salud', 'madres_jovenes', 'remesas', 'emigracion', 'pobreza', 'riesgo', 'deslizamiento', 'emergencias_tasa']
+const RESUMEN = ['densidad', 'ninez', 'mayores', 'rural', 'agua_chorro', 'agua_diaria', 'sin_sanitario', 'recoleccion_basura', 'carencias', 'piso_tierra', 'hacinamiento', 'internet', 'analfabetismo', 'escolaridad', 'fuera_escuela', 'escuelas', 'matricula', 'alumnos_docente', 'habitantes_salud', 'madres_jovenes', 'remesas', 'emigracion', 'pobreza', 'rutas_bus', 'flota', 'arboles_pct', 'perdida_pct', 'riesgo', 'deslizamiento', 'emergencias_tasa']
 
-export type DatosFicha = { codigo: string; datos: DatosMapa; casos: { categoria: string; resumen: string }[]; escuelas: Escuela[]; hechos: Hecho[] }
+export type DatosFicha = { codigo: string; datos: DatosMapa; casos: { categoria: string; resumen: string }[]; escuelas: Escuela[]; hechos: Hecho[]; ambientales: Ambiental[] }
 /** Ficha de un distrito, un municipio o un departamento. La imagen es un resumen de una hoja; el PDF agrega todos los datos. */
-export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, escuelas, hechos }: DatosFicha) {
+export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, escuelas, hechos, ambientales }: DatosFicha) {
   const topo = await cargarTopo(), camino = ruta(codigo), t = camino.at(-1)!, nivel = t.nivel as Nivel, departamento = camino[1]!, { uno } = NIVELES[nivel]
   const filas = filasDe(datos, codigo), v = (i: string) => datos.en(i, codigo)
   const columnas: Celda[] = [{ titulo: 'Dato', ancho: 0.46 }, { titulo: `Este ${uno}`, ancho: 0.18, derecha: true }, ...(nivel > 1 ? [{ titulo: `${departamento.nombre} (departamento)`, ancho: 0.18, derecha: true }] : []), { titulo: `${uno[0]!.toUpperCase()}${uno.slice(1)} a la mitad`, ancho: 0.18, derecha: true }]
@@ -140,7 +163,7 @@ export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, 
     cifras.forEach(([n, nombre], k) => { const x = M + ancho + 44 + (k % 2) * 300, y = arriba + 46 + Math.floor(k / 2) * 88; l.texto(n, x, y, 42, TINTA, true); l.texto(nombre, x, y + 27, 20, SUAVE) })
     const resto = [
       nivel < 3 ? `${topo.objects.distritos.geometries.filter((g) => (g.properties as { c: string }).c.startsWith(`${codigo}-`)).length} distritos` : '',
-      casos.length ? `${casos.length} ${casos.length === 1 ? 'caso publicado' : 'casos publicados'}` : '', hechos.length ? `${hechos.length} ${hechos.length === 1 ? 'hecho histórico' : 'hechos históricos'} en el registro` : '',
+      casos.length ? `${casos.length} ${casos.length === 1 ? 'caso publicado' : 'casos publicados'}` : '', ambientales.length ? `${ambientales.length} ${ambientales.length === 1 ? 'caso ambiental' : 'casos ambientales'}` : '', hechos.length ? `${hechos.length} ${hechos.length === 1 ? 'hecho histórico' : 'hechos históricos'} en el registro` : '',
     ].filter(Boolean)
     if (resto.length) d.partir(`${resto.join('. ')}.`, 580, 20).forEach((x, k) => l.texto(x, M + ancho + 44, arriba + 232 + k * 28, 20, TINTA))
     d.y = arriba + alto + 26
@@ -153,6 +176,7 @@ export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, 
     d.tabla(columnas, temas.map((tema) => ({ titulo: tema, filas: filas.filter((f) => f.i.tema === tema).map((f) => fila(f, true)) })))
     d.parrafo(fuentes(filas), { tam: 16, color: SUAVE })
     if (casos.length) { d.titulo('Casos publicados'); for (const c of casos) { d.parrafo(c.categoria, { negrita: true, despues: 0 }); d.parrafo(c.resumen) } }
+    if (ambientales.length) { d.titulo('Casos ambientales'); for (const c of ambientales) { d.parrafo(`${c.nombre}. ${TIPOS[c.tipo].nombre}, ${ESTADOS[c.estado].toLowerCase()}`, { negrita: true, despues: 0 }); d.parrafo(c.resumen) } d.parrafo('Las fuentes de cada caso están en la pestaña Ambiente del sitio.', { tam: 16, color: SUAVE }) }
     if (hechos.length) { d.titulo('Hechos históricos'); for (const h of hechos) { d.parrafo(`${h.nombre}, ${fechaHecho(h)}`, { negrita: true, despues: 0 }); d.parrafo([donde(h), victimas(h)].join('. ') + '.') } d.parrafo('Las cifras y las fuentes de cada hecho están en la pestaña Historia del sitio.', { tam: 16, color: SUAVE }) }
     if (escuelas.length && nivel > 1) {
       d.titulo('Centros escolares públicos')
@@ -199,29 +223,80 @@ function aHex(css: string, opacidad: string): string | undefined {
   }
   return vistos.get(k)
 }
-/** Copia el mapa que se está viendo. */
-function copiarSvg(l: Lienzo, svg: SVGSVGElement, x: number, y: number, k: number) {
-  // Los nombres van al final, para que ninguna línea los tape.
-  for (const e of [...svg.querySelectorAll<SVGElement>('path, circle'), ...svg.querySelectorAll<SVGElement>('text')]) {
-    if (e.closest('[data-c], [data-angosto]')) continue
-    const s = getComputedStyle(e), num = (a: string) => Number(e.getAttribute(a))
-    const p = { relleno: aHex(s.fill, s.fillOpacity), trazo: aHex(s.stroke, s.strokeOpacity), grosor: parseFloat(s.strokeWidth) * k }
-    if (e.tagName === 'path') l.ruta(e.getAttribute('d') ?? '', x, y, k, p)
-    else if (e.tagName === 'circle') l.circulo(x + num('cx') * k, y + num('cy') * k, num('r') * k, p)
-    else { const tam = 12.5 * k, t = e.textContent ?? ''; l.texto(t, x + num('x') * k - l.medir(t, tam, true) / 2, y + num('y') * k, tam, TINTA, true, tam / 4) }
-  }
+/** Lo que se ve del mapa: esquina y ancho, según cuánto se haya acercado. */
+const ventana = (svg: SVGSVGElement) => { const v = svg.viewBox.baseVal; return { x: v.x, y: v.y, ancho: v.width } }
+/** Junta en una sola imagen los cuadros de satélite que se están viendo. Los contornos con transparencia van ahí mismo: en el PDF taparían la imagen. */
+export async function juntarImagenes(svg: SVGSVGElement): Promise<HTMLCanvasElement | undefined> {
+  const partes = [...svg.querySelectorAll<SVGImageElement>('image')]
+  if (!partes.length) return undefined
+  const v = ventana(svg), k = 2000 / v.ancho, lienzo = Object.assign(document.createElement('canvas'), { width: 2000, height: 1150 }), c = lienzo.getContext('2d')!
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 2000, 1150)
+  c.setTransform(k, 0, 0, k, -v.x * k, -v.y * k)
+  for (const e of partes[0]!.parentElement!.querySelectorAll('path')) { if (partes[0]!.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) break; const s = getComputedStyle(e); if (s.fill !== 'none') { c.fillStyle = s.fill; c.fill(new Path2D(e.getAttribute('d')!)) } }
+  const listas = await Promise.all(partes.map(async (e) => { const i = new Image(); i.src = e.getAttribute('href')!; await i.decode().catch(() => undefined); return [e, i] as const }))
+  for (const [e, i] of listas) if (i.naturalWidth) { const n = (a: string) => Number(e.getAttribute(a)); c.drawImage(i, n('x'), n('y'), n('width'), n('height')) }
+  for (const e of svg.querySelectorAll('path[fill-opacity]')) { c.globalAlpha = Number(e.getAttribute('fill-opacity')); c.fillStyle = e.getAttribute('fill')!; c.fill(new Path2D(e.getAttribute('d')!)) }
+  return lienzo
 }
-export type Lamina = { titulo: string; sub: string; svg: SVGSVGElement; leyenda: { color: string; texto: string }[]; dato: string; notas: string[] }
+/** Copia el mapa que se está viendo. */
+function copiarSvg(l: Lienzo, svg: SVGSVGElement, x: number, y: number, k: number, imagenes?: HTMLCanvasElement) {
+  const v = ventana(svg), cerca = 800 / v.ancho, kk = k * cerca, X = x - v.x * kk, Y = y - v.y * kk, primera = svg.querySelector('image')
+  l.recorte(x, y, 800 * k, 460 * k, () => {
+    if (imagenes) l.imagen(imagenes, x, y, 800 * k, 460 * k)
+    // Los nombres van al final, para que ninguna línea los tape. Los números de las marcas, después de su marca.
+    for (const e of [...svg.querySelectorAll<SVGElement>('path, circle'), ...svg.querySelectorAll<SVGElement>('text')]) {
+      if (e.closest('[data-c], [data-p], [data-angosto]')) continue
+      // Lo que está debajo del satélite ya viene en la imagen.
+      if (imagenes && primera && e.parentElement === primera.parentElement && e.compareDocumentPosition(primera) & Node.DOCUMENT_POSITION_FOLLOWING) continue
+      const s = getComputedStyle(e), num = (a: string) => Number(e.getAttribute(a)), fijo = s.vectorEffect === 'non-scaling-stroke' ? k : kk
+      const p = { relleno: e.hasAttribute('fill-opacity') ? undefined : aHex(s.fill, s.fillOpacity), trazo: aHex(s.stroke, s.strokeOpacity), grosor: parseFloat(s.strokeWidth) * fijo }
+      if (e.tagName === 'path') l.ruta(e.getAttribute('d') ?? '', X, Y, kk, p)
+      else if (e.tagName === 'circle') l.circulo(X + num('cx') * kk, Y + num('cy') * kk, num('r') * kk, p)
+      else { const tam = parseFloat(s.fontSize) * kk, t = e.textContent ?? '', claro = 'claro' in e.dataset; l.texto(t, X + num('x') * kk - l.medir(t, tam, true) / 2, Y + num('y') * kk, tam, claro ? '#ffffff' : TINTA, true, claro || 'oscuro' in e.dataset ? undefined : tam / 4) }
+    }
+  })
+}
+export type Lamina = { titulo: string; sub: string; svg: SVGSVGElement; leyenda: Muestra[]; dato: string; notas: string[] }
 /** Lámina apaisada con el mapa tal como se ve en pantalla. */
-export const laminaMapa = (formato: Formato, { titulo, sub, svg, leyenda, dato, notas }: Lamina) =>
-  descargar(formato, `mapa-${archivoDe(titulo)}`, titulo, (d) => {
+export async function laminaMapa(formato: Formato, { titulo, sub, svg, leyenda, dato, notas }: Lamina) {
+  const imagenes = await juntarImagenes(svg)
+  return descargar(formato, `mapa-${archivoDe(titulo)}`, titulo, (d) => {
     d.cabecera(titulo, sub)
     const libre = d.alto - d.y - PIE - 40 - notas.length * 46 - 70, k = Math.min(d.util / 800, libre / 460), x = (d.ancho - 800 * k) / 2
-    copiarSvg(d.l, svg, x, d.y, k)
+    copiarSvg(d.l, svg, x, d.y, k, imagenes)
     d.y += 460 * k + 12
     d.parrafo(dato, { tam: 20, negrita: true, despues: 6 })
-    let lx = M
-    for (const c of leyenda) { d.l.rect(lx, d.y + 2, 26, 18, { relleno: c.color, trazo: '#8a90ad', grosor: 1 }); d.l.texto(c.texto, lx + 34, d.y + 18, 18, TINTA); lx += 34 + d.l.medir(c.texto, 18) + 30 }
-    d.y += 34
+    d.leyenda(leyenda)
     for (const n of notas) d.parrafo(n, { tam: 15.5, color: SUAVE, despues: 4 })
   }, { ancho: CARTA[1], alto: CARTA[0] })
+}
+
+export type Informe = {
+  titulo: string; sub: string; nombre: string; svg: SVGSVGElement; leyenda: Muestra[]; mapa: string; hallazgos: string[]
+  /** Cuántos hay por año u otra división corta. */ columnas?: { titulo: string; datos: [string, number][]; nota: string }
+  cuadros: { titulo: string; columnas: Celda[]; grupos: { titulo?: string; filas: Fila[] }[]; nota?: string; /** Largo: solo va en el PDF. */ soloPdf?: boolean }[]
+  notas: string[]
+}
+/** Mapa, análisis y detalle por territorio en un solo documento. */
+export async function informe(formato: Formato, f: Informe) {
+  const imagenes = await juntarImagenes(f.svg)
+  return descargar(formato, f.nombre, f.titulo, (d) => {
+    d.cabecera(f.titulo, '')
+    d.parrafo(f.sub, { tam: 21, despues: 12 })
+    const k = d.util / 800
+    copiarSvg(d.l, f.svg, M, d.y, k, imagenes); d.l.rect(M, d.y, d.util, 460 * k, { trazo: LINEA, grosor: 1.5 })
+    d.y += 460 * k + 10
+    d.leyenda(f.leyenda)
+    d.parrafo(f.mapa, { tam: 16, color: SUAVE, despues: 4 })
+    d.titulo('Qué muestra')
+    for (const h of f.hallazgos) d.parrafo(h, { tam: 20, despues: 9 })
+    if (f.columnas) d.columnas(f.columnas.titulo, f.columnas.datos, f.columnas.nota)
+    for (const c of f.cuadros) {
+      if (c.soloPdf && formato !== 'pdf') continue
+      d.titulo(c.titulo, 27, 260); d.tabla(c.columnas, c.grupos, 17.5)
+      if (c.nota) d.parrafo(c.nota, { tam: 16, color: SUAVE })
+    }
+    if (formato !== 'pdf' && f.cuadros.some((c) => c.soloPdf)) d.parrafo('El PDF trae además la lista completa, con sus fuentes.', { tam: 17, negrita: true })
+    for (const n of f.notas) d.parrafo(n, { tam: 15.5, color: SUAVE, despues: 6 })
+  }, { crece: true })
+}

@@ -7,6 +7,8 @@ import { Solicitud } from './paginas/Solicitud.tsx'
 import { Acerca, Privacidad } from './paginas/Textos.tsx'
 
 const Analisis = lazy(() => import('./paginas/Analisis.tsx'))
+const Ambiente = lazy(() => import('./paginas/Ambiente.tsx'))
+const Transporte = lazy(() => import('./paginas/Transporte.tsx'))
 const Historia = lazy(() => import('./paginas/Historia.tsx'))
 const Recolectar = lazy(() => import('./paginas/recolectar/Recolectar.tsx'))
 const Panel = lazy(() => import('./paginas/panel/Panel.tsx'))
@@ -33,7 +35,7 @@ function Marco() {
           <Link to="/" className="py-2 text-lg font-bold text-white no-underline">{recolectando ? 'Comunidad' : 'Observatorio Comunitario'}</Link>
           {!recolectando && (
             <nav aria-label="Principal" className="-mx-1.5 flex flex-wrap sm:-mx-2">
-              <NavLink to="/" end className={enlace}>Mapa</NavLink><NavLink to="/analisis" className={enlace}>Análisis</NavLink><NavLink to="/historia" className={enlace}>Historia</NavLink><NavLink to="/acerca" className={enlace}>Acerca</NavLink>
+              <NavLink to="/" end className={enlace}>Mapa</NavLink><NavLink to="/ambiente" className={enlace}>Ambiente</NavLink><NavLink to="/transporte" className={enlace}>Transporte</NavLink><NavLink to="/historia" className={enlace}>Historia</NavLink><NavLink to="/analisis" className={enlace}>Análisis</NavLink>
               <NavLink to="/recolectar" className={enlace}>Recolectar</NavLink><NavLink to="/organizaciones" className={enlace}>Organizaciones</NavLink>
             </nav>
           )}
@@ -46,6 +48,8 @@ function Marco() {
               <Route path="/" element={<Inicio />} />
               <Route path="/publicacion/:codigo" element={<Publicacion />} />
               <Route path="/analisis" element={<Analisis />} />
+              <Route path="/ambiente" element={<Ambiente />} />
+              <Route path="/transporte" element={<Transporte />} />
               <Route path="/historia" element={<Historia />} />
               <Route path="/solicitud" element={<Solicitud />} />
               <Route path="/acerca" element={<Acerca />} />
@@ -61,7 +65,7 @@ function Marco() {
       {!recolectando && (
         <footer className="mt-10 print:hidden border-t border-linea bg-fondo">
           <div className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm">
-            <Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link><a href="/texto">Versión en texto</a>
+            <Link to="/acerca">Cómo funciona</Link><Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link><a href="/texto">Versión en texto</a>
             <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">Código abierto, AGPL-3.0</a>
             <span className="text-suave">No atiende emergencias.</span>
           </div>

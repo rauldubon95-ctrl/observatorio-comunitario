@@ -7,15 +7,16 @@ import { Bitacora, Equipo } from './Equipo.tsx'
 import { Levantamientos } from './Levantamientos.tsx'
 import { Datos } from './Datos.tsx'
 import { Organizaciones, Solicitudes } from './Plataforma.tsx'
+import { AmbienteAdmin } from './AmbienteAdmin.tsx'
 import { HistoriaAdmin } from './HistoriaAdmin.tsx'
 import { Prensa } from './Prensa.tsx'
 import { MiCuenta } from './MiCuenta.tsx'
 import { Resumen } from './Resumen.tsx'
 import { Revisar } from './Revisar.tsx'
 
-type Vista = 'resumen' | 'cuenta' | 'recibido' | 'publicado' | 'levantamientos' | 'equipo' | 'bitacora' | 'prensa' | 'historia' | 'datos' | 'organizaciones' | 'solicitudes'
+type Vista = 'resumen' | 'cuenta' | 'recibido' | 'publicado' | 'levantamientos' | 'equipo' | 'bitacora' | 'prensa' | 'historia' | 'ambiente' | 'datos' | 'organizaciones' | 'solicitudes'
 const NOMBRES: Record<Vista, string> = {
-  resumen: 'Resumen', cuenta: 'Mi cuenta', recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', prensa: 'Noticias', historia: 'Historia', datos: 'Datos del mapa', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
+  resumen: 'Resumen', cuenta: 'Mi cuenta', recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', prensa: 'Noticias', historia: 'Historia', ambiente: 'Ambiente', datos: 'Datos del mapa', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
 }
 
 export default function Panel() {
@@ -52,7 +53,7 @@ export default function Panel() {
   const vistas: Vista[] = [
     ...(m ? (['recibido', 'publicado', 'levantamientos'] as const) : []),
     ...(m?.rol === 'administrador' ? (['equipo', 'bitacora'] as const) : []),
-    ...(sesion.superadministrador ? (['resumen', 'organizaciones', 'prensa', 'historia', 'datos', 'solicitudes'] as const) : []),
+    ...(sesion.superadministrador ? (['resumen', 'organizaciones', 'prensa', 'historia', 'ambiente', 'datos', 'solicitudes'] as const) : []),
     'cuenta',
   ]
   const v = vista && vistas.includes(vista) ? vista : vistas[0]!
@@ -82,6 +83,7 @@ export default function Panel() {
       {v === 'organizaciones' && <Organizaciones c={c} />}
       {v === 'prensa' && <Prensa c={c} />}
       {v === 'historia' && <HistoriaAdmin c={c} />}
+      {v === 'ambiente' && <AmbienteAdmin c={c} />}
       {v === 'datos' && <Datos c={c} />}
       {v === 'solicitudes' && <Solicitudes c={c} />}
     </div>

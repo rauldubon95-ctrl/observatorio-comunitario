@@ -62,6 +62,14 @@ export function armarDatos(indicadores: Indicador[], todo: { indicadores: string
 export const cargarDatos = async (): Promise<DatosMapa> =>
   armarDatos(...(await Promise.all([consultar<Indicador[]>('indicadores'), consultar<Parameters<typeof armarDatos>[1]>('datos_mapa')])))
 
+/** Lo que hace falta para pintar un dato. Los cortes salen de lo que se ve: todo el país o un solo departamento. */
+export function capaDe(datos: DatosMapa | undefined, codigo: string, escala: Nivel, departamento: string): Capa | undefined {
+  const indicador = datos?.indicadores.find((i) => i.codigo === codigo), nivel = indicador && nivelDe(indicador, escala), valores = indicador && datos?.de(codigo, nivel)
+  if (!indicador || !nivel || !valores?.size) return undefined
+  const zona = nivel > 1 ? departamento : '', cerca = [...valores].filter(([t]) => zona && t.startsWith(`${zona}-`)).map(([, v]) => v), visibles = cerca.length > 1 ? cerca : [...valores.values()]
+  return { indicador, nivel, valores, cortes: cortes(visibles), maximo: Math.max(...visibles), zona: cerca.length > 1 ? zona : '' }
+}
+
 /** El nivel en que se puede ver un dato: el pedido, si existe; si no, el más detallado que tenga. */
 export const nivelDe = (i: Indicador, pedido: Nivel): Nivel => (i.niveles.includes(pedido) ? pedido : i.nivel)
 

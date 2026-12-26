@@ -8,7 +8,7 @@ export const COLOR_RESPALDO = { 3: '#7f0d26', 2: '#cf5a3c', 1: '#f2c9a5' } as co
 /** Los hechos que caen en el mismo punto se juntan en una sola marca. */
 export const puntoDe = (h: Hecho) => (h.lon !== null ? `${h.lon},${h.lat}` : h.territorio && territorio(h.territorio)?.nivel === 3 ? h.territorio : null)
 
-export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir }: { hechos: Hecho[]; fuentes: FuenteHistorica[]; departamento: string; elegido: string; elegir: (punto: string) => void }) {
+export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, dibujado }: { dibujado?: (svg: SVGSVGElement | null) => void; hechos: Hecho[]; fuentes: FuenteHistorica[]; departamento: string; elegido: string; elegir: (punto: string) => void }) {
   const topo = useArchivo<Topo>('/geo/sv.json'), aguas = useArchivo<Agua>('/geo/agua.json')
   const base = useMemo(() => {
     if (!topo) return null
@@ -25,7 +25,7 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir }: {
   const k = departamento ? 1.35 : 1
   return (
     <figure>
-      <svg viewBox="0 0 800 460" className="w-full" role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}>
+      <svg ref={dibujado} viewBox="0 0 800 460" className="w-full" role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}>
         {base.fondo && <path d={base.fondo} className="fill-stone-100 stroke-stone-300" strokeWidth={0.6} />}
         {base.mayores.map((z) => <path key={z.codigo} d={z.d} fill="#eef1f8" />)}
         <path d={base.finas} className="fill-none stroke-anil-2/50" strokeWidth={0.5} />
@@ -41,8 +41,8 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir }: {
               <title>{lista.length === 1 ? lista[0]!.nombre : `${lista.length} hechos: ${lista.map((h) => h.nombre).join(', ')}`}</title>
               <circle cx={x} cy={y} r={r + 5} className="fill-transparent" />
               {exacto ? <circle cx={x} cy={y} r={r} fill={COLOR_RESPALDO[respaldo]} className="stroke-tinta" strokeWidth={punto === elegido ? 2.6 : 0.9} />
-                : <rect x={x - r * 0.92} y={y - r * 0.92} width={r * 1.84} height={r * 1.84} transform={`rotate(45 ${x} ${y})`} fill={COLOR_RESPALDO[respaldo]} className="stroke-tinta" strokeWidth={punto === elegido ? 2.6 : 0.9} />}
-              {lista.length > 1 && <text x={x} y={y + 3.6} textAnchor="middle" fontSize={10.5} className={`font-bold ${respaldo === 1 ? 'fill-tinta' : 'fill-white'}`}>{lista.length}</text>}
+                : <path d={`M${x},${y - r * 1.3}L${x + r * 1.3},${y}L${x},${y + r * 1.3}L${x - r * 1.3},${y}Z`} fill={COLOR_RESPALDO[respaldo]} className="stroke-tinta" strokeWidth={punto === elegido ? 2.6 : 0.9} />}
+              {lista.length > 1 && <text x={x} y={y + 3.6} textAnchor="middle" fontSize={10.5} data-claro={respaldo === 1 ? undefined : ''} data-oscuro={respaldo === 1 ? '' : undefined} className={`font-bold ${respaldo === 1 ? 'fill-tinta' : 'fill-white'}`}>{lista.length}</text>}
             </g>
           )
         })}

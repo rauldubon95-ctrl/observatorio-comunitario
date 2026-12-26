@@ -13,7 +13,7 @@ function publicacion(): Plugin {
       const version = createHash('sha256').update(JSON.stringify(archivos)).update(String(Date.now())).digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: trabajador(version, archivos) })
       const lineas = Object.entries(CABECERAS_PAGINA).map(([k, v]) => `  ${k}: ${v}`)
-      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lineas.join('\n')}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/sw.js\n  Cache-Control: no-cache\n` })
+      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lineas.join('\n')}\n\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/teselas/*\n  Cache-Control: public, max-age=604800\n\n/geo/*\n  Cache-Control: public, max-age=3600\n\n/sw.js\n  Cache-Control: no-cache\n` })
     },
   }
 }
@@ -21,7 +21,11 @@ function publicacion(): Plugin {
 const trabajador = (version: string, archivos: string[]) => `// Generado al compilar. Guarda solo los archivos de la aplicación, nunca respuestas de la base de datos.
 const CAJA = 'app-${version}'
 const ARCHIVOS = ${JSON.stringify(archivos)}
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CAJA).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())))
+self.addEventListener('install', (e) => {
+  // La base se consulta sin pasar por aquí: es más rápido, y lo que se envía al cerrar la página no se pierde.
+  if (e.addRoutes) e.waitUntil(e.addRoutes({ condition: { urlPattern: new URL('/api/*', location.origin).href }, source: 'network' }).catch(() => undefined))
+  e.waitUntil(caches.open(CAJA).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()))
+})
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((n) => Promise.all(n.filter((x) => x !== CAJA).map((x) => caches.delete(x)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)

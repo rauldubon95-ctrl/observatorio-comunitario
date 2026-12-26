@@ -21,7 +21,7 @@ flowchart LR
 
 | Rol | Se identifica | Qué puede hacer |
 | --- | --- | --- |
-| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias y hechos históricos, corregir datos del mapa, ver las métricas y atender solicitudes. **No ve reportes sin publicar** |
+| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias, casos ambientales y hechos históricos, corregir datos del mapa, ver las métricas y atender solicitudes. **No ve reportes sin publicar** |
 | Administra una organización | Sí, con segundo factor | Crear formularios, armar su equipo, revisar, publicar, retirar y descargar |
 | Revisa | Sí, con segundo factor | Revisar, devolver, publicar y registrar gestiones |
 | Recolecta | **No.** Entra con una invitación, sin nombre, correo ni teléfono | Llenar reportes y ver en qué estado van |
@@ -32,9 +32,11 @@ flowchart LR
 - **Funciona sin señal.** Lo pendiente queda cifrado en el teléfono y se borra al enviarse.
 - **El mapa no señala.** Si una zona tiene menos de tres publicaciones, se muestra la zona mayor.
 - **Temas sensibles** (tierra, ambiente, convivencia): sin ubicación ni foto, dos revisiones y detalle máximo de municipio.
-- **Contexto con datos oficiales, en tres niveles.** Más de ochenta datos por distrito, municipio o departamento: censo, escuelas, salud, agua, riesgos, transporte y producción. Se pueden comparar y cruzar.
+- **Contexto con datos oficiales, en tres niveles.** Más de cien datos por distrito, municipio o departamento: censo, escuelas, salud, agua, riesgos, transporte y producción. Se pueden comparar y cruzar.
 - **Fichas para llevar.** Cada territorio, mapa y cuadro se descarga en PDF, PNG o JPG. También hay archivos para QGIS y Excel.
-- **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente.
+- **Ambiente.** Casos ambientales y sitios Ramsar sobre imágenes de satélite, con el suelo y los árboles perdidos desde 2001.
+- **Transporte.** Recorridos, flota y siniestros viales por departamento, municipio y distrito, sobre la población y otros datos.
+- **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente. Se descarga con mapa, análisis y detalle por territorio.
 - **Noticias con su fuente.** Llevan marca propia y enlace, y no se mezclan con lo que verificó una organización.
 - **Sin terceros mirando.** Mapa y tipografía propios; no hay rastreadores. Las visitas y descargas se cuentan aquí mismo, solo como totales por día.
 - **Abierto a las IA.** Todo lo público está en `/texto`, una página por lugar, para que lo lean y lo citen con su fuente.

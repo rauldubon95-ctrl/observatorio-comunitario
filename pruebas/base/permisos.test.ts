@@ -58,7 +58,7 @@ describe('lo que nunca debe estar abierto', () => {
     const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace order by 1`)
     const abiertas = []
     for (const { proname } of r.rows) if ((await fallo(visita, proname))?.status !== 401) abiertas.push(proname)
-    expect(abiertas).toEqual(['casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
+    expect(abiertas).toEqual(['ambiente', 'casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
   })
   it('un reporte no guarda autor ni hora', async () => {
     const r = await sql.query(`select column_name, data_type from information_schema.columns where table_schema = 'privado' and table_name = 'reportes'`)
@@ -100,6 +100,8 @@ describe('matriz de permisos', () => {
     ['hechos', () => ({}), ['plataforma']],
     ['guardar_hecho', () => ({ p: { nombre: 'Hecho inventado', desde: '1981-01-02', territorio: 'SV-SV', fuentes: [{ fuente: 'procuraduria', minimo: 3 }] } }), ['plataforma']],
     ['guardar_fuente_historica', () => ({ p_nombre: 'Informe inventado (1990)', p_enlace: `https://informe.prueba/${folio()}`, p_respaldo: 1 }), ['plataforma']],
+    ['casos_ambientales', () => ({}), ['plataforma']],
+    ['guardar_ambiental', () => ({ p: { nombre: 'Caso inventado', tipo: 'agua', estado: 'abierto', territorio: 'SV-SV', resumen: 'Resumen inventado para probar permisos.', fuentes: [{ nombre: 'Medio de prueba', titulo: 'Nota de prueba', enlace: 'https://diario.prueba/nota' }] } }), ['plataforma']],
     ['metricas', () => ({ p_dias: 7 }), ['plataforma']],
     ['corregir_valor', () => ({ p_indicador: 'poblacion', p_territorio: 'SV-SV-NORTE-APASTEPEQUE', p_valor: 1000, p_motivo: 'Valor inventado para probar' }), ['plataforma']],
   ]

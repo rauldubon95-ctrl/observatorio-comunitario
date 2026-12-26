@@ -18,13 +18,13 @@ const MEDIDAS: Record<Medida, { nombre: string; tipo: string; ayuda: string }> =
   ia: { nombre: 'Lecturas de IA', tipo: 'ia', ayuda: 'Páginas que leyó un programa de IA' },
 }
 const NOMBRES: Record<string, Record<string, string>> = {
-  pagina: { mapa: 'Mapa', publicacion: 'Detalle de un caso', analisis: 'Análisis', historia: 'Historia', acerca: 'Acerca', privacidad: 'Aviso de privacidad', solicitud: 'Solicitudes' },
+  pagina: { mapa: 'Mapa', publicacion: 'Detalle de un caso', analisis: 'Análisis', ambiente: 'Ambiente', transporte: 'Transporte', historia: 'Historia', acerca: 'Acerca', privacidad: 'Aviso de privacidad', solicitud: 'Solicitudes' },
   origen: { directo: 'Directo o sin dato', google: 'Google', buscador: 'Otro buscador', facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube', whatsapp: 'WhatsApp', x: 'X', ia: 'Una IA', rauldubon: 'rauldubon.org', otro: 'Otro sitio' },
   visita: { sv: 'El Salvador', centroamerica: 'Resto de Centroamérica', otro: 'Otros países' },
   ia: { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', perplexity: 'Perplexity', copilot: 'Copilot', meta: 'Meta', mistral: 'Mistral', apple: 'Apple', amazon: 'Amazon', commoncrawl: 'Common Crawl', otra: 'Otra' },
   buscador: { google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', yandex: 'Yandex', otro: 'Otro' },
 }
-const COSAS: Record<string, string> = { ficha: 'Ficha de un lugar', mapa: 'Mapa', cuadro: 'Cuadro', hecho: 'Ficha histórica', casos: 'Lista de casos', historia: 'Lista de hechos', datos: 'Datos por territorio' }
+const COSAS: Record<string, string> = { ficha: 'Ficha de un lugar', mapa: 'Mapa', cuadro: 'Cuadro', hecho: 'Ficha histórica', informe: 'Mapa con análisis', ambiente: 'Lista de casos ambientales', transporte: 'Cuadro de transporte', casos: 'Lista de casos', historia: 'Lista de hechos', datos: 'Datos por territorio' }
 const nombre = (t: Total) => (t.tipo === 'descarga' ? `${COSAS[t.detalle.split('_')[0]!]}, ${t.detalle.split('_')[1]!.toUpperCase()}` : (NOMBRES[t.tipo]?.[t.detalle] ?? t.detalle))
 const PERIODOS = { 7: '7 días', 30: '30 días', 90: '90 días', 365: 'Un año' }
 

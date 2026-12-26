@@ -13,6 +13,12 @@ export const Acerca = () => (
     <ul><li>No atiende emergencias.</li><li>No es un canal de denuncia penal y no sustituye a las instituciones.</li><li>No publica nombres ni acusaciones contra personas.</li></ul>
     <h2>Casos tomados de la prensa</h2>
     <p>Llevan la marca «Prensa» y el enlace a la nota. Se escriben con palabras propias, sin nombres de personas, y se ubican por distrito. Ninguna organización los ha comprobado en el lugar. Los conflictos de tierra, ambientales y de convivencia se muestran, como máximo, por municipio.</p>
+    <h2>Casos ambientales conocidos</h2>
+    <p>La pestaña <Link to="/ambiente">Ambiente</Link> reúne los que ya publicaron organizaciones, prensa e instituciones, con su fuente. Ahí sí hay un punto, porque marca un río, un cerro, un cantón o una obra, nunca una vivienda. Los reportes que hacen las comunidades en este sitio siguen la regla anterior y no aparecen con punto.</p>
+    <h2>Imágenes de satélite</h2>
+    <p>Las guarda este mismo sitio, para que ninguna otra empresa sepa qué lugar mira usted. Son de la temporada seca de 2025 a 2026: sirven para ver el territorio, no para comprobar un hecho reciente.</p>
+    <h2>Transporte</h2>
+    <p>La pestaña <Link to="/transporte">Transporte</Link> usa las capas públicas del Viceministerio de Transporte. Lo que no publica por distrito aparece como «sin dato».</p>
     <h2>Datos oficiales alrededor de cada caso</h2>
     <p>El mapa se colorea con datos del censo, escuelas, salud, agua, riesgos, transporte y producción. Se puede ver por distrito, municipio o departamento. Sirven para leer un caso con su contexto, no para explicar su causa. En <Link to="/analisis">Análisis</Link> están las fuentes, sus límites y un archivo para QGIS.</p>
     <h2>Fichas para descargar</h2>

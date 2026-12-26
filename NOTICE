@@ -20,6 +20,15 @@ Obras de terceros
   VI de Vivienda 2024, simplificada.
 - Ríos, lagos y embalses (public/geo/agua.json y datos/cuerpos-agua.csv): © colaboradores de OpenStreetMap,
   bajo la Open Database License 1.0. https://www.openstreetmap.org/copyright
+- Imagen de satélite (public/teselas/imagen): contiene datos Copernicus Sentinel-2 modificados, 2025-2026.
+- Tipo de suelo (public/teselas/suelo y datos/capas/satelite.csv): © Proyecto ESA WorldCover 2021, con datos Copernicus
+  Sentinel modificados (2021), procesados por el consorcio ESA WorldCover. CC BY 4.0. https://esa-worldcover.org
+- Árboles perdidos (public/teselas/bosque y datos/capas/satelite.csv): Hansen, M. C. y otros (2013), «High-Resolution Global
+  Maps of 21st-Century Forest Cover Change», Science 342, 850-853. Hansen/UMD/Google/USGS/NASA, versión 1.13. CC BY 4.0.
+- Sitios Ramsar y áreas protegidas (public/geo/ambiente.json): Autoridad Salvadoreña del Agua y Ministerio de Medio
+  Ambiente y Recursos Naturales, simplificados.
+- Rutas, terminales, flota y siniestros (public/teselas/rutas, public/geo/terminales.json, datos/capas/transporte.csv y
+  flota.csv): Viceministerio de Transporte. Solo totales por territorio, sin datos de personas.
 - Estadística por territorio (datos/capas): Banco Central de Reserva y otras instituciones
   públicas de El Salvador. El enlace de cada fuente está en la página Análisis.
 - Tipografía: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License 1.1.

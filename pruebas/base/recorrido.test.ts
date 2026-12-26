@@ -343,6 +343,57 @@ describe('historia', () => {
   })
 })
 
+describe('casos ambientales', () => {
+  const caso = (c: Record<string, unknown> = {}) => ({ nombre: 'Río inventado', tipo: 'vertidos', estado: 'abierto', desde: 2020, territorio: 'SV-SV-NORTE-APASTEPEQUE', lugar: 'Río inventado', resumen: 'Resumen inventado de lo que afirma la fuente.', situacion: '', nota: '',
+    fuentes: [{ nombre: 'Medio de prueba', titulo: 'Nota uno', enlace: 'https://diario.prueba/1', publicado: '2026-01-02' }, { nombre: 'Universidad de prueba', titulo: 'Estudio', enlace: 'https://estudio.prueba/2', publicado: null }], ...c })
+  const guardar = (p: Record<string, unknown>) => rpc<string>(plataforma, 'guardar_ambiental', { p })
+  const publico = async (codigo: string) => (await rpc<any[]>(visita, 'ambiente')).find((x) => x.codigo === codigo)
+  it('se guarda oculto, se publica con sus fuentes en orden, se corrige y se quita', async () => {
+    const codigo = await guardar(caso())
+    expect(await publico(codigo)).toBeUndefined()
+    await guardar(caso({ codigo, visible: true }))
+    const c = await publico(codigo)
+    expect(c).toMatchObject({ precision: 'distrito', desde: 2020, fuentes: [{ titulo: 'Nota uno', publicado: '2026-01-02' }, { titulo: 'Estudio', publicado: null }] })
+    expect(c.visible).toBeUndefined()
+    await sql.query('update privado.ambientales set lon = -88.7, lat = 13.7 where codigo = $1', [codigo])
+    expect((await publico(codigo)).precision).toBe('lugar')
+    // Al cambiar de territorio, el punto anterior ya no vale.
+    await guardar(caso({ codigo, visible: true, territorio: 'SV-CA' }))
+    expect(await publico(codigo)).toMatchObject({ precision: 'departamento', lon: null, lat: null })
+    await guardar(caso({ codigo, visible: false }))
+    expect(await publico(codigo)).toBeUndefined()
+  })
+  it('explica qué falta', async () => {
+    const f = caso().fuentes[0]!
+    for (const [cambio, mensaje] of [[{ nombre: '' }, 'nombre'], [{ resumen: 'corto' }, 'resumen'], [{ tipo: 'otro' }, 'tipo'], [{ estado: '' }, 'estado'], [{ territorio: 'SV' }, 'lugar'], [{ fuentes: [] }, 'fuente'], [{ fuentes: [{ ...f, enlace: 'javascript:alert(1)' }] }, 'https'], [{ fuentes: [{ ...f, titulo: '' }] }, 'título'],
+      [{ codigo: 'no-existe' }, 'No existe'], [{ resumen: 'Para más información escriba a persona@correo.org hoy.' }, 'correo'], [{ situacion: 'Contacto: 7123-4567' }, 'teléfono']] as const)
+      await expect(guardar(caso(cambio)), JSON.stringify(cambio)).rejects.toThrow(mensaje)
+  })
+  it('un punto fuera del país no entra ni directo en la base', async () => {
+    await expect(sql.query(`insert into privado.ambientales (codigo, nombre, tipo, territorio, resumen, lon, lat) values ('fuera', 'Fuera', 'agua', 'SV-SV', 'Resumen inventado para la prueba.', -80, 10)`)).rejects.toThrow('check')
+  })
+})
+
+describe('transporte y satélite', () => {
+  it('las rutas se cargan en los tres niveles y nunca se suman; la flota solo por departamento', async () => {
+    const poner = (i: string, t: string, v: number) => sql.query('insert into privado.valores (indicador, territorio, periodo, valor) values ($1, $2, 2026, $3)', [i, t, v])
+    for (const [t, v] of [['SV-UN-SUR-CONCHAGUA', 5], ['SV-UN-SUR-LA-UNION', 4], ['SV-UN-SUR', 6], ['SV-UN', 7]] as const) await poner('rutas_bus', t, v)
+    const rutas = new Map((await rpc<any[]>(visita, 'valores_indicador', { p_indicador: 'rutas_bus' })).map((x) => [x.territorio, x.valor]))
+    expect(['SV-UN-SUR-CONCHAGUA', 'SV-UN-SUR', 'SV-UN'].map((t) => rutas.get(t))).toEqual([5, 6, 7])
+    await expect(poner('rutas_bus', 'SV', 9)).rejects.toThrow('nivel')
+    await expect(poner('flota', 'SV-UN-SUR', 9)).rejects.toThrow('nivel')
+    await expect(poner('flota_tasa', 'SV-UN', 9)).rejects.toThrow('calcula')
+  })
+  it('los porcentajes de árboles salen de las hectáreas sumadas, también por municipio', async () => {
+    const [a, b] = ['SV-SS-OESTE-APOPA', 'SV-SS-OESTE-NEJAPA'], hoy = async (i: string, t: string) => (await rpc<any[]>(visita, 'valores_indicador', { p_indicador: i })).find((x) => x.territorio === t)?.valor
+    await sql.query(`insert into privado.valores (indicador, territorio, periodo, valor) select i, t, p, v from (values ('area_km2', $1, 2024, 10), ('area_km2', $2, 2024, 30), ('arboles_ha', $1, 2021, 500), ('arboles_ha', $2, 2021, 300), ('arboles2000_ha', $1, 2000, 400), ('arboles2000_ha', $2, 2000, 0), ('perdida_ha', $1, 2025, 100), ('perdida_ha', $2, 2025, 0)) x(i, t, p, v)
+      on conflict (indicador, territorio, periodo) do update set valor = excluded.valor`, [a, b])
+    expect([await hoy('arboles_pct', a), await hoy('perdida_pct', a), await hoy('perdida_pct', b)]).toEqual([50, 25, undefined])
+    expect(await hoy('arboles_pct', 'SV-SS-OESTE')).toBeCloseTo(20, 1)
+    expect((await rpc<any[]>(visita, 'indicadores')).map((x) => x.codigo)).not.toContain('arboles2000_ha')
+  })
+})
+
 describe('solicitudes sobre datos', () => {
   it('se reciben sin cuenta, vencen en 20 días hábiles y al resolver se borra el contacto', async () => {
     const { vence } = await rpc(visita, 'enviar_solicitud', { p_tipo: 'retiro', p_mensaje: 'Pido retirar esta publicación.', p_contacto: 'x@y.org' })
