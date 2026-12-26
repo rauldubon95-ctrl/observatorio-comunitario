@@ -44,7 +44,7 @@ URL_BASE='postgresql://...' npm run capas
    | `LLAVE` | La misma orden, otra vez: debe ser distinta |
 
    Guarde `PIMIENTA` y `LLAVE` en un gestor de contraseñas. **Si se pierden, todo el personal deberá crear otra vez su contraseña y su segundo factor.**
-4. En las variables de **compilación** agregue `VITE_RESPONSABLE`: quién responde por los datos, domicilio y correo. Mientras el sitio no reciba reportes reales de comunidades, agregue también `VITE_PRUEBA` con el valor `si`: muestra un aviso y pide a los buscadores que no lo incluyan. Quítela antes de recibir datos reales.
+4. El responsable de los datos está escrito en `src/paginas/Textos.tsx`, en el aviso de privacidad. Si usted instala una copia, ponga ahí a quien responde en su caso.
 5. Deje apagados los registros (*Workers Logs*): guardarían la dirección IP de cada visita.
 
 ## 3. Su cuenta de plataforma
@@ -85,8 +85,8 @@ En **Settings → Rules → Rulesets**, cree una regla para `main`: exigir *pull
 ## Antes de recibir datos reales
 
 - [ ] Una persona abogada revisó el aviso de privacidad, el alojamiento fuera del país y los temas sensibles.
-- [ ] `VITE_RESPONSABLE` está completo, y se quitaron `VITE_PRUEBA` y los datos inventados.
-- [ ] Se cambiaron la contraseña del rol `puerta`, `PIMIENTA` y `LLAVE` usadas durante la prueba.
+- [ ] El aviso de privacidad dice quién responde y por qué medio oficial se le escribe.
+- [ ] Se cambiaron la contraseña del rol `puerta`, `PIMIENTA` y `LLAVE` usadas durante el montaje.
 - [ ] Hay al menos dos personas que revisan en cada organización que use temas sensibles.
 - [ ] Alguien distinto de quien programó revisó la seguridad, sobre todo el inicio de sesión.
 - [ ] Se hizo un respaldo y se restauró en un proyecto de prueba.

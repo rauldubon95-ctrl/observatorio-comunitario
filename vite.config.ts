@@ -15,8 +15,6 @@ function cabeceras(): Record<string, string> {
     'Referrer-Policy': 'no-referrer',
     'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()',
     'Cross-Origin-Opener-Policy': 'same-origin',
-    // En modo de prueba, los buscadores no deben mostrar el sitio.
-    ...(process.env.VITE_PRUEBA === 'si' ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}),
   }
 }
 

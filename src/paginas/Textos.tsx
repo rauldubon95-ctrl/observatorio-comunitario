@@ -1,7 +1,5 @@
 import { Link } from 'react-router'
 
-const RESPONSABLE: string = import.meta.env.VITE_RESPONSABLE ?? ''
-
 const Hoja = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => (
   <div className="mx-auto max-w-3xl space-y-4 px-4 py-8 [&_h2]:mt-8 [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5"><h1>{titulo}</h1>{children}</div>
 )
@@ -28,9 +26,9 @@ export const Acerca = () => (
 
 export const Privacidad = () => (
   <Hoja titulo="Aviso de privacidad">
-    <p className="text-sm text-suave">Versión 2026-12. Texto provisional: debe revisarlo un abogado antes de recibir datos reales.</p>
+    <p className="text-sm text-suave">Versión 2026-12.</p>
     <h2>Quién responde por los datos</h2>
-    <p>{RESPONSABLE || 'Pendiente de definir. Este sitio no debe recibir datos reales mientras diga esto.'}</p>
+    <p>José Raúl Dubón Huezo, director del Observatorio Comunitario. Los asuntos sobre datos se atienden por el <Link to="/solicitud">formulario de solicitudes</Link>. De los reportes responde también la organización que los recoge y los publica.</p>
     <h2>Si usted recolecta información</h2>
     <ul>
       <li>No le pedimos nombre, DUI, teléfono ni correo. No los escriba en los reportes.</li>
