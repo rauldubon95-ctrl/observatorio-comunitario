@@ -6,6 +6,8 @@ export type Fondo = 'datos' | 'imagen' | 'suelo' | 'claro'
 export type Encima = 'bosque' | 'rutas'
 export type Muestra = { color: string; texto: string }
 export const FONDOS: Record<Fondo, string> = { datos: 'Datos por territorio', imagen: 'Imagen de satélite', suelo: 'Tipo de suelo', claro: 'Sin fondo' }
+/** Lo elegido en el menú, comparado con la lista: nada de lo que se escriba en la página llega a la dirección de una imagen. */
+export const fondoDe = (v: string): Fondo => (Object.keys(FONDOS) as Fondo[]).find((f) => f === v) ?? 'datos'
 export const LEYENDAS: Record<'suelo' | Encima, Muestra[]> = {
   suelo: [['#2f6b3a', 'Árboles'], ['#0f5a56', 'Manglar'], ['#9aa65a', 'Arbustos'], ['#d3dc9b', 'Pasto'], ['#e8c468', 'Cultivos'], ['#b5483a', 'Construido'], ['#cfc8bd', 'Suelo desnudo'], ['#56b0a6', 'Humedal'], ['#3f86c4', 'Agua']].map(([color, texto]) => ({ color: color!, texto: texto! })),
   bosque: [{ color: '#f2b544', texto: 'Árboles perdidos de 2001 a 2010' }, { color: '#e0662f', texto: 'De 2011 a 2020' }, { color: '#a3123a', texto: 'De 2021 a 2025' }],

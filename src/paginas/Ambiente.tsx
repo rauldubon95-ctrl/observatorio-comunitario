@@ -8,7 +8,7 @@ import { capaDe, cargarDatos, NIVELES, numero, rangos, rotulo } from '../lib/cap
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { informe, type Formato } from '../lib/fichas.ts'
-import { CREDITOS, ESTADOS, FAMILIAS, FONDOS, LEYENDAS, TIPOS, type Encima, type Fondo } from '../lib/fondos.ts'
+import { CREDITOS, ESTADOS, FAMILIAS, FONDOS, LEYENDAS, TIPOS, fondoDe, type Encima, type Fondo } from '../lib/fondos.ts'
 import { useContornos } from '../lib/dibujo.ts'
 import { contar, desglose, leerAmbiente, ramsarDe, zonaEn } from '../lib/resumen.ts'
 import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
@@ -67,7 +67,7 @@ export default function Ambiente() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <ElegirDepartamento valor={departamento} cambiar={cambiar} />
             <Campo etiqueta="Tema">{(p) => <select {...p} value={tipo} onChange={(e) => { quitar(); setTipo(e.target.value) }}><option value="">Todos los temas</option>{Object.entries(TIPOS).map(([c, t]) => <option key={c} value={c}>{t.nombre}</option>)}</select>}</Campo>
-            <Campo etiqueta="Fondo del mapa">{(p) => <select {...p} value={fondo} onChange={(e) => setFondo(e.target.value as Fondo)}>{Object.entries(FONDOS).map(([c, t]) => <option key={c} value={c}>{t}</option>)}</select>}</Campo>
+            <Campo etiqueta="Fondo del mapa">{(p) => <select {...p} value={fondo} onChange={(e) => setFondo(fondoDe(e.target.value))}>{Object.entries(FONDOS).map(([c, t]) => <option key={c} value={c}>{t}</option>)}</select>}</Campo>
             {fondo === 'datos' && <Campo etiqueta="Dato">{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}>{DATOS.flatMap((c) => (capas?.indicadores ?? []).filter((i) => i.codigo === c)).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select>}</Campo>}
           </div>
           <fieldset className="mt-1 mb-2 flex flex-wrap gap-x-5"><legend className="sr-only">Mostrar en el mapa</legend>
