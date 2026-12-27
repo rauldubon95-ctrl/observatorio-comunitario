@@ -30,6 +30,7 @@ npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 - Los secretos (`URL_BASE`, `PIMIENTA`, `LLAVE`) viven en Cloudflare. Nunca los pida, muestre ni escriba.
 - La regla de datos personales vive en dos sitios, `src/lib/privacidad.ts` y `privado.dato_personal`. Cámbielas juntas; una prueba las compara.
 - **Mapa:** hay un solo componente (`src/componentes/Mapa.tsx`) para Mapa, Ambiente y Transporte. Los cuadros de satélite salen de `scripts/capas/satelite.py` y `transporte.py`; después corra `scripts/capas/indice.py`. Nunca pida imágenes a otro servidor.
+- **Acercar el mapa:** elegir un territorio, o tocar su nombre en el camino de arriba, lleva el mapa hasta ahí (`acercar.ts` y `ControlesMapa.tsx`). El mapa de Historia (`MapaHechos.tsx`) usa lo mismo.
 - El punto de un caso ambiental marca un río, un cerro, un cantón o una obra: nunca una vivienda. Los reportes de comunidades no llevan punto.
 - Un conteo que no se puede sumar (rutas que pasan) lleva `cada_nivel` y se carga por distrito, municipio y departamento.
 - El territorio se genera con `npm run territorio` y las escuelas con `scripts/capas/servicios.py`. No edite a mano los archivos que producen.

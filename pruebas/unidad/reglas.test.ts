@@ -3,11 +3,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { geoArea } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ajustar, hacia, TODO, TOPE } from '../../src/componentes/acercar.ts'
+import { ajustar, encuadre, hacia, TODO, TOPE } from '../../src/componentes/acercar.ts'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
 import { armarDatos, conUnidad, cortes, grupo, mediana, nivelDe, PALETAS, rangos, relacion, rotulo } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { llegada, pagina } from '../../src/lib/contar.ts'
+import { ALTO, ANCHO, plano, type Topo } from '../../src/lib/dibujo.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
 import { cuadros, type Indice } from '../../src/lib/fondos.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
@@ -245,6 +246,16 @@ describe('mapa con satélite', () => {
     expect(hacia(v, 0.01, 400, 230)).toEqual(TODO)
     expect(hacia(TODO, 99, 799, 459).k).toBe(TOPE)
     expect(ajustar(2, 9999, -5)).toEqual({ k: 2, x: 400, y: 0 })
+  })
+  it('cada departamento, municipio y distrito se puede ver completo y más de cerca que su nivel de arriba', () => {
+    const { silueta } = plano(JSON.parse(readFileSync('public/geo/sv.json', 'utf8')) as Topo, '')
+    expect(silueta('SV-NO-EXISTE')).toBeNull()
+    for (const t of TERRITORIOS.filter((x) => x.nivel > 0)) {
+      const [[a, b], [c, d]] = silueta(t.codigo)!.caja, v = encuadre([[a, b], [c, d]])
+      expect(v.x <= a + 0.01 && v.y <= b + 0.01 && v.x + ANCHO / v.k >= c - 0.01 && v.y + ALTO / v.k >= d - 0.01, t.codigo).toBe(true)
+      if (t.nivel > 1) expect(v.k, t.codigo).toBeGreaterThanOrEqual(encuadre(silueta(t.padre!)!.caja).k - 0.01)
+      expect(v.k, t.codigo).toBeGreaterThan(1.3)
+    }
   })
   it('pide solo los cuadros que existen y que se ven', () => {
     const indice = { imagen: { 8: { 117: [[63, 65]] as [number, number][] }, 9: { 234: [[126, 126], [130, 131]] as [number, number][] } } }, tesela = (z: number, x: number, y: number): [number, number, number] => { const l = 512 / 2 ** (z - 8); return [(x - 63 * 2 ** (z - 8)) * l, (y - 117 * 2 ** (z - 8)) * l, l] }

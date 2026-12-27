@@ -287,7 +287,7 @@ export async function informe(formato: Formato, f: Informe) {
     copiarSvg(d.l, f.svg, M, d.y, k, imagenes); d.l.rect(M, d.y, d.util, 460 * k, { trazo: LINEA, grosor: 1.5 })
     d.y += 460 * k + 10
     d.leyenda(f.leyenda)
-    d.parrafo(f.mapa, { tam: 16, color: SUAVE, despues: 4 })
+    d.parrafo(`${ventana(f.svg).ancho < 799 ? 'El mapa está acercado: muestra solo una parte del territorio. El análisis y los cuadros lo cubren completo. ' : ''}${f.mapa}`, { tam: 16, color: SUAVE, despues: 4 })
     d.titulo('Qué muestra')
     for (const h of f.hallazgos) d.parrafo(h, { tam: 20, despues: 9 })
     if (f.columnas) d.columnas(f.columnas.titulo, f.columnas.datos, f.columnas.nota)

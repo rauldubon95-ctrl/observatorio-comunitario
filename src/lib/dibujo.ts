@@ -8,6 +8,8 @@ import type { Nivel } from './tipos.ts'
 
 export type Topo = Topology<{ distritos: GeometryCollection<{ c: string }>}>
 export type Agua = { features: { properties: { n: string; t: 'rio' | 'lago' }; geometry: GeoPermissibleObjects }[] }
+/** Esquina de arriba a la izquierda y de abajo a la derecha, en puntos del mapa. */
+export type Caja = [[number, number], [number, number]]
 export type Zona = { codigo: string; d: string; centro: [number, number]; ancho: number }
 export const ANCHO = 800, ALTO = 460
 
@@ -47,6 +49,11 @@ export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCH
       return { codigo, d: trazo(forma) ?? '', centro: trazo.centroid(forma), ancho: b - a }
     })
   }
+  /** Dónde cae un departamento, municipio o distrito, y su contorno. No existe si está fuera de lo que se dibuja. */
+  const silueta = (codigo: string): { d: string; caja: Caja } | null => {
+    const g = visibles.filter((x) => ruta(x.properties!.c).some((t) => t.codigo === codigo)), forma = g.length ? merge(topo, g) : null
+    return forma && { d: trazo(forma) ?? '', caja: trazo.bounds(forma) }
+  }
   const linea = (nivel: Nivel) => trazo(mesh(topo, todo, (x, y) => x === y || zonaDe((x as Forma).properties!.c, nivel) !== zonaDe((y as Forma).properties!.c, nivel))) ?? ''
   // Los cuadros de satélite usan la misma proyección: basta con saber dónde cae su esquina.
   const mundo = 2 * Math.PI * proyeccion.scale()
@@ -54,5 +61,5 @@ export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCH
     const n = 2 ** z, [a, b] = proyeccion([(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI])!
     return [a, b, mundo / n]
   }
-  return { mundo, tesela, trazo, zonas, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
+  return { mundo, tesela, trazo, zonas, silueta, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
 }
