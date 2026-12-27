@@ -8,9 +8,9 @@ import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
 import { armarDatos, conUnidad, cortes, grupo, mediana, nivelDe, PALETAS, rangos, relacion, rotulo } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { llegada, pagina } from '../../src/lib/contar.ts'
-import { ALTO, ANCHO, plano, type Topo } from '../../src/lib/dibujo.ts'
+import { adentro, ALTO, ANCHO, plano, type Topo } from '../../src/lib/dibujo.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
-import { cuadros, type Indice } from '../../src/lib/fondos.ts'
+import { acomodar, cuadros, LETREROS, type Indice, type Lugar } from '../../src/lib/fondos.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
 import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
@@ -263,6 +263,27 @@ describe('mapa con satélite', () => {
     expect(cuadros(indice, 'imagen', mundo, 1, [0, 0, 800, 460], tesela).map((c) => c.archivo)).toEqual(['/teselas/imagen/8/63/117.webp', '/teselas/imagen/8/64/117.webp'])
     expect(cuadros(indice, 'imagen', mundo, 2, [0, 0, 400, 230], tesela).map((c) => c.archivo)).toEqual(['/teselas/imagen/9/126/234.webp'])
     expect(cuadros(indice, 'no-existe', mundo, 1, [0, 0, 800, 460], tesela)).toEqual([])
+  })
+  it('el rótulo de un lugar cae dentro de ese lugar, aunque esté partido o tenga forma de herradura', () => {
+    expect(adentro([[[[0, 0], [10, 0], [10, 10], [8, 10], [8, 2], [2, 2], [2, 10], [0, 10]]]])).toEqual([5, 10 / 12])
+    expect(adentro([[[[0, 0], [1, 0], [1, 1], [0, 1]]], [[[100, 0], [120, 0], [120, 12], [100, 12]]]])![0]).toBe(110)
+    expect(adentro([])).toBeUndefined()
+  })
+  it('los nombres no se enciman y primero van los más importantes', () => {
+    const lugar = (nombre: string, x: number, clase: Lugar[3]) => ({ nombre, x, y: 100, clase }), vista: [number, number, number, number] = [0, 0, 800, 460]
+    const lista = [lugar('Ciudad', 100, 1), lugar('Pegado', 120, 3), lugar('Lejos', 400, 3), lugar('Fuera', 900, 1), lugar('Cortado', 790, 1)]
+    expect(acomodar(lista, 12, vista, 1).map((l) => l.nombre)).toEqual(['Ciudad', 'Lejos'])
+    expect(acomodar(lista, 9, vista, 1).map((l) => l.nombre)).toEqual(['Ciudad'])
+    expect(acomodar(lista, 12, vista, 1, [[0, 0, 300, 200]]).map((l) => l.nombre)).toEqual(['Lejos'])
+  })
+  it('los nombres de lugares son del país, tienen clase conocida y no traen datos personales', () => {
+    const lista = JSON.parse(readFileSync('public/geo/lugares.json', 'utf8')) as Lugar[]
+    expect(lista.length).toBeGreaterThan(3000)
+    for (const [nombre, lon, lat, clase] of lista) {
+      expect(LETREROS[clase], nombre).toBeDefined()
+      expect(lon > -90.2 && lon < -87.6 && lat > 13.1 && lat < 14.5, nombre).toBe(true)
+      expect(datoPersonal(nombre), nombre).toBeFalsy()
+    }
   })
   it('todo cuadro del índice es un archivo del sitio', () => {
     const indice = JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice

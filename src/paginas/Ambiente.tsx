@@ -8,7 +8,7 @@ import { capaDe, cargarDatos, NIVELES, numero, rangos, rotulo } from '../lib/cap
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { informe, type Formato } from '../lib/fichas.ts'
-import { CREDITOS, ESTADOS, FAMILIAS, FONDOS, LEYENDAS, TIPOS, fondoDe, type Encima, type Fondo } from '../lib/fondos.ts'
+import { ESTADOS, FAMILIAS, LEYENDAS, TIPOS, type Encima } from '../lib/fondos.ts'
 import { useContornos } from '../lib/dibujo.ts'
 import { contar, desglose, leerAmbiente, ramsarDe, zonaEn } from '../lib/resumen.ts'
 import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
@@ -16,12 +16,12 @@ import type { Ambiental } from '../lib/tipos.ts'
 
 const DATOS = ['perdida_pct', 'arboles_pct', 'construido_pct', 'ramsar_pct', 'protegida_pct', 'incendios_tasa', 'riesgo', 'inundacion', 'deslizamiento', 'sequia', 'agua_chorro', 'sin_sanitario', 'recoleccion_basura', 'cana_area', 'densidad']
 const VINETA = [['arboles_pct', 'Territorio con árboles'], ['perdida_pct', 'Árboles perdidos desde 2001'], ['construido_pct', 'Territorio construido'], ['ramsar_pct', 'En sitio Ramsar'], ['protegida_pct', 'En área protegida'], ['cana_area', 'Sembrado de caña'], ['riesgo', 'Riesgo de desastres, 0 a 10']] as const
-const PERDIDA: Encima[] = ['bosque'], NADA: Encima[] = []
+const PERDIDA: Encima[] = ['bosque'], NADA: Encima[] = [], SATELITE = { fondo: 'imagen' } as const
 
 export default function Ambiente() {
   const { datos: casos, error } = useCarga(cargarAmbientales, []), { datos: capas } = useCarga(cargarDatos, []), contornos = useContornos(true)
   const [parametros, setParametros] = useSearchParams(), departamento = parametros.get('departamento') ?? '', abierto = parametros.get('caso') ?? ''
-  const [fondo, setFondo] = useState<Fondo>('imagen'), [dato, setDato] = useState('perdida_pct'), [tipo, setTipo] = useState(''), [estado, setEstado] = useState('')
+  const [dato, setDato] = useState(''), [tipo, setTipo] = useState(''), [estado, setEstado] = useState('')
   const [ramsar, setRamsar] = useState(true), [protegidas, setProtegidas] = useState(false), [bosque, setBosque] = useState(false), [ver, setVer] = useState(true)
   const [punto, setPunto] = useState(''), [elegido, setElegido] = useState('')
   const svg = useRef<SVGSVGElement | null>(null), lado = useRef<HTMLElement>(null)
@@ -41,11 +41,11 @@ export default function Ambiente() {
     lugar: c.lugar, longitud: c.lon ?? '', latitud: c.lat ?? '', ubicacion: EXACTITUD[c.precision], resumen: c.resumen, situacion: c.situacion, nota: c.nota, fuentes: c.fuentes.map((f) => `${f.nombre}: ${f.titulo}. ${f.enlace}`).join(' | '),
   })))) }
   const documento = (f: Formato) => {
-    const i = fondo === 'datos' ? capa?.indicador : undefined, textos = i && capa ? rangos(capa.cortes, capa.maximo, i.decimales) : [], colores = coloresDe(capa, encima)
+    const mapa = svg.current!.dataset, i = mapa.fuerza === 'nada' ? undefined : capa?.indicador, textos = i && capa ? rangos(capa.cortes, capa.maximo, i.decimales) : [], colores = coloresDe(capa, encima)
     return informe(f, {
       titulo: `Casos ambientales. ${zona}`, nombre: `ambiente-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, sub: `${filtrados.length} casos registrados por organizaciones, prensa e instituciones${tipo ? `, sobre ${TIPOS[tipo as Ambiental['tipo']].nombre.toLowerCase()}` : ''}.`, svg: svg.current!,
-      leyenda: [...(ver ? FAMILIAS : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : []), ...(protegidas ? [{ color: '#2e8b4a', texto: 'Área protegida' }] : []), ...(bosque ? LEYENDAS.bosque : []), ...(fondo === 'suelo' ? LEYENDAS.suelo : []), ...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! }))],
-      mapa: [ver && 'Un rombo indica que solo se sabe el distrito.', i && `Colores: ${rotulo(i)}. Fuente: ${i.fuente}, ${i.institucion}.`, (fondo === 'imagen' || fondo === 'suelo') && CREDITOS[fondo].texto, bosque && CREDITOS.bosque.texto].filter(Boolean).join(' '),
+      leyenda: [...(ver ? FAMILIAS : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : []), ...(protegidas ? [{ color: '#2e8b4a', texto: 'Área protegida' }] : []), ...(bosque ? LEYENDAS.bosque : []), ...(mapa.fondo === 'suelo' ? LEYENDAS.suelo : []), ...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! }))],
+      mapa: [ver && 'Un rombo indica que solo se sabe el distrito.', i && `Colores: ${rotulo(i)}. Fuente: ${i.fuente}, ${i.institucion}.`].filter(Boolean).join(' '),
       hallazgos: frases,
       cuadros: [
         { titulo: 'Casos por territorio', columnas: [{ titulo: 'Municipio', ancho: 0.3 }, { titulo: 'Distrito', ancho: 0.27 }, { titulo: 'Casos', ancho: 0.08, derecha: true }, { titulo: 'Temas', ancho: 0.35 }],
@@ -67,13 +67,12 @@ export default function Ambiente() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <ElegirDepartamento valor={departamento} cambiar={cambiar} />
             <Campo etiqueta="Tema">{(p) => <select {...p} value={tipo} onChange={(e) => { quitar(); setTipo(e.target.value) }}><option value="">Todos los temas</option>{Object.entries(TIPOS).map(([c, t]) => <option key={c} value={c}>{t.nombre}</option>)}</select>}</Campo>
-            <Campo etiqueta="Fondo del mapa">{(p) => <select {...p} value={fondo} onChange={(e) => setFondo(fondoDe(e.target.value))}>{Object.entries(FONDOS).map(([c, t]) => <option key={c} value={c}>{t}</option>)}</select>}</Campo>
-            {fondo === 'datos' && <Campo etiqueta="Dato">{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}>{DATOS.flatMap((c) => (capas?.indicadores ?? []).filter((i) => i.codigo === c)).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select>}</Campo>}
+            <Campo etiqueta="Color por distrito">{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}><option value="">Ninguno, para ver el territorio</option>{DATOS.flatMap((c) => (capas?.indicadores ?? []).filter((i) => i.codigo === c)).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select>}</Campo>
           </div>
           <fieldset className="mt-1 mb-2 flex flex-wrap gap-x-5"><legend className="sr-only">Mostrar en el mapa</legend>
             <Marcar texto="Casos" valor={ver} cambiar={setVer} /><Marcar texto="Sitios Ramsar" valor={ramsar} cambiar={setRamsar} /><Marcar texto="Áreas protegidas" valor={protegidas} cambiar={setProtegidas} /><Marcar texto="Árboles perdidos desde 2001" valor={bosque} cambiar={setBosque} />
           </fieldset>
-          <Mapa departamento={departamento} elegido={elegido} elegir={(c) => { setPunto(''); setElegido(c === elegido ? '' : c); bajar(c !== elegido) }} escala={3} capa={fondo === 'datos' ? capa : undefined} datos={capas} vineta={VINETA} fondo={fondo} encima={encima} ramsar={ramsar} protegidas={protegidas} puntos={ver ? puntos : undefined} punto={punto} elegirPunto={(p) => { setElegido(''); setPunto(p); bajar(!!p) }} familias={ver ? FAMILIAS : undefined} dibujado={(x) => { svg.current = x }} />
+          <Mapa departamento={departamento} elegido={elegido} elegir={(c) => { setPunto(''); setElegido(c === elegido ? '' : c); bajar(c !== elegido) }} escala={3} capa={capa} sinColor={!dato} inicial={SATELITE} datos={capas} vineta={VINETA} encima={encima} ramsar={ramsar} protegidas={protegidas} puntos={ver ? puntos : undefined} punto={punto} elegirPunto={(p) => { setElegido(''); setPunto(p); bajar(!!p) }} familias={ver ? FAMILIAS : undefined} dibujado={(x) => { svg.current = x }} />
           {filtrados.length > 0 && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y detalle por territorio" crear={documento} /></div>}
         </section>
 

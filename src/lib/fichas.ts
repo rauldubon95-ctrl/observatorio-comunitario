@@ -4,7 +4,7 @@ import type { Escuela } from './escuelas.ts'
 import { donde, fechaHecho, victimas } from './historia.ts'
 import { cargarLetra, LienzoImagen, LienzoPdf, type Lienzo } from './lienzo.ts'
 import { ruta, territorio } from './territorio.ts'
-import { ESTADOS, TIPOS, type Muestra } from './fondos.ts'
+import { CREDITOS, ESTADOS, TIPOS, type Muestra } from './fondos.ts'
 import type { Ambiental, Hecho, Indicador, Nivel } from './tipos.ts'
 
 export type Formato = 'pdf' | 'png' | 'jpg'
@@ -225,6 +225,9 @@ function aHex(css: string, opacidad: string): string | undefined {
 }
 /** Lo que se ve del mapa: esquina y ancho, según cuánto se haya acercado. */
 const ventana = (svg: SVGSVGElement) => { const v = svg.viewBox.baseVal; return { x: v.x, y: v.y, ancho: v.width } }
+const raizDe = (e: Element) => e.closest('[data-debajo]') ?? e.parentElement!
+/** Lo que hay que aclarar del mapa y las fuentes de las capas que se están viendo, para el pie de lo que se descarga. */
+const fuentesDe = (svg: SVGSVGElement) => [...(svg.dataset.limpio ? [`${svg.dataset.limpio} se deja sin color para que se vea el terreno.`] : []), ...(svg.dataset.capas ?? '').split(' ').filter((c): c is keyof typeof CREDITOS => c in CREDITOS).map((c) => CREDITOS[c].texto)]
 /** Junta en una sola imagen los cuadros de satélite que se están viendo. Los contornos con transparencia van ahí mismo: en el PDF taparían la imagen. */
 export async function juntarImagenes(svg: SVGSVGElement): Promise<HTMLCanvasElement | undefined> {
   const partes = [...svg.querySelectorAll<SVGImageElement>('image')]
@@ -232,10 +235,15 @@ export async function juntarImagenes(svg: SVGSVGElement): Promise<HTMLCanvasElem
   const v = ventana(svg), k = 2000 / v.ancho, lienzo = Object.assign(document.createElement('canvas'), { width: 2000, height: 1150 }), c = lienzo.getContext('2d')!
   c.fillStyle = '#fff'; c.fillRect(0, 0, 2000, 1150)
   c.setTransform(k, 0, 0, k, -v.x * k, -v.y * k)
-  for (const e of partes[0]!.parentElement!.querySelectorAll('path')) { if (partes[0]!.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) break; const s = getComputedStyle(e); if (s.fill !== 'none') { c.fillStyle = s.fill; c.fill(new Path2D(e.getAttribute('d')!)) } }
-  const listas = await Promise.all(partes.map(async (e) => { const i = new Image(); i.src = e.getAttribute('href')!; await i.decode().catch(() => undefined); return [e, i] as const }))
-  for (const [e, i] of listas) if (i.naturalWidth) { const n = (a: string) => Number(e.getAttribute(a)); c.drawImage(i, n('x'), n('y'), n('width'), n('height')) }
-  for (const e of svg.querySelectorAll('path[fill-opacity]')) { c.globalAlpha = Number(e.getAttribute('fill-opacity')); c.fillStyle = e.getAttribute('fill')!; c.fill(new Path2D(e.getAttribute('d')!)) }
+  for (const e of raizDe(partes[0]!).querySelectorAll('path')) { if (partes[0]!.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) break; const s = getComputedStyle(e); if (s.fill !== 'none') { c.fillStyle = s.fill; c.fill(new Path2D(e.getAttribute('d')!)) } }
+  const listas = new Map(await Promise.all(partes.map(async (e) => { const i = new Image(); i.src = e.getAttribute('href')!; await i.decode().catch(() => undefined); return [e as Element, i] as const })))
+  // En el mismo orden que en pantalla: fondo, color del dato, calles y contornos.
+  for (const e of svg.querySelectorAll('image, path[fill-opacity]')) {
+    const i = listas.get(e), n = (a: string) => Number(e.getAttribute(a))
+    c.globalAlpha = i ? 1 : n('fill-opacity')
+    if (i?.naturalWidth) c.drawImage(i, n('x'), n('y'), n('width'), n('height'))
+    else if (!i) { c.fillStyle = e.getAttribute('fill')!; c.fill(new Path2D(e.getAttribute('d')!), e.getAttribute('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero') }
+  }
   return lienzo
 }
 /** Copia el mapa que se está viendo. */
@@ -247,27 +255,27 @@ function copiarSvg(l: Lienzo, svg: SVGSVGElement, x: number, y: number, k: numbe
     for (const e of [...svg.querySelectorAll<SVGElement>('path, circle'), ...svg.querySelectorAll<SVGElement>('text')]) {
       if (e.closest('[data-c], [data-p], [data-angosto]')) continue
       // Lo que está debajo del satélite ya viene en la imagen.
-      if (imagenes && primera && e.parentElement === primera.parentElement && e.compareDocumentPosition(primera) & Node.DOCUMENT_POSITION_FOLLOWING) continue
+      if (imagenes && primera && raizDe(primera).contains(e) && e.compareDocumentPosition(primera) & Node.DOCUMENT_POSITION_FOLLOWING) continue
       const s = getComputedStyle(e), num = (a: string) => Number(e.getAttribute(a)), fijo = s.vectorEffect === 'non-scaling-stroke' ? k : kk
       const p = { relleno: e.hasAttribute('fill-opacity') ? undefined : aHex(s.fill, s.fillOpacity), trazo: aHex(s.stroke, s.strokeOpacity), grosor: parseFloat(s.strokeWidth) * fijo }
       if (e.tagName === 'path') l.ruta(e.getAttribute('d') ?? '', X, Y, kk, p)
       else if (e.tagName === 'circle') l.circulo(X + num('cx') * kk, Y + num('cy') * kk, num('r') * kk, p)
-      else { const tam = parseFloat(s.fontSize) * kk, t = e.textContent ?? '', claro = 'claro' in e.dataset; l.texto(t, X + num('x') * kk - l.medir(t, tam, true) / 2, Y + num('y') * kk, tam, claro ? '#ffffff' : TINTA, true, claro || 'oscuro' in e.dataset ? undefined : tam / 4) }
+      else { const tam = parseFloat(s.fontSize) * kk, t = e.textContent ?? '', claro = 'claro' in e.dataset; l.texto(t, X + num('x') * kk - (s.textAnchor === 'start' ? 0 : l.medir(t, tam, true) / 2), Y + num('y') * kk, tam, claro ? '#ffffff' : (aHex(s.fill, '1') ?? TINTA), true, claro || 'oscuro' in e.dataset ? undefined : tam / 4) }
     }
   })
 }
 export type Lamina = { titulo: string; sub: string; svg: SVGSVGElement; leyenda: Muestra[]; dato: string; notas: string[] }
 /** Lámina apaisada con el mapa tal como se ve en pantalla. */
 export async function laminaMapa(formato: Formato, { titulo, sub, svg, leyenda, dato, notas }: Lamina) {
-  const imagenes = await juntarImagenes(svg)
+  const imagenes = await juntarImagenes(svg), pie = [...notas, ...fuentesDe(svg)]
   return descargar(formato, `mapa-${archivoDe(titulo)}`, titulo, (d) => {
-    d.cabecera(titulo, sub)
-    const libre = d.alto - d.y - PIE - 40 - notas.length * 46 - 70, k = Math.min(d.util / 800, libre / 460), x = (d.ancho - 800 * k) / 2
+    d.cabecera(titulo, svg.dataset.lugar && ventana(svg).ancho < 799 ? `${sub}. Mapa acercado a ${svg.dataset.lugar}` : sub)
+    const libre = d.alto - d.y - PIE - 40 - pie.length * 46 - 70, k = Math.min(d.util / 800, libre / 460), x = (d.ancho - 800 * k) / 2
     copiarSvg(d.l, svg, x, d.y, k, imagenes)
     d.y += 460 * k + 12
     d.parrafo(dato, { tam: 20, negrita: true, despues: 6 })
     d.leyenda(leyenda)
-    for (const n of notas) d.parrafo(n, { tam: 15.5, color: SUAVE, despues: 4 })
+    for (const n of pie) d.parrafo(n, { tam: 15.5, color: SUAVE, despues: 4 })
   }, { ancho: CARTA[1], alto: CARTA[0] })
 }
 
@@ -297,6 +305,6 @@ export async function informe(formato: Formato, f: Informe) {
       if (c.nota) d.parrafo(c.nota, { tam: 16, color: SUAVE })
     }
     if (formato !== 'pdf' && f.cuadros.some((c) => c.soloPdf)) d.parrafo('El PDF trae además la lista completa, con sus fuentes.', { tam: 17, negrita: true })
-    for (const n of f.notas) d.parrafo(n, { tam: 15.5, color: SUAVE, despues: 6 })
+    for (const n of [...f.notas, ...fuentesDe(f.svg)]) d.parrafo(n, { tam: 15.5, color: SUAVE, despues: 6 })
   }, { crece: true })
 }

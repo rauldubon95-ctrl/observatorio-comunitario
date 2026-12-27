@@ -10,7 +10,7 @@
 | Registros de Cloudflare apagados | Guardarían la dirección IP de cada visita | Diagnosticar una falla es más difícil |
 | Una base real en las pruebas, no una imitación | Los permisos se comprueban igual que en producción | Hace falta Docker para correrlas |
 | Funciones en lugar de tablas expuestas | Una sola puerta que revisar; no depende de no olvidar una política | Cada consulta nueva exige una función |
-| Mapa propio en SVG | No avisa a terceros qué zona se mira, funciona sin señal y pesa menos de 40 KB | No muestra calles ni relieve |
+| Mapa propio en SVG | No avisa a terceros qué zona se mira, y los límites funcionan sin señal y pesan menos de 40 KB | Las calles, el relieve y los nombres hay que prepararlos y actualizarlos a mano |
 | Noticias en su propia tabla, con marca y enlace | No se confunden con lo que verificó una organización | El mapa une dos listas |
 | Colorear tasas y no totales | Un mapa de totales solo muestra dónde vive más gente | Los totales se ven en la ficha de cada caso, no en el mapa |
 | Cálculos en una vista, no guardados | Un dato corregido no deja cifras viejas en otra parte | Se calculan en cada consulta |
@@ -19,7 +19,9 @@
 | Versión libre AGPL-3.0 | Quien ofrezca en línea una versión modificada debe compartirla | Algunas empresas no la usarán |
 | Historia: lo que dice cada fuente, sin elegir una cifra | Las fuentes no coinciden y la mayoría de los hechos no se ha comprobado uno por uno | Un hecho puede mostrar un rango amplio |
 | Fichas hechas en el navegador | Nadie registra qué territorio consulta una persona y no cuesta servidor | El programa pesa unos 20 KB más |
-| Satélite guardado en el sitio | Un servicio de mapas sabría qué lugar mira cada visita, y cobra o corta el servicio | Son 21 MB, llegan a unos 19 metros por punto y hay que rehacerlos para actualizarlos |
+| Satélite guardado en el sitio | Un servicio de mapas sabría qué lugar mira cada visita, y cobra o corta el servicio | Son 49 MB con el terreno y las calles, llegan a unos 19 metros por punto y hay que rehacerlos para actualizarlos |
+| Al acercarse se ve el territorio, no el color | De cerca, un color liso no dice nada nuevo; las calles y los nombres sí ayudan a ubicarse | Abrir un distrito en el teléfono descarga cerca de 0.8 MB la primera vez |
+| Nombres de lugares de OpenStreetMap, sin viviendas sueltas | Tienen licencia libre y cubren todo el país | Faltan cantones y caseríos, y algunos están escritos con errores |
 | Casos ambientales con punto; reportes de comunidades, no | Los primeros ya son públicos y marcan un río o una obra. Un reporte puede señalar a quien lo hizo | Hay dos reglas que explicar |
 | Lo que el Viceministerio de Transporte no publica queda «sin dato» | Repartir la flota de un departamento entre sus distritos sería inventarla | El cuadro por distrito tiene huecos |
 | Métricas propias, solo totales por día | Permite saber si el sitio sirve sin vigilar a nadie ni depender de otra empresa | No se sabe cuántas personas distintas son |

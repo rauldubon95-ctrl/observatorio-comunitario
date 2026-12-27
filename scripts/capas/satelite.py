@@ -148,11 +148,13 @@ def origenes(que):
     return [f'https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_{que}_20N_{t}.tif' for t in ('100W', '090W')]
 
 
-def sobre_malla(que, remuestreo):
+def sobre_malla(que, remuestreo, todo=False):
     r = np.zeros((ALTO, ANCHO), 'uint8')
     for o in origenes(que):
-        t = leer(o, 1, remuestreo); r = np.where(r == 0, t, r)
-    return r * mascara_pais()
+        # Si ya está descargado en la carpeta de trabajo, se usa esa copia.
+        copia = T / o.rsplit('/', 1)[1]
+        t = leer(str(copia) if copia.exists() else o, 1, remuestreo); r = np.where(r == 0, t, r)
+    return r if todo else r * mascara_pais()
 
 
 def suelo():

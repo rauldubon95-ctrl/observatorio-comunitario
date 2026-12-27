@@ -1,4 +1,4 @@
-import { geoMercator, geoPath, type GeoPermissibleObjects } from 'd3-geo'
+import { geoContains, geoMercator, geoPath, type GeoPermissibleObjects } from 'd3-geo'
 import { useEffect, useState } from 'react'
 import { feature, merge, mesh } from 'topojson-client'
 import type { GeometryCollection, MultiPolygon, Polygon, Topology } from 'topojson-specification'
@@ -32,6 +32,20 @@ export function useArchivo<T>(archivo: string | null): T | undefined {
 /** Los contornos de los sitios Ramsar y de las áreas protegidas. */
 export const useContornos = (pedir: boolean) => useArchivo<Contorno>(pedir ? '/geo/ambiente.json' : null)
 
+/** Un punto que sí cae dentro: el medio del tramo más ancho de la parte más grande. Para lugares partidos o en forma de herradura. */
+export function adentro(partes: [number, number][][][]): [number, number] | undefined {
+  const area = (r: [number, number][]) => Math.abs(r.reduce((s, [x, y], n) => { const [a, b] = r[(n + 1) % r.length]!; return s + x * b - a * y }, 0))
+  const anillos = [...partes].sort((a, b) => area(b[0]!) - area(a[0]!))[0]
+  if (!anillos) return undefined
+  const ys = anillos[0]!.map((p) => p[1]), arriba = Math.min(...ys), alto = Math.max(...ys) - arriba
+  let mejor = 0, punto: [number, number] | undefined
+  for (let n = 1; n < 12; n++) {
+    const y = arriba + (alto * n) / 12, cortes = anillos.flatMap((r) => r.flatMap(([x, b], i) => { const [c, d] = r[(i + 1) % r.length]!; return b > y !== d > y ? [x + ((y - b) / (d - b)) * (c - x)] : [] })).sort((a, b) => a - b)
+    for (let i = 0; i + 1 < cortes.length; i += 2) { const largo = cortes[i + 1]! - cortes[i]!; if (largo > mejor) { mejor = largo; punto = [(cortes[i]! + cortes[i + 1]!) / 2, y] } }
+  }
+  return punto
+}
+
 /** Prepara el país, o un departamento, para dibujarlo en un cuadro de ANCHO por ALTO. */
 export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCHO, alto = ALTO) {
   type Forma = Polygon<{ c: string }> | MultiPolygon<{ c: string }>
@@ -41,12 +55,17 @@ export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCH
   const todo = { type: 'GeometryCollection' as const, geometries: visibles }
   const proyeccion = geoMercator().fitExtent([[margen, margen], [ancho - margen, alto - margen]], feature(topo, todo))
   const trazo = geoPath(proyeccion)
+  const centroDe = (forma: GeoPermissibleObjects): [number, number] => {
+    const c = trazo.centroid(forma), g = ('geometry' in forma ? forma.geometry : forma) as { type: string; coordinates: [number, number][][] | [number, number][][][] }
+    if (geoContains(forma, proyeccion.invert!(c)!)) return c
+    return adentro((g.type === 'Polygon' ? [g.coordinates as [number, number][][]] : (g.coordinates as [number, number][][][])).map((p) => p.map((r) => r.map((q) => proyeccion(q)!)))) ?? c
+  }
   const zonas = (nivel: Nivel): Zona[] => {
     const m = new Map<string, Forma[]>()
     for (const g of visibles) { const z = zonaDe(g.properties!.c, nivel); m.set(z, [...(m.get(z) ?? []), g]) }
     return [...m].map(([codigo, g]) => {
       const forma = (nivel === 3 ? feature(topo, g[0]!) : merge(topo, g)) as GeoPermissibleObjects, [[a], [b]] = trazo.bounds(forma)
-      return { codigo, d: trazo(forma) ?? '', centro: trazo.centroid(forma), ancho: b - a }
+      return { codigo, d: trazo(forma) ?? '', centro: centroDe(forma), ancho: b - a }
     })
   }
   /** Dónde cae un departamento, municipio o distrito, y su contorno. No existe si está fuera de lo que se dibuja. */

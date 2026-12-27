@@ -115,14 +115,19 @@ Las capas de otras instituciones se descargan con `scripts/capas/servicios.py`. 
 
 El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada territorio y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
 
-### Satélite
+### Satélite, terreno y calles
 
-Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proyección del mapa: de 1.9 a 13 MB por capa. Se sirven desde el propio sitio para que nadie más sepa qué lugar se mira. `src/lib/fondos.ts` calcula qué cuadros caen dentro de lo que se ve y pide solo esos.
+Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proyección del mapa: de 0.7 a 17 MB por capa, 49 MB en total. Se sirven desde el propio sitio para que nadie más sepa qué lugar se mira. `src/lib/fondos.ts` calcula qué cuadros caen dentro de lo que se ve y pide solo esos.
 
 - `satelite.py`: mediana sin nubes de Sentinel-2, tipo de suelo de ESA WorldCover y árboles perdidos de Hansen/UMD. También suma las hectáreas por distrito.
+- `terreno.py`: relieve con el tipo de suelo en tonos claros, calles y caminos, y los nombres de lugares (`public/geo/lugares.json`). Arriba del archivo están las descargas que necesita.
 - `transporte.py`: recorridos, rutas por territorio, flota, terminales y siniestros del Viceministerio de Transporte. **No usa** las capas de ese servidor que traen datos de personas.
 - `ambiente.py`: contornos de los sitios Ramsar y de las áreas protegidas.
 - `indice.py`: anota qué cuadros existen.
+
+`src/componentes/Base.tsx` decide qué se ve y dibuja el panel **Capas**. A nivel de país se colorea el dato. Al acercarse, o al elegir un territorio, aparecen el terreno y las calles; el color baja a la mitad y el lugar elegido queda sin color. Los nombres se escriben más de cerca, primero los más importantes, y se omiten los que se encimarían. Lo que la persona elige en el panel manda sobre todo eso.
+
+El sitio publicado admite 20,000 archivos y 25 MB por archivo en el plan gratuito de Cloudflare. Hoy usa menos de 4,000.
 
 Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
 

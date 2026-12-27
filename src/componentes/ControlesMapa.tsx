@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ruta, territorio } from '../lib/territorio.ts'
 import type { Caja } from '../lib/dibujo.ts'
 import { encuadre, TODO, TOPE, type Vista } from './acercar.ts'
@@ -26,11 +26,12 @@ export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } 
 }
 
 /** El camino del país al lugar. Cada nombre acerca el mapa a ese nivel. */
-export function Camino({ departamento, foco, enfocar, ayuda }: { departamento: string; foco: string; enfocar: (codigo: string) => void; ayuda: string }) {
+export function Camino({ departamento, foco, enfocar, ayuda, children }: { departamento: string; foco: string; enfocar: (codigo: string) => void; ayuda: string; children?: ReactNode }) {
   const lista = ruta(foco || departamento || 'SV').slice(departamento ? 1 : 0), fila = useRef<HTMLOListElement>(null)
   useEffect(() => { if (fila.current) fila.current.scrollLeft = fila.current.scrollWidth }, [foco, departamento])
   return (
-    <nav aria-label="Acercar el mapa por nivel" className="mb-1 flex items-center gap-3 text-sm print:hidden">
+    <div className="mb-2 flex items-center justify-between gap-3 print:hidden">
+    <nav aria-label="Acercar el mapa por nivel" className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
       <ol ref={fila} className="flex min-w-0 items-center overflow-x-auto whitespace-nowrap">
         {lista.map((t, n) => (
           <li key={t.codigo} className="flex items-center">
@@ -41,6 +42,8 @@ export function Camino({ departamento, foco, enfocar, ayuda }: { departamento: s
       </ol>
       {lista.length === 1 && <span className="text-suave">{ayuda}</span>}
     </nav>
+    {children}
+    </div>
   )
 }
 

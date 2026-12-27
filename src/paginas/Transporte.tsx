@@ -8,7 +8,7 @@ import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { useArchivo } from '../lib/dibujo.ts'
 import { informe, type Celda, type Formato } from '../lib/fichas.ts'
-import { CREDITOS, LEYENDAS, type Encima } from '../lib/fondos.ts'
+import { LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { leerTransporte } from '../lib/resumen.ts'
 import { nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
@@ -51,11 +51,11 @@ export default function Transporte() {
       grupos: [{ filas: filasDe(datos!, nivel, departamento).map(({ t, v }) => ({ celdas: [nivel === 3 ? nombreZona(t.codigo) : t.nombre, ...v.map((x, n) => valor(x, c[n]![2]))], fuerte: 0 })) }] }
   }
   const documento = (f: Formato) => {
-    const textos = capa ? rangos(capa.cortes, capa.maximo, capa.indicador.decimales) : [], colores = coloresDe(capa, encima)
+    const textos = capa && svg.current!.dataset.fuerza !== 'nada' ? rangos(capa.cortes, capa.maximo, capa.indicador.decimales) : [], colores = coloresDe(capa, encima)
     return informe(f, {
       titulo: `Transporte colectivo. ${zona}`, nombre: `transporte-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, sub: 'Rutas, flota y siniestros viales por departamento, municipio y distrito, con datos del Viceministerio de Transporte.', svg: svg.current!,
       leyenda: [...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! })), ...(recorridos ? LEYENDAS.rutas : [])],
-      mapa: [capa && `Colores de fondo: ${rotulo(capa.indicador)}. Fuente: ${capa.indicador.fuente}, ${capa.indicador.institucion}.`, recorridos && CREDITOS.rutas.texto].filter(Boolean).join(' '),
+      mapa: [capa && svg.current!.dataset.fuerza !== 'nada' && `Colores de fondo: ${rotulo(capa.indicador)}. Fuente: ${capa.indicador.fuente}, ${capa.indicador.institucion}.`].filter(Boolean).join(' '),
       hallazgos: frases, cuadros: [cuadro(1), cuadro(2), cuadro(3, true)],
       notas: ['Fuente: capas públicas del Viceministerio de Transporte y censo de 2024. Del registro de siniestros se tomaron solo los totales por distrito, sin ningún dato de las personas.'],
     })
