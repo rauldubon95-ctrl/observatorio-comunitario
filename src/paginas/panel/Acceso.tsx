@@ -107,12 +107,14 @@ export function Factor({ c, listo, salir }: P & { salir: () => void }) {
           <p className="text-sm text-suave">Si no puede escanear, escriba esta clave: <span className="font-semibold break-all text-tinta" data-testid="secreto">{alta.secreto}</span>. Guárdela en un lugar seguro: sirve para recuperar el acceso si pierde el teléfono.</p>
         </div>
       )}
+      {alta && !alta.qr && <p className="mt-3">Su contraseña es correcta. Ahora abra en su teléfono la aplicación de códigos que usó al crear la cuenta, por ejemplo Google Authenticator o Aegis, y busque «Observatorio Comunitario». Escriba los 6 números que muestra: cambian cada 30 segundos.</p>}
       <form onSubmit={enviar} className="mt-6 space-y-5">
         <Campo etiqueta="Código de 6 números">{(p) => <input {...p} required inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={codigo} onChange={(e) => setCodigo(e.target.value)} />}</Campo>
         {error && <Aviso tipo="error">{error}</Aviso>}
         <button className="boton-principal w-full" disabled={ocupado || !alta}>Confirmar</button>
         <button type="button" className="boton-normal w-full" onClick={salir}>Cerrar sesión</button>
       </form>
+      {alta && !alta.qr && <p className="mt-6 text-sm text-suave">Si perdió el teléfono o borró la aplicación, pida a quien administra la plataforma un código para entrar de nuevo.</p>}
     </Caja>
   )
 }
