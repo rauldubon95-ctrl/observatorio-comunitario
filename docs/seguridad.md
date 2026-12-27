@@ -31,6 +31,7 @@
 | Código ajeno en la página | Política de contenido estricta; React escapa el texto; `dangerouslySetInnerHTML` está prohibido | `vite.config.ts` |
 | Envíos masivos | Límite por dirección (600 peticiones por minuto) y por cuenta: 30 reportes por hora, 10 códigos por hora, 100 invitaciones por día | `wrangler.jsonc`, `limitar` |
 | Adivinar invitaciones | Códigos de 100 bits, un solo uso, vencen, y solo se guarda su huella | `crear_invitacion` |
+| Perder una invitación o su tarjeta | Se anula desde el panel. El QR se dibuja en el navegador y lleva lo mismo que el enlace. La tarjeta impresa no dice de qué organización es, y la de quien recolecta no se imprime | `revocar_invitacion`, `src/componentes/Qr.tsx`, `src/paginas/panel/Equipo.tsx` |
 | Llenar o falsear las métricas | Lista cerrada de lo que se cuenta, tope por dirección y por envío. Un número inflado no afecta nada más | `se_cuenta`, `visitas.ts` |
 | Ataques disfrazados de IA | Las IA solo reciben páginas en texto con lo que ya es público. Tienen el mismo límite que cualquiera y nunca una sesión | `texto.ts` |
 | Dejar la sesión abierta y que otra persona cambie la contraseña | Pide la actual y un código nuevo del teléfono; cierra las demás sesiones | `cambiar_clave` |

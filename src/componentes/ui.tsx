@@ -87,4 +87,5 @@ export function useCarga<T>(f: () => Promise<T>, dependencias: unknown[]) {
 }
 
 export const fechaCorta = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV', { day: 'numeric', month: 'short', year: 'numeric' })
+export const fechaLarga = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' })
 export const mes = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV', { month: 'long', year: 'numeric' })

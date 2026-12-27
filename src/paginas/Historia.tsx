@@ -4,26 +4,28 @@ import { COLOR_RESPALDO, MapaHechos, puntoDe } from '../componentes/MapaHechos.t
 import { Aviso, Campo, Descarga, useCarga } from '../componentes/ui.tsx'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
-import { fichaHecho, informe, type Formato } from '../lib/fichas.ts'
-import { Barras, ElegirDepartamento, Hallazgos } from '../componentes/Zona.tsx'
+import { fichaHecho, informe, laminaMapa, type Formato } from '../lib/fichas.ts'
+import { AcercarA, Barras, ElegirNivel, Hallazgos } from '../componentes/Zona.tsx'
 import { contar, desglose, leerHechos, zonaEn } from '../lib/resumen.ts'
 import { cargarHistoria, donde, fechaHecho, loQueDice, PRECISION, RESPALDO, respaldoDe, victimas } from '../lib/historia.ts'
 import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
-import type { FuenteHistorica, Hecho } from '../lib/tipos.ts'
+import type { FuenteHistorica, Hecho, Nivel } from '../lib/tipos.ts'
 
 export default function Historia() {
   const { datos, error } = useCarga(cargarHistoria, [])
   const [parametros, setParametros] = useSearchParams()
-  const [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState('')
+  const [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState(''), [lugar, setLugar] = useState(''), [escala, setEscala] = useState<Nivel>(3)
   const departamento = parametros.get('departamento') ?? '', abierto = parametros.get('hecho') ?? ''
   const lado = useRef<HTMLElement>(null), svg = useRef<SVGSVGElement | null>(null)
   const { fuentes = [], hechos = [] } = datos ?? {}
   const anios = useMemo(() => [...new Set(hechos.map((h) => h.desde.slice(0, 4)))].sort(), [hechos])
   const filtrados = useMemo(() => hechos.filter((h) => (!periodo || (periodo === 'antes' ? h.desde < '1980' : h.desde.startsWith(periodo))) && (!respaldo || respaldoDe(h, fuentes) >= Number(respaldo))
     && (!departamento || (h.territorio && ruta(h.territorio)[1]?.codigo === departamento))), [hechos, fuentes, periodo, respaldo, departamento])
-  const visibles = punto ? filtrados.filter((h) => puntoDe(h) === punto) : []
+  const eligio = !!(punto || lugar), visibles = eligio ? filtrados.filter((h) => (punto ? puntoDe(h) === punto : h.territorio && ruta(h.territorio).some((t) => t.codigo === lugar))) : []
   useEffect(() => { if (abierto && datos) document.getElementById(abierto)?.scrollIntoView({ block: 'start' }) }, [abierto, datos])
-  const cambiar = (d: string) => { setPunto(''); setParametros(d ? { departamento: d } : {}, { replace: true }) }
+  const quitar = () => { setPunto(''); setLugar('') }
+  const elegirLugar = (c: string) => { setPunto(''); setLugar(c) }
+  const cambiar = (d: string) => { quitar(); setParametros(d ? { departamento: d } : {}, { replace: true }) }
   const elegir = (p: string) => { setPunto(p); if (p && !matchMedia('(min-width: 1024px)').matches) lado.current?.scrollIntoView() }
   const nombreFuente = (c: string) => fuentes.find((f) => f.codigo === c)!
   const zona = departamento ? nombreZona(departamento) : 'El Salvador', masa = Math.max(1, ...anios.map((a) => filtrados.filter((h) => h.desde.startsWith(a)).length))
@@ -35,13 +37,23 @@ export default function Historia() {
   })))))
 
   const frases = useMemo(() => leerHechos(filtrados, fuentes, departamento), [filtrados, fuentes, departamento])
+  const leyenda = ([3, 2, 1] as const).map((n) => ({ color: COLOR_RESPALDO[n], texto: RESPALDO[n] })), FORMAS = 'Círculo: ubicado por cantón o caserío. Rombo: se sabe solo el distrito. El número indica cuántos hechos hay en ese punto.'
+  const AVISO = 'El registro no está completo. Las cifras son las que da cada fuente: no se suman ni se promedian. Lagos y ríos: © colaboradores de OpenStreetMap. Los límites son una referencia visual, no límites legales.'
+  const lamina = (f: Formato) => {
+    const suyos = lugar ? filtrados.filter((h) => h.territorio && ruta(h.territorio).some((t) => t.codigo === lugar)) : filtrados, cuando = periodo === 'antes' ? ', antes de 1980' : periodo && `, en ${periodo}`
+    return laminaMapa(f, {
+      titulo: 'Masacres del conflicto armado', sub: zona, svg: svg.current!, leyenda,
+      dato: `${lugar ? nombreZona(lugar) : zona}: ${suyos.length === 1 ? '1 hecho registrado' : `${suyos.length} hechos registrados`}${cuando}${respaldo === '3' ? ', con investigación internacional' : respaldo ? ', con informe oficial, académico o internacional' : ''}`,
+      notas: [FORMAS, `${AVISO} Las fuentes de cada hecho están en el sitio.`],
+    })
+  }
   const documento = (f: Formato) => {
     const enMapa = filtrados.filter(puntoDe).length, tramo = (codigos: number[]) => { const a = codigos.map((n) => filtrados[n]!.desde.slice(0, 4)).sort(); return a[0] === a.at(-1) ? a[0]! : `${a[0]} a ${a.at(-1)}` }
     return informe(f, {
       titulo: `Masacres del conflicto armado. ${zona}`, nombre: `historia-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, svg: svg.current!,
       sub: `${filtrados.length} ${filtrados.length === 1 ? 'hecho registrado' : 'hechos registrados'} por las fuentes consultadas, de ${filtrados[0]!.desde.slice(0, 4)} a ${filtrados.at(-1)!.desde.slice(0, 4)}.`,
-      leyenda: ([3, 2, 1] as const).map((n) => ({ color: COLOR_RESPALDO[n], texto: RESPALDO[n] })),
-      mapa: `En el mapa hay ${enMapa} hechos. Círculo: ubicado por cantón o caserío. Rombo: se sabe solo el distrito. El número indica cuántos hechos hay en ese punto.${enMapa < filtrados.length ? ` ${filtrados.length - enMapa} no aparecen, porque las fuentes no permiten ubicarlos.` : ''}`,
+      leyenda,
+      mapa: `En el mapa hay ${enMapa} hechos. ${FORMAS}${enMapa < filtrados.length ? ` ${filtrados.length - enMapa} no aparecen, porque las fuentes no permiten ubicarlos.` : ''}`,
       hallazgos: frases,
       columnas: filtrados.length > 3 && !periodo ? { titulo: 'Hechos registrados por año', datos: anios.map((a) => [a, filtrados.filter((h) => h.desde.startsWith(a)).length]), nota: 'Cuenta hechos, no víctimas. Un año con menos registros puede ser un año menos documentado.' } : undefined,
       cuadros: [
@@ -49,7 +61,7 @@ export default function Historia() {
           grupos: desglose(filtrados).map((d) => ({ titulo: `${d.departamento}: ${d.n}`, filas: d.filas.map((x) => ({ celdas: [x.municipio, x.distrito, String(x.n), tramo(x.codigos), x.codigos.map((n) => filtrados[n]!.nombre).join(', ')], fuerte: 2 })) })) },
         { titulo: 'Los hechos, uno por uno', soloPdf: true, columnas: [{ titulo: 'Fecha', ancho: 0.2 }, { titulo: 'Hecho', ancho: 0.24 }, { titulo: 'Lugar', ancho: 0.32 }, { titulo: 'Víctimas', ancho: 0.24 }], grupos: [{ filas: filtrados.map((h) => ({ celdas: [fechaHecho(h), h.nombre, donde(h), victimas(h)], fuerte: 1 })) }] },
       ],
-      notas: [`Fuentes: ${[...new Set(filtrados.flatMap((h) => h.fuentes.map((c) => nombreFuente(c.fuente).nombre)))].join('; ')}.`, 'El registro no está completo. Las cifras son las que da cada fuente: no se suman ni se promedian. Lagos y ríos: © colaboradores de OpenStreetMap. Los límites son una referencia visual, no límites legales.'],
+      notas: [`Fuentes: ${[...new Set(filtrados.flatMap((h) => h.fuentes.map((c) => nombreFuente(c.fuente).nombre)))].join('; ')}.`, AVISO],
     })
   }
 
@@ -60,21 +72,24 @@ export default function Historia() {
           <h1 id="titulo">Masacres del conflicto armado</h1>
           <p className="texto mt-3">Hechos de 1974 a 1991 que las fuentes registran como masacres o ejecuciones de varias personas. Si las fuentes no coinciden en la cifra o en la fecha, aquí se muestra lo que dice cada una.</p>
           {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
-          <div className="mt-4 mb-4 grid gap-3 sm:grid-cols-3">
-            <ElegirDepartamento valor={departamento} cambiar={cambiar} />
+          <div className="mt-4 mb-4 grid gap-3 sm:grid-cols-2">
             <Campo etiqueta="Año">{(p) => <select {...p} value={periodo} onChange={(e) => { setPunto(''); setPeriodo(e.target.value) }}><option value="">Todos</option><option value="antes">Antes de 1980</option>{anios.filter((a) => a >= '1980').map((a) => <option key={a} value={a}>{a}</option>)}</select>}</Campo>
             <Campo etiqueta="Respaldo">{(p) => <select {...p} value={respaldo} onChange={(e) => { setPunto(''); setRespaldo(e.target.value) }}><option value="">Todas las fuentes</option><option value="2">Con informe oficial, académico o internacional</option><option value="3">Con investigación internacional</option></select>}</Campo>
+            <div className="sm:col-span-2"><ElegirNivel nombre="escala-historia" valor={escala} cambiar={(n) => { quitar(); setEscala(n) }} /></div>
+            <AcercarA departamento={departamento} acercar={cambiar} escala={escala} elegido={lugar} elegir={elegirLugar} />
           </div>
-          <MapaHechos hechos={filtrados} fuentes={fuentes} departamento={departamento} elegido={punto} elegir={elegir} dibujado={(x) => { svg.current = x }} />
+          <MapaHechos hechos={filtrados} fuentes={fuentes} departamento={departamento} elegido={punto} elegir={elegir} escala={escala} lugar={lugar} elegirLugar={elegirLugar} dibujado={(x) => { svg.current = x }} />
+          <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
           {filtrados.length > 0 && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y detalle por territorio" crear={documento} /></div>}
         </section>
 
-        <section ref={lado} aria-label={punto ? 'Lo que eligió' : 'Análisis'} className="mt-10 scroll-mt-4 lg:mt-0">
-          {punto ? <>
+        <section ref={lado} aria-label={eligio ? 'Lo que eligió' : 'Análisis'} className="mt-10 scroll-mt-4 lg:mt-0">
+          {eligio ? <>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b-2 border-tinta pb-2">
-              <h2>{visibles.length === 1 ? '1 hecho' : `${visibles.length} hechos`} en ese punto</h2>
-              <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={() => setPunto('')}>Volver al análisis</button>
+              <h2>{visibles.length === 1 ? '1 hecho' : `${visibles.length} hechos`} en {punto ? 'ese punto' : territorio(lugar)!.nombre}</h2>
+              <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={quitar}>Volver al análisis</button>
             </div>
+            {!visibles.length && <p className="py-6 text-suave">No significa que no haya ocurrido nada: puede que ninguna fuente publicada lo recoja, o que no se sepa el lugar.</p>}
             <ul>{visibles.map((h) => <Uno key={h.codigo} h={h} fuentes={fuentes} abierto={visibles.length === 1} />)}</ul>
           </> : <>
             <Hallazgos frases={frases} />

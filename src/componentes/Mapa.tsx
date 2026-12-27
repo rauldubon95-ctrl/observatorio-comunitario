@@ -7,7 +7,7 @@ import { ruta, territorio } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
 import { useAcercar } from './acercar.ts'
 import { anotar, Capas, useBase, type Eleccion } from './Base.tsx'
-import { Botones, Camino, Pista, useFoco } from './ControlesMapa.tsx'
+import { Botones, Camino, lugarDe, Pista, useFoco } from './ControlesMapa.tsx'
 import { ResumenTerritorio } from './Territorio.tsx'
 
 const CORTES = [0, 1, 3, 10, 30]
@@ -21,9 +21,6 @@ const NADA: Encima[] = []
 
 /** Los lugares que coinciden se juntan en una sola marca. */
 export const claveDe = (p: Pick<Punto, 'lon' | 'lat' | 'territorio'>) => (p.lon !== null ? `${p.lon},${p.lat}` : territorio(p.territorio)?.nivel === 3 ? p.territorio : null)
-
-/** «distrito de San Fernando, Morazán»: hay lugares que se llaman igual en dos departamentos. */
-const lugarDe = (codigo: string) => { const t = territorio(codigo); return t && t.nivel ? `${NIVELES[t.nivel as Nivel].uno} de ${t.nombre}${t.nivel > 1 ? `, ${ruta(codigo)[1]!.nombre}` : ''}` : undefined }
 
 type Props = {
   conteo?: Map<string, number>; departamento: string; elegido: string; elegir: (c: string) => void; escala: Nivel; capa?: Capa; datos?: DatosMapa; rios?: boolean; escuelas?: Escuela[]; dibujado?: (svg: SVGSVGElement | null) => void

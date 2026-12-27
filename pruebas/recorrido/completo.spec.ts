@@ -23,6 +23,9 @@ async function crearCuenta(p: Page, correo: string, enlace: string) {
 }
 async function segundoFactor(p: Page) {
   const secreto = await p.getByTestId('secreto').innerText()
+  // En el teléfono sale un botón, porque no puede escanear su propia pantalla; en la computadora, el QR.
+  const boton = p.getByRole('link', { name: 'Agregar a mi aplicación' })
+  if (await boton.isVisible()) { expect(await boton.getAttribute('href')).toContain(`secret=${secreto}&`); await p.getByRole('button', { name: 'Estoy en una computadora' }).click() }
   await expect.poll(() => p.getByAltText('Código QR para la aplicación de códigos').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await p.getByLabel('Código de 6 números').fill(totp(secreto))
   await p.getByRole('button', { name: 'Confirmar' }).click()
@@ -73,8 +76,23 @@ test('la plataforma agrega una organización e invita a quien la administra', as
   await plataforma.getByLabel('Tipo').selectOption('adesco')
   await plataforma.getByLabel('Correo institucional').fill('adesco@ejemplo.org')
   await plataforma.getByRole('button', { name: 'Agregar organización' }).click()
+  // Una invitación anulada deja de servir: por ejemplo, si se perdió la tarjeta.
+  const perdida = await invitar(plataforma, 'Tarjeta perdida')
+  await plataforma.getByRole('listitem').filter({ hasText: 'Tarjeta perdida' }).getByRole('button', { name: 'Anular' }).last().click()
+  await expect(plataforma.getByText('Invitaciones sin usar')).toHaveCount(0)
+  await crearCuenta(admin, `perdida.${marca}@ejemplo.org`, perdida)
+  await expect(admin.getByRole('alert')).toBeVisible()
+  await plataforma.getByRole('button', { name: 'Hacer otra invitación' }).click()
   const enlace = await invitar(plataforma, 'Presidencia')
+  await expect.poll(() => plataforma.getByAltText('Código QR de la invitación para Presidencia').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await sinBarreras(plataforma)
+  // En papel sale solo la tarjeta, y no dice de qué organización es.
+  await plataforma.emulateMedia({ media: 'print' })
+  await expect(plataforma.getByTestId('tarjeta')).toBeVisible()
+  await expect(plataforma.getByTestId('tarjeta')).toContainText(enlace.split('#')[1]!)
+  await expect(plataforma.getByTestId('tarjeta')).not.toContainText('ADESCO')
+  await expect(plataforma.locator('#raiz')).toBeHidden()
+  await plataforma.emulateMedia({ media: null })
   secretoAdmin = await entrarConInvitacion(admin, enlace, 'Persona Administradora')
   await expect(admin.getByRole('heading', { name: `ADESCO de prueba ${marca}` })).toBeVisible()
 })
@@ -100,6 +118,10 @@ test('quien administra crea un levantamiento y arma su equipo', async () => {
   await entrarConInvitacion(segunda, revisa, 'Persona Revisora')
   await admin.getByRole('button', { name: 'Hacer otra invitación' }).click()
   const recolecta = await invitar(admin, 'Recolector 1', 'recolector')
+  // Quien recolecta puede escanearla, pero no hay papel que lo señale.
+  await expect(admin.getByAltText('Código QR de la invitación para Recolector 1')).toBeVisible()
+  await expect(admin.getByRole('button', { name: 'Imprimir tarjeta' })).toHaveCount(0)
+  await expect(admin.getByTestId('tarjeta')).toHaveCount(0)
   await sinBarreras(admin)
 
   await telefono.goto(recolecta)
@@ -409,9 +431,17 @@ test('la plataforma agrega un hecho histórico con su fuente y el público lo de
   // El mapa de Historia también se acerca al tocarlo.
   const camino = visita.getByRole('navigation', { name: 'Acercar el mapa por nivel' })
   await visita.locator('figure [data-c="SV-SV-SUR-TECOLUCA"]').first().click()
-  await expect(camino.getByRole('button')).toHaveText(['San Vicente', 'San Vicente Sur'])
+  await expect(camino.getByRole('button')).toHaveText(['San Vicente', 'San Vicente Sur', 'Tecoluca'])
   await visita.getByRole('button', { name: 'Ver todo el mapa' }).click()
   await expect(camino.getByRole('button')).toHaveText(['San Vicente'])
+  // Tiene las mismas listas que Mapa, y descarga solo el mapa del lugar elegido.
+  await visita.getByLabel('Buscar un distrito').selectOption('SV-SV-NORTE-APASTEPEQUE')
+  await expect(camino.getByRole('button')).toHaveText(['San Vicente', 'San Vicente Norte', 'Apastepeque'])
+  await expect(visita.getByRole('region', { name: 'Lo que eligió' }).getByRole('heading', { name: `Hecho inventado ${marca}` })).toBeVisible()
+  await sinBarreras(visita)
+  const lamina = visita.waitForEvent('download')
+  await visita.getByRole('group', { name: 'Descargar el mapa que está viendo' }).getByRole('button', { name: 'PNG' }).click()
+  expect((await lamina).suggestedFilename()).toBe('mapa-masacres-del-conflicto-armado-distrito-de-apastepeque-san-vicente.png')
   if (!(await hecho.getByRole('link', { name: `Informe inventado ${marca}` }).isVisible())) await hecho.getByText('ficha para descargar').click()
   await expect(hecho.getByRole('link', { name: `Informe inventado ${marca}` })).toHaveAttribute('href', `https://informe.prueba/${marca}`)
   const espera = visita.waitForEvent('download')

@@ -9,7 +9,7 @@ const TIPOS: Record<string, string> = { ong: 'ONG', adesco: 'ADESCO', universida
 export function Organizaciones({ c }: { c: Cliente }) {
   const { datos, error, recargar } = useCarga(() => llamar<Organizacion[]>(c, 'organizaciones'), [])
   const [f, setF] = useState({ nombre: '', tipo: 'ong', correo: '' })
-  const [invitando, setInvitando] = useState<string>()
+  const [invitando, setInvitando] = useState<string>(), [invitadas, setInvitadas] = useState(0)
   const accion = useAccion()
   const crear = (e: FormEvent) => {
     e.preventDefault()
@@ -43,7 +43,7 @@ export function Organizaciones({ c }: { c: Cliente }) {
                 <button type="button" className="boton-normal" onClick={() => setInvitando(invitando === o.id ? undefined : o.id)}>Administradores</button>
                 <button type="button" className={o.activa ? 'boton-peligro' : 'boton-normal'} onClick={() => void accion.hacer(async () => { await llamar(c, 'activar_organizacion', { p_id: o.id, p_activa: !o.activa }); recargar() })}>{o.activa ? 'Suspender' : 'Reactivar'}</button>
               </div>
-              {invitando === o.id && <div className="mt-4 space-y-6"><Administradores c={c} organizacion={o.id} cambio={recargar} /><Invitar c={c} organizacion={o.id} roles={['administrador']} /></div>}
+              {invitando === o.id && <div className="mt-4 space-y-6"><Administradores c={c} organizacion={o.id} cambio={recargar} invitadas={invitadas} /><Invitar c={c} organizacion={o.id} roles={['administrador']} listo={() => setInvitadas((n) => n + 1)} /></div>}
             </li>
           ))}
         </ul>
@@ -52,11 +52,11 @@ export function Organizaciones({ c }: { c: Cliente }) {
   )
 }
 
-function Administradores({ c, organizacion, cambio }: { c: Cliente; organizacion: string; cambio: () => void }) {
-  const { datos, recargar } = useCarga(() => llamar<{ miembros: { id: string; nombre: string; cargo: string | null }[] }>(c, 'equipo', { p_organizacion: organizacion }), [organizacion])
+function Administradores({ c, organizacion, cambio, invitadas }: { c: Cliente; organizacion: string; cambio: () => void; /** Cambia con cada invitación nueva, para volver a leer la lista. */ invitadas: number }) {
+  const { datos, recargar } = useCarga(() => llamar<{ miembros: { id: string; nombre: string; cargo: string | null }[]; invitaciones: { id: string; etiqueta: string; vence: string }[] }>(c, 'equipo', { p_organizacion: organizacion }), [organizacion, invitadas])
   const [baja, setBaja] = useState('')
   const { ocupado, error, hacer } = useAccion()
-  if (!datos?.miembros.length) return null
+  if (!datos || !(datos.miembros.length + datos.invitaciones.length)) return null
   return (
     <div>
       <ul>{datos.miembros.map((m) => (
@@ -66,6 +66,11 @@ function Administradores({ c, organizacion, cambio }: { c: Cliente; organizacion
             ? <button type="button" className="boton-peligro" disabled={ocupado} onClick={() => void hacer(async () => { await llamar(c, 'dar_de_baja', { p_membresia: m.id }); recargar(); cambio() })}>Confirmar baja</button>
             : <button type="button" className="boton-normal" onClick={() => setBaja(m.id)}>Dar de baja</button>}
         </li>))}</ul>
+      {datos.invitaciones.length > 0 && <><h4 className="mt-4 font-semibold">Invitaciones sin usar</h4><ul>{datos.invitaciones.map((i) => (
+        <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-linea py-2">
+          <span>{i.etiqueta}<span className="block text-sm text-suave">Vence el {fechaCorta(i.vence)}</span></span>
+          <button type="button" className="boton-normal" disabled={ocupado} onClick={() => void hacer(async () => { await llamar(c, 'revocar_invitacion', { p_id: i.id }); recargar() })}>Anular</button>
+        </li>))}</ul></>}
       {error && <Aviso tipo="error">{error}</Aviso>}
     </div>
   )

@@ -1,43 +1,47 @@
 import { useMemo } from 'react'
 import { useAcercar } from './acercar.ts'
 import { anotar, Capas, useBase } from './Base.tsx'
-import { Botones, Camino, Pista, useFoco } from './ControlesMapa.tsx'
+import { Botones, Camino, lugarDe, Pista, useFoco } from './ControlesMapa.tsx'
 import { CREDITOS } from '../lib/fondos.ts'
 import { ALTO, ANCHO, plano, useArchivo, type Agua, type Topo } from '../lib/dibujo.ts'
+import { NIVELES } from '../lib/capas.ts'
 import { respaldoDe } from '../lib/historia.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
-import type { FuenteHistorica, Hecho } from '../lib/tipos.ts'
+import type { FuenteHistorica, Hecho, Nivel } from '../lib/tipos.ts'
 
 export const COLOR_RESPALDO = { 3: '#7f0d26', 2: '#cf5a3c', 1: '#f2c9a5' } as const
 /** Los hechos que caen en el mismo punto se juntan en una sola marca. */
 export const puntoDe = (h: Hecho) => (h.lon !== null ? `${h.lon},${h.lat}` : h.territorio && territorio(h.territorio)?.nivel === 3 ? h.territorio : null)
 
-export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, dibujado }: { dibujado?: (svg: SVGSVGElement | null) => void; hechos: Hecho[]; fuentes: FuenteHistorica[]; departamento: string; elegido: string; elegir: (punto: string) => void }) {
+type Props = {
+  hechos: Hecho[]; fuentes: FuenteHistorica[]; departamento: string; dibujado?: (svg: SVGSVGElement | null) => void
+  /** El punto que se abrió. */ elegido: string; elegir: (punto: string) => void
+  /** El departamento, municipio o distrito que se eligió, y con qué división se toca el mapa. */ escala: Nivel; lugar: string; elegirLugar: (codigo: string) => void
+}
+export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, escala, lugar, elegirLugar, dibujado }: Props) {
   const topo = useArchivo<Topo>('/geo/sv.json'), aguas = useArchivo<Agua>('/geo/agua.json')
   const base = useMemo(() => {
     if (!topo) return null
     const p = plano(topo, departamento), distritos = new Map(p.zonas(3).map((z) => [z.codigo, { ...z, nombre: territorio(z.codigo)!.nombre }]))
-    return { ...p, distritos, mayores: p.zonas(departamento ? 2 : 1), finas: p.linea(3), bordes: p.linea(departamento ? 2 : 1) }
-  }, [topo, departamento])
+    return { ...p, distritos, mayores: p.zonas(departamento ? 2 : 1), elegibles: p.zonas(escala), finas: p.linea(escala), bordes: p.linea(departamento ? 2 : 1) }
+  }, [topo, departamento, escala])
   const marcas = useMemo(() => {
     const m = new Map<string, Hecho[]>()
     for (const h of hechos) { const k = puntoDe(h); if (k && (!departamento || (h.territorio && ruta(h.territorio)[1]?.codigo === departamento))) m.set(k, [...(m.get(k) ?? []), h]) }
     // Los puntos con más hechos van abajo, para no tapar a los demás.
     return [...m].map(([k, lista]) => ({ k, lista, respaldo: Math.max(...lista.map((h) => respaldoDe(h, fuentes))) as 1 | 2 | 3, exacto: lista[0]!.lon !== null })).sort((a, b) => b.lista.length - a.lista.length || a.respaldo - b.respaldo)
   }, [hechos, fuentes, departamento])
-  const { vista, viajar, pista, montar, bajar, mover, soltar, paso, seMovio } = useAcercar(departamento), { k } = vista, { foco, contorno, enfocar } = useFoco(base?.silueta, viajar, k)
+  const { vista, viajar, pista, montar, bajar, mover, soltar, paso, seMovio } = useAcercar(departamento), { k } = vista, { foco, contorno, enfocar } = useFoco(base?.silueta, viajar, k, lugar)
   const debajo = useBase(base, vista, { hayColor: false, dentro: !!(foco || departamento) }), { fondo } = debajo, foto = fondo === 'imagen' || fondo === 'suelo'
-  /** Cada toque baja un nivel dentro del mismo lugar: departamento, municipio y distrito. */
-  const bajarNivel = (distrito: string) => { const r = ruta(distrito), va = r.findIndex((t) => t.codigo === foco); enfocar(r[Math.min(3, va > 0 ? va + 1 : departamento ? 2 : 1)]!.codigo) }
   if (!base) return <div className="aspect-[800/460] w-full animate-pulse bg-anil-0" aria-hidden />
   const agranda = (departamento ? 1.35 : 1) / k, fijo = { vectorEffect: 'non-scaling-stroke' as const }, cerca = k > 3, tamano = 12 / k
   return (
     <figure>
-      <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda="Toque el mapa para acercarse."><Capas base={debajo} hayColor={false} /></Camino>
+      <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda={`Toque un ${NIVELES[escala].uno} para acercarse.`}><Capas base={debajo} hayColor={false} /></Camino>
       <div className="relative">
-      <svg ref={(x) => { montar(x); debajo.medir(x); dibujado?.(x) }} {...anotar(debajo, [])} viewBox={[vista.x, vista.y, ANCHO / k, ALTO / k].join(' ')} className={`w-full ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}
+      <svg ref={(x) => { montar(x); debajo.medir(x); dibujado?.(x) }} {...anotar(debajo, [])} data-lugar={lugarDe(foco || departamento)} viewBox={[vista.x, vista.y, ANCHO / k, ALTO / k].join(' ')} className={`w-full ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}
         onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={soltar}
-        onClick={(e) => { const { c } = (e.target as SVGElement).dataset; if (c && !seMovio()) bajarNivel(c) }}>
+        onClick={(e) => { const { c } = (e.target as SVGElement).dataset; if (c && !seMovio()) { elegirLugar(c === lugar ? '' : c); if (c === lugar && !foco) enfocar(c) } }}>
         <g data-debajo className="pointer-events-none">
           {base.fondo && fondo === 'nada' && <path d={base.fondo} className="fill-stone-100 stroke-stone-300" strokeWidth={0.6} />}
           {base.mayores.map((z) => <path key={z.codigo} d={z.d} fill="#eef1f8" />)}
@@ -53,7 +57,7 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, dib
         </g>
         {contorno && <><path d={contorno} className="fill-none stroke-white" strokeWidth={4.6} strokeLinejoin="round" {...fijo} /><path d={contorno} className="fill-none stroke-anil-4" strokeWidth={2.4} strokeLinejoin="round" {...fijo} /></>}
         <g className="pointer-events-none select-none">{debajo.letreros([])}</g>
-        <g className="cursor-pointer fill-transparent">{[...base.distritos.values()].map((z) => <path key={z.codigo} d={z.d} data-c={z.codigo} />)}</g>
+        <g className="cursor-pointer fill-transparent">{base.elegibles.map((z) => <path key={z.codigo} d={z.d} data-c={z.codigo} />)}</g>
         {marcas.map(({ k: punto, lista, respaldo, exacto }) => {
           const [x, y] = exacto ? base.punto(lista[0]!.lon!, lista[0]!.lat!) : base.distritos.get(punto)!.centro, r = (4.2 + 1.5 * Math.sqrt(lista.length - 1)) * agranda
           return (

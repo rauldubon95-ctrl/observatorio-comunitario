@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Aviso, Campo, fechaCorta, useAccion, useCarga } from '../../componentes/ui.tsx'
+import { createPortal } from 'react-dom'
+import { Qr } from '../../componentes/Qr.tsx'
+import { Aviso, Campo, fechaCorta, fechaLarga, useAccion, useCarga } from '../../componentes/ui.tsx'
 import { llamar, type Cliente } from '../../lib/clientes.ts'
 import type { Rol } from '../../lib/tipos.ts'
 
@@ -43,17 +45,19 @@ export function Equipo({ c, organizacion }: { c: Cliente; organizacion: string }
   )
 }
 
+const DIAS = 7
 export function Invitar({ c, organizacion, roles, listo }: { c: Cliente; organizacion: string; roles: Rol[]; listo?: () => void }) {
   const [rol, setRol] = useState<Rol>(roles[0]!)
   const [etiqueta, setEtiqueta] = useState('')
-  const [codigo, setCodigo] = useState('')
+  const [codigo, setCodigo] = useState(''), [vence, setVence] = useState('')
   const [copiado, setCopiado] = useState(false)
   const { ocupado, error, hacer } = useAccion()
   const enlace = `${location.origin}/${rol === 'recolector' ? 'unirse' : 'organizaciones'}#${codigo}`
   const enviar = (e: FormEvent) => {
     e.preventDefault()
     void hacer(async () => {
-      setCodigo(await llamar<string>(c, 'crear_invitacion', { p_organizacion: organizacion, p_rol: rol, p_etiqueta: etiqueta, p_dias: 7 }))
+      setCodigo(await llamar<string>(c, 'crear_invitacion', { p_organizacion: organizacion, p_rol: rol, p_etiqueta: etiqueta, p_dias: DIAS }))
+      setVence(new Date(Date.now() + DIAS * 864e5).toLocaleDateString('sv-SE'))
       setCopiado(false)
       listo?.()
     })
@@ -63,13 +67,20 @@ export function Invitar({ c, organizacion, roles, listo }: { c: Cliente; organiz
       <h2>Invitar</h2>
       {codigo ? (
         <div className="mt-4 space-y-4 border border-linea bg-fondo p-5">
-          <p>Entregue este enlace a <strong>{etiqueta}</strong>. Sirve una sola vez, vence en 7 días y no se volverá a mostrar.</p>
+          <p>Invitación para <strong>{etiqueta}</strong>. Sirve una sola vez, vence el {fechaLarga(vence)} y no se volverá a mostrar.</p>
+          <div className="border border-linea bg-white p-3 text-center">
+            <p className="font-semibold">Que apunte aquí la cámara de su teléfono</p>
+            <Qr texto={enlace} alt={`Código QR de la invitación para ${etiqueta}`} className="mx-auto w-60" />
+          </div>
+          <p className="text-sm text-suave">Quien tenga este código puede usarlo: muéstrelo solo a esa persona y no le tome foto. Si no la tiene enfrente, mándele el enlace por una aplicación con mensajes que se borran, como Signal.</p>
           <p className="border border-linea bg-white p-3 text-sm break-all" data-testid="enlace">{enlace}</p>
-          <p className="text-sm text-suave">Mejor en persona. Si lo envía, use una aplicación con mensajes que se borran, como Signal.</p>
+          {rol === 'recolector' && <p className="text-sm text-suave">Esta invitación no se imprime: un papel guardado podría mostrar quién recolecta.</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="boton-principal" onClick={() => void navigator.clipboard.writeText(enlace).then(() => setCopiado(true))}>{copiado ? 'Enlace copiado' : 'Copiar enlace'}</button>
+            {rol !== 'recolector' && <button type="button" className="boton-principal" onClick={() => window.print()}>Imprimir tarjeta</button>}
+            <button type="button" className={rol === 'recolector' ? 'boton-principal' : 'boton-normal'} onClick={() => void navigator.clipboard.writeText(enlace).then(() => setCopiado(true))}>{copiado ? 'Enlace copiado' : 'Copiar enlace'}</button>
             <button type="button" className="boton-normal" onClick={() => { setCodigo(''); setEtiqueta('') }}>Hacer otra invitación</button>
           </div>
+          {rol !== 'recolector' && createPortal(<Tarjeta enlace={enlace} codigo={codigo} etiqueta={etiqueta} vence={vence} />, document.body)}
         </div>
       ) : (
         <form onSubmit={enviar} className="mt-4 space-y-5">
@@ -83,6 +94,20 @@ export function Invitar({ c, organizacion, roles, listo }: { c: Cliente; organiz
     </div>
   )
 }
+
+/** Solo existe en papel. No dice de qué organización es: si se pierde, no señala a nadie. */
+const Tarjeta = ({ enlace, codigo, etiqueta, vence }: { enlace: string; codigo: string; etiqueta: string; vence: string }) => (
+  <div className="tarjeta hidden w-[150mm] border-2 border-dashed border-suave p-6 print:block" data-testid="tarjeta">
+    <p className="text-sm font-semibold text-suave">Observatorio Comunitario</p>
+    <p className="text-xl font-bold">Invitación para {etiqueta}</p>
+    <div className="mt-3 flex items-center gap-5">
+      <Qr texto={enlace} alt="Código QR de la invitación" className="w-[56mm] shrink-0" />
+      <ol className="list-decimal space-y-2 pl-5"><li>Apunte la cámara de su teléfono al código y abra la página que aparece.</li><li>Cree su cuenta con su correo y una contraseña que solo usted sepa.</li><li>Protéjala con los 6 números, como le indica la página.</li></ol>
+    </div>
+    <p className="mt-3 text-sm">Si la cámara no lo lee, entre a <strong>{location.host}/organizaciones</strong>, toque «Tengo un código» y escriba <strong>{codigo}</strong></p>
+    <p className="mt-3 text-sm"><strong>Sirve una sola vez y vence el {fechaLarga(vence)}.</strong> No la preste ni le tome foto. Si la pierde, avise a quien se la dio para que la anule. Nadie del Observatorio le pedirá su contraseña ni los 6 números.</p>
+  </div>
+)
 
 const ACCIONES: Record<string, string> = {
   ver_reporte: 'abrió un reporte', aprobar_reporte: 'aprobó un reporte', publicar: 'publicó', devuelve_reporte: 'devolvió un reporte', rechaza_reporte: 'rechazó un reporte',

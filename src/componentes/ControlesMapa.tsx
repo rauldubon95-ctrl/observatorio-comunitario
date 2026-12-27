@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { NIVELES } from '../lib/capas.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
+import type { Nivel } from '../lib/tipos.ts'
 import type { Caja } from '../lib/dibujo.ts'
 import { encuadre, TODO, TOPE, type Vista } from './acercar.ts'
+
+/** «distrito de San Fernando, Morazán»: hay lugares que se llaman igual en dos departamentos. */
+export const lugarDe = (codigo: string) => { const t = territorio(codigo); return t && t.nivel ? `${NIVELES[t.nivel as Nivel].uno} de ${t.nombre}${t.nivel > 1 ? `, ${ruta(codigo)[1]!.nombre}` : ''}` : undefined }
 
 /** Recuerda a qué territorio se acercó el mapa y permite subir de nivel. */
 export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } | null) | undefined, viajar: (v: Vista) => void, k: number, elegido = '') {

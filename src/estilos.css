@@ -42,5 +42,7 @@
   .texto { @apply max-w-[70ch]; }
 }
 /* Láminas: se imprime solo el mapa, apaisado y con sus colores. */
-@media print { @page { size: letter landscape; margin: 12mm; } * { print-color-adjust: exact; } a { text-decoration: none; } }
+@media print { @page { size: letter landscape; margin: 12mm; } * { print-color-adjust: exact; } a { text-decoration: none; }
+  /* Con una invitación en pantalla se imprime solo su tarjeta. */
+  body:has(> .tarjeta) > :not(.tarjeta) { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
