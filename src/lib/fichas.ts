@@ -250,7 +250,7 @@ function aHex(css: string, opacidad: string): string | undefined {
 const ventana = (svg: SVGSVGElement) => { const v = svg.viewBox.baseVal; return { x: v.x, y: v.y, ancho: v.width } }
 const raizDe = (e: Element) => e.closest('[data-debajo]') ?? e.parentElement!
 /** Lo que hay que aclarar del mapa y las fuentes de las capas que se están viendo, para el pie de lo que se descarga. */
-const fuentesDe = (svg: SVGSVGElement) => [...(svg.dataset.limpio ? [`${svg.dataset.limpio} se deja sin color para que se vea el terreno.`] : []), ...(svg.dataset.capas ?? '').split(' ').filter((c): c is keyof typeof CREDITOS => c in CREDITOS).map((c) => CREDITOS[c].texto)]
+const fuentesDe = (svg: SVGSVGElement) => [...(svg.dataset.avisos?.split('\n') ?? []), ...(svg.dataset.limpio ? [`${svg.dataset.limpio} se deja sin color para que se vea el terreno.`] : []), ...(svg.dataset.capas ?? '').split(' ').filter((c): c is keyof typeof CREDITOS => c in CREDITOS).map((c) => CREDITOS[c].texto)]
 /** Junta en una sola imagen los cuadros de satélite que se están viendo. Los contornos con transparencia van ahí mismo: en el PDF taparían la imagen. */
 export async function juntarImagenes(svg: SVGSVGElement): Promise<HTMLCanvasElement | undefined> {
   const partes = [...svg.querySelectorAll<SVGImageElement>('image')]

@@ -1,4 +1,4 @@
-"""Anota qué cuadros de satélite existen (public/teselas/indice.json). Correr después de satelite.py o transporte.py."""
+"""Anota qué cuadros existen (public/teselas/indice.json). Correr después de satelite.py, terreno.py o transporte.py."""
 import json
 import os
 
@@ -22,7 +22,7 @@ for capa in sorted(d for d in os.listdir(RAIZ) if os.path.isdir(os.path.join(RAI
         filas = {}
         for x in os.listdir(os.path.join(RAIZ, capa, z)):
             for y in os.listdir(os.path.join(RAIZ, capa, z, x)):
-                filas.setdefault(int(y.removesuffix('.webp')), []).append(int(x))
+                filas.setdefault(int(y.split('.')[0]), []).append(int(x))
         indice[capa][z] = {y: tramos(filas[y]) for y in sorted(filas)}
 with open(os.path.join(RAIZ, 'indice.json'), 'w') as f:
     json.dump(indice, f, separators=(',', ':'))

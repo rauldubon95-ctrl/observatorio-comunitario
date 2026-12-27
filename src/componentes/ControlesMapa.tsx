@@ -3,13 +3,15 @@ import { NIVELES } from '../lib/capas.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
 import type { Caja } from '../lib/dibujo.ts'
-import { encuadre, TODO, TOPE, type Vista } from './acercar.ts'
+import { ALTO, ANCHO } from '../lib/dibujo.ts'
+import { encuadre, TODO, type Vista } from './acercar.ts'
 
 /** «distrito de San Fernando, Morazán»: hay lugares que se llaman igual en dos departamentos. */
 export const lugarDe = (codigo: string) => { const t = territorio(codigo); return t && t.nivel ? `${NIVELES[t.nivel as Nivel].uno} de ${t.nombre}${t.nivel > 1 ? `, ${ruta(codigo)[1]!.nombre}` : ''}` : undefined }
 
 /** Recuerda a qué territorio se acercó el mapa y permite subir de nivel. */
-export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } | null) | undefined, viajar: (v: Vista) => void, k: number, elegido = '') {
+export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } | null) | undefined, viajar: (v: Vista) => void, vista: Vista, elegido = '') {
+  const { k } = vista
   const [foco, setFoco] = useState(''), visto = useRef(''), recien = useRef(false)
   const zona = useMemo(() => (foco && silueta ? silueta(foco) : null), [foco, silueta])
   const enfocar = (codigo: string) => {
@@ -28,7 +30,12 @@ export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } 
   // Lo que se elige en el mapa o en una lista también acerca. Si luego se mueve a mano, se respeta.
   useEffect(() => {
     if (!silueta) return
-    if (elegido && elegido !== visto.current) enfocar(elegido)
+    if (elegido && elegido !== visto.current) {
+      // Quien ya está viendo una calle de ese lugar y la toca no quiere que el mapa se aleje.
+      const z = silueta(elegido), x = vista.x + ANCHO / k / 2, y = vista.y + ALTO / k / 2
+      if (z && k > encuadre(z.caja).k * 1.5 && x > z.caja[0][0] && x < z.caja[1][0] && y > z.caja[0][1] && y < z.caja[1][1]) setFoco(elegido)
+      else enfocar(elegido)
+    }
     visto.current = elegido
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elegido, silueta])
@@ -57,12 +64,12 @@ export function Camino({ departamento, foco, enfocar, ayuda, children }: { depar
   )
 }
 
-export function Botones({ k, paso, todo }: { k: number; paso: (por: number) => void; todo: () => void }) {
+export function Botones({ k, tope, paso, todo }: { k: number; tope: number; paso: (por: number) => void; todo: () => void }) {
   const boton = 'flex size-11 items-center justify-center rounded-md border border-suave bg-white text-xl font-bold text-tinta shadow-sm hover:bg-anil-0 disabled:text-suave/50 sm:size-9'
   return (
     <div className="absolute top-2 right-2 flex flex-col gap-1.5 print:hidden">
-      <button type="button" className={boton} aria-label="Acercar" disabled={k >= TOPE} onClick={() => paso(1.8)}>+</button>
-      <button type="button" className={boton} aria-label="Alejar" disabled={k <= 1} onClick={() => paso(1 / 1.8)}>−</button>
+      <button type="button" className={boton} aria-label="Acercar" disabled={k >= tope} onClick={() => paso(2)}>+</button>
+      <button type="button" className={boton} aria-label="Alejar" disabled={k <= 1} onClick={() => paso(1 / 2)}>−</button>
       {k > 1 && <button type="button" className={`${boton} text-sm!`} aria-label="Ver todo el mapa" onClick={todo}><svg viewBox="0 0 16 16" width="16" height="16" className="fill-none stroke-current" strokeWidth={2} aria-hidden><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg></button>}
     </div>
   )

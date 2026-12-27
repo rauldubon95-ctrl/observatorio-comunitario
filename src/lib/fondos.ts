@@ -25,18 +25,27 @@ export const CREDITOS: Record<Exclude<Fondo, 'nada'> | Encima, { texto: string; 
   rutas: { texto: 'Recorridos: Viceministerio de Transporte, capa de septiembre de 2026 con 1,198 rutas. El color cuenta rutas distintas por calle. No indica cada cuánto pasan.', enlace: 'https://services9.arcgis.com/4ZwMO9wShTnUDuWy/arcgis/rest/services/Transporte_Colectivo_SV/FeatureServer' },
 }
 
+/** Lo que hay que saber cuando el mapa ya está a la altura de las calles. «hasta 140 metros» sale de comparar public/geo/sv.json con los límites del censo cada 60 metros: así queda el 99 % del trazo. */
+export const DE_CERCA = {
+  limites: 'De cerca, los límites entre distritos son aproximados: el dibujo puede apartarse hasta 140 metros del trazo del censo, y más en algunos puntos.',
+  sinLugar: 'Lo que solo se sabe por distrito no se marca a esta distancia, porque parecería señalar una casa.',
+  imagen: 'La imagen de satélite no tiene más detalle que este: se ve borrosa. Las calles sí son nítidas.',
+}
+export const avisosDe = (b: { aviso: boolean; aPie: boolean; fondo: Fondo }, hayPorDistrito: boolean) => [...(b.aviso ? [DE_CERCA.limites, ...(b.fondo === 'imagen' ? [DE_CERCA.imagen] : [])] : []), ...(b.aPie && hayPorDistrito ? [DE_CERCA.sinLugar] : [])]
+
 export type Contorno = { features: { properties: { t: 'ramsar' | 'anp'; n: string; id?: number; fecha?: string; ha?: number; que?: string; amenaza?: string; d?: string[] }; geometry: GeoPermissibleObjects }[] }
 
 /** Para cada capa y acercamiento, qué cuadros existen: así no se piden los que no hay. */
 export type Indice = Record<string, Record<string, Record<string, [number, number][]>>>
 export type Cuadro = { archivo: string; x: number; y: number; lado: number }
-const DETALLE: Record<string, number> = { suelo: 11, calles: 13 }
+const DETALLE: Record<string, number> = { suelo: 11, calles: 13, vias: 13 }
 /** Los cuadros que caen dentro de lo que se ve. «mundo» es el ancho del planeta en la escala del mapa. */
 export function cuadros(indice: Indice, capa: string, mundo: number, acercado: number, vista: [number, number, number, number], tesela: (z: number, x: number, y: number) => [number, number, number], nitidez = 1.25): Cuadro[] {
-  const z = Math.min(DETALLE[capa] ?? 12, Math.max(8, Math.round(Math.log2((mundo * acercado * nitidez) / 512)))), [vx, vy, vw, vh] = vista
+  // Las calles de cerca («vias») son trazos, no imágenes: existen en un solo nivel y sirven para todos.
+  const trazos = capa === 'vias', z = Math.min(DETALLE[capa] ?? 12, trazos ? Infinity : Math.max(8, Math.round(Math.log2((mundo * acercado * nitidez) / 512)))), [vx, vy, vw, vh] = vista
   return Object.entries(indice[capa]?.[z] ?? {}).flatMap(([y, tramos]) => tramos.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, n) => {
     const [px, py, lado] = tesela(z, a + n, Number(y))
-    return { archivo: `/teselas/${capa}/${z}/${a + n}/${y}.webp`, x: px, y: py, lado }
+    return { archivo: `/teselas/${capa}/${z}/${a + n}/${y}.${trazos ? 'json' : 'webp'}`, x: px, y: py, lado }
   }))).filter((c) => c.x < vx + vw && c.x + c.lado > vx && c.y < vy + vh && c.y + c.lado > vy)
 }
 

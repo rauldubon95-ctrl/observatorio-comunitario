@@ -19,8 +19,10 @@
 | Versión libre AGPL-3.0 | Quien ofrezca en línea una versión modificada debe compartirla | Algunas empresas no la usarán |
 | Historia: lo que dice cada fuente, sin elegir una cifra | Las fuentes no coinciden y la mayoría de los hechos no se ha comprobado uno por uno | Un hecho puede mostrar un rango amplio |
 | Fichas hechas en el navegador | Nadie registra qué territorio consulta una persona y no cuesta servidor | El programa pesa unos 20 KB más |
-| Satélite guardado en el sitio | Un servicio de mapas sabría qué lugar mira cada visita, y cobra o corta el servicio | Son 49 MB con el terreno y las calles, llegan a unos 19 metros por punto y hay que rehacerlos para actualizarlos |
+| Satélite guardado en el sitio | Un servicio de mapas sabría qué lugar mira cada visita, y cobra o corta el servicio | Son 60 MB con el terreno y las calles, llegan a unos 19 metros por punto y hay que rehacerlos para actualizarlos |
 | Al acercarse se ve el territorio, no el color | De cerca, un color liso no dice nada nuevo; las calles y los nombres sí ayudan a ubicarse | Abrir un distrito en el teléfono descarga cerca de 0.8 MB la primera vez |
+| Calles de cerca como trazos, no como imágenes | Se ven nítidas a cualquier acercamiento, con su nombre, y caben en el plan gratuito | El teléfono las dibuja, y hay que rehacerlas para actualizarlas |
+| Entre las calles no se marcan los casos ubicados solo por distrito | Un punto en el centro del distrito parecería señalar una casa | Para verlos hay que alejar el mapa |
 | Nombres de lugares de OpenStreetMap, sin viviendas sueltas | Tienen licencia libre y cubren todo el país | Faltan cantones y caseríos, y algunos están escritos con errores |
 | Casos ambientales con punto; reportes de comunidades, no | Los primeros ya son públicos y marcan un río o una obra. Un reporte puede señalar a quien lo hizo | Hay dos reglas que explicar |
 | Lo que el Viceministerio de Transporte no publica queda «sin dato» | Repartir la flota de un departamento entre sus distritos sería inventarla | El cuadro por distrito tiene huecos |

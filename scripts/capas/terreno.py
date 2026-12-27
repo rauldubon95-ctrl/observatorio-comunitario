@@ -1,7 +1,7 @@
 """El territorio que se ve al acercar el mapa: terreno con relieve, calles y nombres de lugares.
 
     pip install geopandas rasterio opencv-python-headless pillow cairocffi
-    python scripts/capas/terreno.py CARPETA_DE_TRABAJO [terreno] [calles] [lugares]
+    python scripts/capas/terreno.py CARPETA_DE_TRABAJO [terreno] [calles] [vias] [lugares]
 
 La carpeta de trabajo necesita estos archivos, todos de descarga libre:
 - roads.gpkg, populated_places.geojson y waterways.geojson: calles, lugares y ríos de OpenStreetMap (ODbL), que publica
@@ -161,6 +161,54 @@ def calles():
     print('calles', n, 'teselas', round(total / 1e6, 1), 'MB')
 
 
+# ------------------------------------------------------------------ calles de cerca, con su nombre
+Z_VIA, PUNTOS = 13, 16384     # cada celda mide unos 4.7 km y sus coordenadas van de 0 a 16384: 30 centímetros
+PEATONAL = {'footway': 'p', 'steps': 'p'}
+
+
+def vias():
+    """Las mismas calles, pero como trazos y no como imagen: el navegador las dibuja nítidas a cualquier acercamiento.
+
+    public/teselas/vias/13/x/y.json = {"n": nombres, "v": [[clase, número del nombre o -1, [x, y, dx, dy, ...]], ...]}"""
+    import collections
+    import shutil
+    import shapely
+    from shapely.ops import linemerge
+    clases = CLASE | PEATONAL; carpeta = s.SALIDA / 'vias'; shutil.rmtree(carpeta, ignore_errors=True)
+    g = gpd.read_file(s.T / 'roads.gpkg', columns=['highway', 'name'])
+    g = g[g.geom_type.eq('LineString') & g.highway.isin(clases)].to_crs(3857)
+    clase = g.highway.map(clases).to_numpy(); nombre = g.name.fillna('').str.replace(r'\s+', ' ', regex=True).str.strip().to_numpy()
+    formas = shapely.simplify(g.geometry.to_numpy(), 0.4); lado = 2 * s.MUNDO / 2 ** Z_VIA; px = lado / PUNTOS
+    celdas = collections.defaultdict(list)
+    for i, (a, b, c, d) in enumerate(shapely.bounds(formas)):
+        for x in range(int((a + s.MUNDO) // lado), int((c + s.MUNDO) // lado) + 1):
+            for y in range(int((s.MUNDO - d) // lado), int((s.MUNDO - b) // lado) + 1): celdas[x, y].append(i)
+    total = n = 0
+    for (x, y), cuales in sorted(celdas.items()):
+        oeste, norte = x * lado - s.MUNDO, s.MUNDO - y * lado; caja = s_caja((oeste, norte - lado, oeste + lado, norte)); grupos = collections.defaultdict(list)
+        for i in cuales:
+            r = shapely.intersection(formas[i], caja)
+            grupos[clase[i], nombre[i]] += [p for p in getattr(r, 'geoms', [r]) if p.geom_type == 'LineString' and p.length]
+        nombres, trazos = [], []
+        for (c, nom), partes in sorted(grupos.items()):
+            if not partes: continue
+            if nom and nom not in nombres: nombres.append(nom)
+            # Las cuadras de una misma calle se unen: pesa menos y el nombre cabe.
+            unido = linemerge(partes) if len(partes) > 1 else partes[0]
+            for p in getattr(unido, 'geoms', [unido]):
+                puntos, ax, ay = [], 0, 0
+                for X, Y in p.coords:
+                    u, v = round((X - oeste) / px), round((norte - Y) / px)
+                    if puntos and u == ax and v == ay: continue
+                    puntos += [u - ax, v - ay]; ax, ay = u, v
+                if len(puntos) > 3: trazos.append([c, nombres.index(nom) if nom else -1, puntos])
+        if not trazos: continue
+        archivo = carpeta / str(Z_VIA) / str(x) / f'{y}.json'; archivo.parent.mkdir(parents=True, exist_ok=True)
+        archivo.write_text(json.dumps({'n': nombres, 'v': trazos}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+        total += archivo.stat().st_size; n += 1
+    print('vias', n, 'celdas', round(total / 1e6, 1), 'MB')
+
+
 # ------------------------------------------------------------------ nombres de lugares
 ORDEN = {'city': 1, 'town': 2, 'village': 3, 'hamlet': 4, 'suburb': 4, 'neighbourhood': 5}
 
@@ -194,4 +242,4 @@ def lugares():
 
 
 if __name__ == '__main__':
-    for paso in sys.argv[2:] or ['terreno', 'calles', 'lugares']: globals()[paso]()
+    for paso in sys.argv[2:] or ['terreno', 'calles', 'vias', 'lugares']: globals()[paso]()

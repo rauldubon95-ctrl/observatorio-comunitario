@@ -37,7 +37,7 @@ flowchart LR
 - **Ambiente.** Casos ambientales y sitios Ramsar sobre imágenes de satélite, con el suelo y los árboles perdidos desde 2001, y los estudios académicos que tratan cada caso.
 - **Brecha digital.** Internet en casa, uso de internet y computadora, por distrito, con un análisis de qué tan parejo es el acceso.
 - **Transporte.** Recorridos, flota y siniestros viales por departamento, municipio y distrito, sobre la población y otros datos.
-- **El territorio, de cerca.** Al acercarse a un departamento, municipio o distrito aparecen el relieve, las calles y los nombres de cantones, caseríos y cerros. El botón **Capas** cambia a satélite o tipo de suelo y gradúa el color del dato.
+- **El territorio, de cerca.** Al acercarse a un departamento, municipio o distrito aparecen el relieve, las calles y los nombres de cantones, caseríos y cerros. Se puede seguir acercando hasta ver cada calle con su nombre. El botón **Capas** cambia a satélite o tipo de suelo y gradúa el color del dato.
 - **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente. Se descarga con mapa, análisis y detalle por territorio.
 - **Noticias con su fuente.** Llevan marca propia y enlace, y no se mezclan con lo que verificó una organización.
 - **Sin terceros mirando.** Mapa y tipografía propios; no hay rastreadores. Las visitas y descargas se cuentan aquí mismo, solo como totales por día.
@@ -83,7 +83,7 @@ Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a ca
 - Límites: capa de distritos del VII Censo de Población 2024, simplificada con `scripts/territorio/limites.py`.
 - Censo 2024 y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas. Cada fuente, con su enlace y sus límites, está en la página **Análisis**. Se toman de sus tabulados oficiales con `scripts/capas/tabulados.py`.
 - Centros escolares, establecimientos de salud, sistemas de agua, emergencias, riesgo y áreas protegidas: Protección Civil, Ministerio de Educación, Ministerio de Salud, Autoridad Salvadoreña del Agua y Ministerio de Medio Ambiente. Se toman de sus capas públicas con `scripts/capas/servicios.py`.
-- Ríos, lagos, calles y nombres de lugares (`public/geo/agua.json`, `datos/cuerpos-agua.csv`, `public/teselas/calles`, `public/geo/lugares.json`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL 1.0.
+- Ríos, lagos, calles y nombres de lugares (`public/geo/agua.json`, `datos/cuerpos-agua.csv`, `public/teselas/calles`, `public/teselas/vias`, `public/geo/lugares.json`): © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL 1.0.
 
 ## Documentación
 

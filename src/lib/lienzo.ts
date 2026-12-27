@@ -14,7 +14,7 @@ export interface Lienzo {
   pagina: () => void
 }
 
-const LETRA = '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif'
+export const LETRA = '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif'
 const letra = (tam: number, negrita?: boolean) => `${negrita ? 700 : 400} ${tam}px ${LETRA}`
 /** Sin esto, la primera imagen podría salir con otra letra. */
 export const cargarLetra = () => Promise.all([document.fonts.load(letra(20)), document.fonts.load(letra(20, true))])

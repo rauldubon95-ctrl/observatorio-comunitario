@@ -26,7 +26,7 @@ Obras de terceros
 - Terreno (public/teselas/terreno): relieve calculado con el modelo de elevación Copernicus GLO-30,
   © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, cedido por la Unión Europea y la ESA dentro de
   Copernicus; tipo de suelo de ESA WorldCover 2021 (CC BY 4.0), y ríos © colaboradores de OpenStreetMap (ODbL 1.0).
-- Calles, caminos y nombres de lugares (public/teselas/calles y public/geo/lugares.json): © colaboradores de
+- Calles, caminos y nombres de lugares (public/teselas/calles, public/teselas/vias y public/geo/lugares.json): © colaboradores de
   OpenStreetMap, diciembre de 2026, bajo la Open Database License 1.0. Calles y poblados, en la versión que publica
   Humanitarian OpenStreetMap Team en data.humdata.org. https://www.openstreetmap.org/copyright
 - Árboles perdidos (public/teselas/bosque y datos/capas/satelite.csv): Hansen, M. C. y otros (2013), «High-Resolution Global

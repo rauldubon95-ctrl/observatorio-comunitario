@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { useAcercar } from './acercar.ts'
+import { TOPE, topeDe, useAcercar } from './acercar.ts'
 import { anotar, Capas, useBase } from './Base.tsx'
 import { Botones, Camino, lugarDe, Pista, useFoco } from './ControlesMapa.tsx'
-import { CREDITOS } from '../lib/fondos.ts'
+import { avisosDe, CREDITOS } from '../lib/fondos.ts'
 import { ALTO, ANCHO, plano, useArchivo, type Agua, type Topo } from '../lib/dibujo.ts'
 import { NIVELES } from '../lib/capas.ts'
 import { respaldoDe } from '../lib/historia.ts'
@@ -31,15 +31,15 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, esc
     // Los puntos con más hechos van abajo, para no tapar a los demás.
     return [...m].map(([k, lista]) => ({ k, lista, respaldo: Math.max(...lista.map((h) => respaldoDe(h, fuentes))) as 1 | 2 | 3, exacto: lista[0]!.lon !== null })).sort((a, b) => b.lista.length - a.lista.length || a.respaldo - b.respaldo)
   }, [hechos, fuentes, departamento])
-  const { vista, viajar, pista, montar, bajar, mover, soltar, paso, seMovio } = useAcercar(departamento), { k } = vista, { foco, contorno, enfocar } = useFoco(base?.silueta, viajar, k, lugar)
-  const debajo = useBase(base, vista, { hayColor: false, dentro: !!(foco || departamento) }), { fondo } = debajo, foto = fondo === 'imagen' || fondo === 'suelo'
+  const tope = base ? topeDe(base.mundo) : TOPE, { vista, viajar, pista, montar, bajar, mover, soltar, paso, seMovio } = useAcercar(departamento, tope), { k } = vista, { foco, contorno, enfocar } = useFoco(base?.silueta, viajar, vista, lugar)
+  const debajo = useBase(base, vista, { hayColor: false, dentro: !!(foco || departamento) }), { fondo, aPie } = debajo, avisos = avisosDe(debajo, marcas.some((m) => !m.exacto)), foto = fondo === 'imagen' || fondo === 'suelo'
   if (!base) return <div className="aspect-[800/460] w-full animate-pulse bg-anil-0" aria-hidden />
   const agranda = (departamento ? 1.35 : 1) / k, fijo = { vectorEffect: 'non-scaling-stroke' as const }, cerca = k > 3, tamano = 12 / k
   return (
     <figure>
       <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda={`Toque un ${NIVELES[escala].uno} para acercarse.`}><Capas base={debajo} hayColor={false} /></Camino>
       <div className="relative">
-      <svg ref={(x) => { montar(x); debajo.medir(x); dibujado?.(x) }} {...anotar(debajo, [])} data-lugar={lugarDe(foco || departamento)} viewBox={[vista.x, vista.y, ANCHO / k, ALTO / k].join(' ')} className={`w-full ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}
+      <svg ref={(x) => { montar(x); debajo.medir(x); dibujado?.(x) }} {...anotar(debajo, [], avisos)} data-lugar={lugarDe(foco || departamento)} viewBox={[vista.x, vista.y, ANCHO / k, ALTO / k].join(' ')} className={`w-full ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}
         onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={soltar}
         onClick={(e) => { const { c } = (e.target as SVGElement).dataset; if (c && !seMovio()) { elegirLugar(c === lugar ? '' : c); if (c === lugar && !foco) enfocar(c) } }}>
         <g data-debajo className="pointer-events-none">
@@ -58,7 +58,7 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, esc
         {contorno && <><path d={contorno} className="fill-none stroke-white" strokeWidth={4.6} strokeLinejoin="round" {...fijo} /><path d={contorno} className="fill-none stroke-anil-4" strokeWidth={2.4} strokeLinejoin="round" {...fijo} /></>}
         <g className="pointer-events-none select-none">{debajo.letreros([])}</g>
         <g className="cursor-pointer fill-transparent">{base.elegibles.map((z) => <path key={z.codigo} d={z.d} data-c={z.codigo} />)}</g>
-        {marcas.map(({ k: punto, lista, respaldo, exacto }) => {
+        {marcas.filter((m) => m.exacto || !aPie).map(({ k: punto, lista, respaldo, exacto }) => {
           const [x, y] = exacto ? base.punto(lista[0]!.lon!, lista[0]!.lat!) : base.distritos.get(punto)!.centro, r = (4.2 + 1.5 * Math.sqrt(lista.length - 1)) * agranda
           return (
             <g key={punto} className="cursor-pointer" onClick={() => { if (!seMovio()) elegir(punto === elegido ? '' : punto) }}>
@@ -71,7 +71,7 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, esc
           )
         })}
       </svg>
-      <Botones k={k} paso={paso} todo={() => enfocar('')} />
+      <Botones k={k} tope={tope} paso={paso} todo={() => enfocar('')} />
       {pista && <Pista />}
       </div>
       <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-suave">
@@ -79,6 +79,7 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, esc
         <span className="flex items-center"><svg width="16" height="16" className="mr-1.5" aria-hidden><circle cx="8" cy="8" r="5.5" className="fill-white stroke-tinta" strokeWidth={1.3} /></svg>Ubicado por cantón o caserío</span>
         <span className="flex items-center"><svg width="16" height="16" className="mr-1.5" aria-hidden><rect x="4" y="4" width="8" height="8" transform="rotate(45 8 8)" className="fill-white stroke-tinta" strokeWidth={1.3} /></svg>Ubicado solo por distrito</span>
         <span>El número indica cuántos hechos hay en ese punto.</span>
+        {avisos.map((t) => <span key={t} className="block w-full">{t}</span>)}
         {[...(fondo === 'nada' ? [] : [fondo]), ...(debajo.calles || debajo.lugares ? ['calles' as const] : [])].map((c) => <span key={c} className="block w-full">{CREDITOS[c].texto} <a href={CREDITOS[c].enlace} rel="noreferrer">Fuente</a></span>)}
       </figcaption>
     </figure>

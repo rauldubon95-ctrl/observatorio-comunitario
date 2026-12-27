@@ -3,14 +3,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { geoArea } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ajustar, encuadre, hacia, TODO, TOPE } from '../../src/componentes/acercar.ts'
+import { A_PIE, ajustar, encuadre, hacia, metros, TODO, TOPE, topeDe } from '../../src/componentes/acercar.ts'
 import { Boveda, borrarTodo, INTENTOS_MAXIMOS } from '../../src/lib/boveda.ts'
 import { armarDatos, conUnidad, cortes, grupo, mediana, nivelDe, PALETAS, rangos, relacion, rotulo } from '../../src/lib/capas.ts'
 import { sincronizar, type DatosReporte, type ReporteLocal, type Servidor } from '../../src/lib/cola.ts'
 import { llegada, pagina } from '../../src/lib/contar.ts'
 import { adentro, ALTO, ANCHO, plano, type Topo } from '../../src/lib/dibujo.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
-import { acomodar, cuadros, LETREROS, type Indice, type Lugar } from '../../src/lib/fondos.ts'
+import { acomodar, avisosDe, cuadros, DE_CERCA, LETREROS, type Indice, type Lugar } from '../../src/lib/fondos.ts'
+import { anchoDe, enPantalla, PUNTOS, tramosRectos, type Vias } from '../../src/lib/vias.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
 import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
@@ -261,7 +262,8 @@ describe('mapa con satélite', () => {
     const v = hacia(TODO, 4, 200, 100)
     expect([v.k, (200 - v.x) * v.k, (100 - v.y) * v.k]).toEqual([4, 200, 100])
     expect(hacia(v, 0.01, 400, 230)).toEqual(TODO)
-    expect(hacia(TODO, 99, 799, 459).k).toBe(TOPE)
+    expect(hacia(TODO, 9999, 799, 459).k).toBe(TOPE)
+    expect(hacia(TODO, 9999, 799, 459, 250).k).toBe(250)
     expect(ajustar(2, 9999, -5)).toEqual({ k: 2, x: 400, y: 0 })
   })
   it('cada departamento, municipio y distrito se puede ver completo y más de cerca que su nivel de arriba', () => {
@@ -273,6 +275,42 @@ describe('mapa con satélite', () => {
       if (t.nivel > 1) expect(v.k, t.codigo).toBeGreaterThanOrEqual(encuadre(silueta(t.padre!)!.caja).k - 0.01)
       expect(v.k, t.codigo).toBeGreaterThan(1.3)
     }
+  })
+  it('el país y cualquier departamento se acercan hasta ver unas tres cuadras', () => {
+    const topo = JSON.parse(readFileSync('public/geo/sv.json', 'utf8')) as Topo
+    expect(topeDe(plano(topo, '').mundo)).toBe(TOPE)
+    for (const d of ['', ...TERRITORIOS.filter((t) => t.nivel === 1).map((t) => t.codigo)]) { const { mundo } = plano(topo, d), m = metros(mundo, topeDe(mundo)); expect(m > 290 && m < 310, `${d} ${m}`).toBe(true) }
+  })
+  it('lo que solo se sabe por distrito se marca al ver el distrito completo, nunca entre las casas', () => {
+    const { silueta, mundo } = plano(JSON.parse(readFileSync('public/geo/sv.json', 'utf8')) as Topo, '')
+    for (const t of TERRITORIOS.filter((x) => x.nivel === 3)) expect(metros(mundo, encuadre(silueta(t.codigo)!.caja).k), t.codigo).toBeGreaterThan(A_PIE)
+    expect(avisosDe({ aviso: true, aPie: true, fondo: 'terreno' }, true)).toEqual([DE_CERCA.limites, DE_CERCA.sinLugar])
+    expect(avisosDe({ aviso: true, aPie: false, fondo: 'imagen' }, true)).toEqual([DE_CERCA.limites, DE_CERCA.imagen])
+    expect(avisosDe({ aviso: false, aPie: false, fondo: 'imagen' }, true)).toEqual([])
+  })
+  it('las calles de cerca son del país, tienen clase conocida y sus nombres no traen datos personales', () => {
+    const filas = (JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice).vias!['13']!
+    let trazos = 0
+    const nombres = new Set<string>()
+    for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (let x = a; x <= b; x++) {
+      const { n, v } = JSON.parse(readFileSync(`public/teselas/vias/13/${x}/${y}.json`, 'utf8')) as Vias
+      n.forEach((t) => nombres.add(t)); trazos += v.length
+      if (!v.every(([c, k, p]) => anchoDe(c, 16) > 0 && k < n.length && p.length % 2 === 0 && p[0]! >= 0 && p[0]! <= PUNTOS && p[1]! >= 0 && p[1]! <= PUNTOS)) expect.fail(`${x} ${y}`)
+    }
+    expect(trazos).toBeGreaterThan(50_000)
+    expect(nombres.size).toBeGreaterThan(5000)
+    expect([...nombres].filter((t) => datoPersonal(t))).toEqual([])
+  })
+  it('una calle se dibuja donde le toca y su nombre va derecho, dentro del cuadro y solo si cabe', () => {
+    const cuadro = { archivo: '', x: 100, y: 50, lado: 10 }, vias: Vias = { n: ['Calle Uno'], v: [['f', 0, [0, 0, PUNTOS / 2, 0]], ['f', -1, [PUNTOS, PUNTOS, 5, 5]]] }
+    expect(enPantalla([{ cuadro, vias }], [100, 50, 5, 2], 0.01)).toEqual([{ clase: 'f', nombre: 'Calle Uno', p: [0, 0, 500, 0] }])
+    const cuadroVisible: [number, number, number, number] = [0, 0, 600, 400]
+    expect(tramosRectos([50, 100, 450, 100], 80, 4, cuadroVisible)).toEqual([{ x: 250, y: 100, giro: 0 }])
+    // Trazada al revés, el nombre no queda de cabeza.
+    expect(tramosRectos([450, 100, 50, 100], 80, 4, cuadroVisible)[0]!.giro).toBeCloseTo(0)
+    expect(tramosRectos([50, 100, 100, 100], 80, 4, cuadroVisible)).toEqual([])
+    expect(tramosRectos([50, 100, 90, 100, 90, 140, 50, 140, 50, 180], 80, 4, cuadroVisible)).toEqual([])
+    expect(tramosRectos([700, 100, 1100, 100], 80, 4, cuadroVisible)).toEqual([])
   })
   it('pide solo los cuadros que existen y que se ven', () => {
     const indice = { imagen: { 8: { 117: [[63, 65]] as [number, number][] }, 9: { 234: [[126, 126], [130, 131]] as [number, number][] } } }, tesela = (z: number, x: number, y: number): [number, number, number] => { const l = 512 / 2 ** (z - 8); return [(x - 63 * 2 ** (z - 8)) * l, (y - 117 * 2 ** (z - 8)) * l, l] }
@@ -304,7 +342,7 @@ describe('mapa con satélite', () => {
   })
   it('todo cuadro del índice es un archivo del sitio', () => {
     const indice = JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice
-    for (const [capa, niveles] of Object.entries(indice)) for (const [z, filas] of Object.entries(niveles)) for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (const x of [a, b]) expect(existsSync(`public/teselas/${capa}/${z}/${x}/${y}.webp`), `${capa} ${z} ${x} ${y}`).toBe(true)
+    for (const [capa, niveles] of Object.entries(indice)) for (const [z, filas] of Object.entries(niveles)) for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (const x of [a, b]) expect(existsSync(`public/teselas/${capa}/${z}/${x}/${y}.${capa === 'vias' ? 'json' : 'webp'}`), `${capa} ${z} ${x} ${y}`).toBe(true)
   })
 })
 
