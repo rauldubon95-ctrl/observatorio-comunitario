@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { claveDe, coloresDe, Mapa } from '../componentes/Mapa.tsx'
 import { Aviso, Campo, Descarga, fechaCorta, useCarga } from '../componentes/ui.tsx'
-import { Barras, ElegirDepartamento, Hallazgos, Marcar } from '../componentes/Zona.tsx'
+import { AcercarA, Barras, ElegirNivel, Hallazgos, Marcar } from '../componentes/Zona.tsx'
 import { cargarAmbientales, dondeEsta, EXACTITUD, puntosDe } from '../lib/ambiente.ts'
 import { capaDe, cargarDatos, NIVELES, numero, rangos, rotulo } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
-import { informe, type Formato } from '../lib/fichas.ts'
+import { informe, laminaMapa, type Formato } from '../lib/fichas.ts'
 import { ESTADOS, FAMILIAS, LEYENDAS, TIPOS, type Encima } from '../lib/fondos.ts'
 import { useContornos } from '../lib/dibujo.ts'
 import { contar, desglose, leerAmbiente, ramsarDe, zonaEn } from '../lib/resumen.ts'
 import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
-import type { Ambiental } from '../lib/tipos.ts'
+import type { Ambiental, Nivel } from '../lib/tipos.ts'
 
 const DATOS = ['perdida_pct', 'arboles_pct', 'construido_pct', 'ramsar_pct', 'protegida_pct', 'incendios_tasa', 'riesgo', 'inundacion', 'deslizamiento', 'sequia', 'agua_chorro', 'sin_sanitario', 'recoleccion_basura', 'cana_area', 'densidad']
 const VINETA = [['arboles_pct', 'Territorio con árboles'], ['perdida_pct', 'Árboles perdidos desde 2001'], ['construido_pct', 'Territorio construido'], ['ramsar_pct', 'En sitio Ramsar'], ['protegida_pct', 'En área protegida'], ['cana_area', 'Sembrado de caña'], ['riesgo', 'Riesgo de desastres, 0 a 10']] as const
@@ -23,14 +23,15 @@ export default function Ambiente() {
   const [parametros, setParametros] = useSearchParams(), departamento = parametros.get('departamento') ?? '', abierto = parametros.get('caso') ?? ''
   const [dato, setDato] = useState(''), [tipo, setTipo] = useState(''), [estado, setEstado] = useState('')
   const [ramsar, setRamsar] = useState(true), [protegidas, setProtegidas] = useState(false), [bosque, setBosque] = useState(false), [ver, setVer] = useState(true)
-  const [punto, setPunto] = useState(''), [elegido, setElegido] = useState('')
+  const [punto, setPunto] = useState(''), [elegido, setElegido] = useState(''), [escala, setEscala] = useState<Nivel>(3), { uno } = NIVELES[escala]
   const svg = useRef<SVGSVGElement | null>(null), lado = useRef<HTMLElement>(null)
   const filtrados = useMemo(() => (casos ?? []).filter((c) => (!tipo || c.tipo === tipo) && (!estado || c.estado === estado) && (!departamento || zonaEn(c.territorio, 1) === departamento)), [casos, tipo, estado, departamento])
-  const puntos = useMemo(() => puntosDe(filtrados), [filtrados]), capa = useMemo(() => capaDe(capas, dato, 3, departamento), [capas, dato, departamento])
-  const eligio = !!(punto || elegido), visibles = eligio ? filtrados.filter((c) => (punto ? claveDe(c) === punto : c.territorio === elegido)) : []
+  const puntos = useMemo(() => puntosDe(filtrados), [filtrados]), capa = useMemo(() => capaDe(capas, dato, escala, departamento), [capas, dato, escala, departamento])
+  const eligio = !!(punto || elegido), visibles = eligio ? filtrados.filter((c) => (punto ? claveDe(c) === punto : ruta(c.territorio).some((t) => t.codigo === elegido))) : []
   const humedales = ramsarDe(contornos).filter((r) => !departamento || r.d?.some((d) => d.startsWith(`${departamento}-`)))
   const frases = useMemo(() => leerAmbiente(filtrados, capas, contornos, departamento), [filtrados, capas, contornos, departamento])
   useEffect(() => { if (abierto && casos) document.getElementById(abierto)?.scrollIntoView({ block: 'start' }) }, [abierto, casos])
+  const elegir = (c: string) => { setPunto(''); setElegido(c) }
   const quitar = () => { setPunto(''); setElegido('') }
   const cambiar = (d: string) => { quitar(); setParametros(d ? { departamento: d } : {}, { replace: true }) }
   const bajar = (si: boolean) => { if (si && !matchMedia('(min-width: 1024px)').matches) lado.current?.scrollIntoView() }
@@ -40,11 +41,24 @@ export default function Ambiente() {
     codigo: c.codigo, nombre: c.nombre, tipo: TIPOS[c.tipo].nombre, estado: ESTADOS[c.estado], desde: c.desde ?? '', departamento: ruta(c.territorio)[1]?.nombre, municipio: ruta(c.territorio)[2]?.nombre ?? '', distrito: ruta(c.territorio)[3]?.nombre ?? '',
     lugar: c.lugar, longitud: c.lon ?? '', latitud: c.lat ?? '', ubicacion: EXACTITUD[c.precision], resumen: c.resumen, situacion: c.situacion, nota: c.nota, fuentes: c.fuentes.map((f) => `${f.nombre}: ${f.titulo}. ${f.enlace}`).join(' | '),
   })))) }
-  const documento = (f: Formato) => {
+  /** Lo que se está viendo en el mapa, para explicarlo al descargarlo. */
+  const enMapa = () => {
     const mapa = svg.current!.dataset, i = mapa.fuerza === 'nada' ? undefined : capa?.indicador, textos = i && capa ? rangos(capa.cortes, capa.maximo, i.decimales) : [], colores = coloresDe(capa, encima)
+    return { i, leyenda: [...(ver ? FAMILIAS : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : []), ...(protegidas ? [{ color: '#2e8b4a', texto: 'Área protegida' }] : []), ...(bosque ? LEYENDAS.bosque : []), ...(mapa.fondo === 'suelo' ? LEYENDAS.suelo : []), ...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! }))] }
+  }
+  const sobre = tipo ? `, sobre ${TIPOS[tipo as Ambiental['tipo']].nombre.toLowerCase()}` : '', LIMITES = 'Los límites son una referencia visual, no límites legales.'
+  const lamina = (f: Formato) => {
+    const { i, leyenda } = enMapa(), n = elegido ? visibles.length : filtrados.length
+    return laminaMapa(f, {
+      titulo: ver || !i ? 'Casos ambientales y humedales' : i.nombre, sub: zona, svg: svg.current!, leyenda,
+      dato: [i && rotulo(i), ver && `${elegido ? nombreZona(elegido) : zona}: ${n === 1 ? '1 caso registrado' : `${n} casos registrados`}${sobre}`].filter(Boolean).join('. ') || 'Límites del territorio',
+      notas: [...(ver ? ['Un rombo indica que solo se sabe el distrito. El registro no está completo: reúne lo que organizaciones, prensa e instituciones han publicado.'] : []), ...(i ? [`${i.descripcion} ${i.nota} Fuente: ${i.fuente}, ${i.institucion}.`] : []), `${ramsar ? 'Sitios Ramsar: Autoridad Salvadoreña del Agua y Ministerio de Medio Ambiente. ' : ''}${LIMITES}`],
+    })
+  }
+  const documento = (f: Formato) => {
+    const { i, leyenda } = enMapa()
     return informe(f, {
-      titulo: `Casos ambientales. ${zona}`, nombre: `ambiente-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, sub: `${filtrados.length} casos registrados por organizaciones, prensa e instituciones${tipo ? `, sobre ${TIPOS[tipo as Ambiental['tipo']].nombre.toLowerCase()}` : ''}.`, svg: svg.current!,
-      leyenda: [...(ver ? FAMILIAS : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : []), ...(protegidas ? [{ color: '#2e8b4a', texto: 'Área protegida' }] : []), ...(bosque ? LEYENDAS.bosque : []), ...(mapa.fondo === 'suelo' ? LEYENDAS.suelo : []), ...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! }))],
+      titulo: `Casos ambientales. ${zona}`, nombre: `ambiente-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, sub: `${filtrados.length} casos registrados por organizaciones, prensa e instituciones${sobre}.`, svg: svg.current!, leyenda,
       mapa: [ver && 'Un rombo indica que solo se sabe el distrito.', i && `Colores: ${rotulo(i)}. Fuente: ${i.fuente}, ${i.institucion}.`].filter(Boolean).join(' '),
       hallazgos: frases,
       cuadros: [
@@ -53,7 +67,7 @@ export default function Ambiente() {
         ...(humedales.length ? [{ titulo: 'Sitios Ramsar', columnas: [{ titulo: 'Humedal', ancho: 0.24 }, { titulo: 'Desde', ancho: 0.1 }, { titulo: 'Hectáreas', ancho: 0.12, derecha: true }, { titulo: 'Qué protege y qué lo amenaza', ancho: 0.54 }], grupos: [{ filas: humedales.map((r) => ({ celdas: [r.n, (r.fecha ?? '').slice(0, 4), numero(r.ha ?? 0), `${r.que} ${r.amenaza}`], fuerte: 0 })) }] }] : []),
         { titulo: 'Los casos, uno por uno', soloPdf: true, columnas: [{ titulo: 'Caso', ancho: 0.24 }, { titulo: 'Lugar', ancho: 0.22 }, { titulo: 'Qué ocurre', ancho: 0.54 }], grupos: [{ filas: filtrados.map((c) => ({ celdas: [c.nombre, dondeEsta(c), `${c.resumen} ${c.situacion} Fuentes: ${c.fuentes.map((x) => x.nombre).filter((x, n, t) => t.indexOf(x) === n).join(', ')}.`], fuerte: 0 })) }] },
       ],
-      notas: ['El registro no está completo: reúne lo que organizaciones, prensa e instituciones han publicado. Los resúmenes son propios y dicen lo que afirma cada fuente. Los enlaces están en el sitio.', 'Sitios Ramsar: Autoridad Salvadoreña del Agua, Ministerio de Medio Ambiente y lista de la Convención de Ramsar. Los límites son una referencia visual, no límites legales.'],
+      notas: ['El registro no está completo: reúne lo que organizaciones, prensa e instituciones han publicado. Los resúmenes son propios y dicen lo que afirma cada fuente. Los enlaces están en el sitio.', 'Sitios Ramsar: Autoridad Salvadoreña del Agua, Ministerio de Medio Ambiente y lista de la Convención de Ramsar. ' + LIMITES],
     })
   }
 
@@ -65,14 +79,16 @@ export default function Ambiente() {
           <p className="texto mt-3">Problemas ambientales que registran organizaciones, prensa e instituciones, sobre imágenes de satélite y datos por distrito.</p>
           {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <ElegirDepartamento valor={departamento} cambiar={cambiar} />
             <Campo etiqueta="Tema">{(p) => <select {...p} value={tipo} onChange={(e) => { quitar(); setTipo(e.target.value) }}><option value="">Todos los temas</option>{Object.entries(TIPOS).map(([c, t]) => <option key={c} value={c}>{t.nombre}</option>)}</select>}</Campo>
-            <Campo etiqueta="Color por distrito">{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}><option value="">Ninguno, para ver el territorio</option>{DATOS.flatMap((c) => (capas?.indicadores ?? []).filter((i) => i.codigo === c)).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select>}</Campo>
+            <Campo etiqueta={`Color por ${uno}`}>{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}><option value="">Ninguno, para ver el territorio</option>{DATOS.flatMap((c) => (capas?.indicadores ?? []).filter((i) => i.codigo === c)).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select>}</Campo>
+            <div className="sm:col-span-2"><ElegirNivel nombre="escala-ambiente" valor={escala} cambiar={(n) => { quitar(); setEscala(n) }} /></div>
+            <AcercarA departamento={departamento} acercar={cambiar} escala={escala} elegido={elegido} elegir={elegir} />
           </div>
           <fieldset className="mt-1 mb-2 flex flex-wrap gap-x-5"><legend className="sr-only">Mostrar en el mapa</legend>
             <Marcar texto="Casos" valor={ver} cambiar={setVer} /><Marcar texto="Sitios Ramsar" valor={ramsar} cambiar={setRamsar} /><Marcar texto="Áreas protegidas" valor={protegidas} cambiar={setProtegidas} /><Marcar texto="Árboles perdidos desde 2001" valor={bosque} cambiar={setBosque} />
           </fieldset>
-          <Mapa departamento={departamento} elegido={elegido} elegir={(c) => { setPunto(''); setElegido(c === elegido ? '' : c); bajar(c !== elegido) }} escala={3} capa={capa} sinColor={!dato} inicial={SATELITE} datos={capas} vineta={VINETA} encima={encima} ramsar={ramsar} protegidas={protegidas} puntos={ver ? puntos : undefined} punto={punto} elegirPunto={(p) => { setElegido(''); setPunto(p); bajar(!!p) }} familias={ver ? FAMILIAS : undefined} dibujado={(x) => { svg.current = x }} />
+          <Mapa departamento={departamento} elegido={elegido} elegir={(c) => { elegir(c === elegido ? '' : c); bajar(c !== elegido) }} escala={escala} capa={capa} sinColor={!dato} inicial={SATELITE} datos={capas} vineta={VINETA} encima={encima} ramsar={ramsar} protegidas={protegidas} puntos={ver ? puntos : undefined} punto={punto} elegirPunto={(p) => { setElegido(''); setPunto(p); bajar(!!p) }} familias={ver ? FAMILIAS : undefined} dibujado={(x) => { svg.current = x }} />
+          <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
           {filtrados.length > 0 && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y detalle por territorio" crear={documento} /></div>}
         </section>
 

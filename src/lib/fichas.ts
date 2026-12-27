@@ -268,8 +268,9 @@ export type Lamina = { titulo: string; sub: string; svg: SVGSVGElement; leyenda:
 /** Lámina apaisada con el mapa tal como se ve en pantalla. */
 export async function laminaMapa(formato: Formato, { titulo, sub, svg, leyenda, dato, notas }: Lamina) {
   const imagenes = await juntarImagenes(svg), pie = [...notas, ...fuentesDe(svg)]
-  return descargar(formato, `mapa-${archivoDe(titulo)}`, titulo, (d) => {
-    d.cabecera(titulo, svg.dataset.lugar && ventana(svg).ancho < 799 ? `${sub}. Mapa acercado a ${svg.dataset.lugar}` : sub)
+  const { lugar = '' } = svg.dataset
+  return descargar(formato, `mapa-${archivoDe(`${titulo} ${lugar}`)}`, titulo, (d) => {
+    d.cabecera(titulo, lugar && ventana(svg).ancho < 799 && !(sub.startsWith('Departamento') && lugar.startsWith('departamento')) ? `${sub}. Mapa acercado al ${lugar}` : sub)
     const libre = d.alto - d.y - PIE - 40 - pie.length * 46 - 70, k = Math.min(d.util / 800, libre / 460), x = (d.ancho - 800 * k) / 2
     copiarSvg(d.l, svg, x, d.y, k, imagenes)
     d.y += 460 * k + 12

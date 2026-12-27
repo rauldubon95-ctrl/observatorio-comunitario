@@ -22,6 +22,9 @@ const NADA: Encima[] = []
 /** Los lugares que coinciden se juntan en una sola marca. */
 export const claveDe = (p: Pick<Punto, 'lon' | 'lat' | 'territorio'>) => (p.lon !== null ? `${p.lon},${p.lat}` : territorio(p.territorio)?.nivel === 3 ? p.territorio : null)
 
+/** «distrito de San Fernando, Morazán»: hay lugares que se llaman igual en dos departamentos. */
+const lugarDe = (codigo: string) => { const t = territorio(codigo); return t && t.nivel ? `${NIVELES[t.nivel as Nivel].uno} de ${t.nombre}${t.nivel > 1 ? `, ${ruta(codigo)[1]!.nombre}` : ''}` : undefined }
+
 type Props = {
   conteo?: Map<string, number>; departamento: string; elegido: string; elegir: (c: string) => void; escala: Nivel; capa?: Capa; datos?: DatosMapa; rios?: boolean; escuelas?: Escuela[]; dibujado?: (svg: SVGSVGElement | null) => void
   encima?: Encima[]; ramsar?: boolean; protegidas?: boolean; terminales?: [string, number, number][]
@@ -148,7 +151,7 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
     <figure>
       <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda={`Toque un ${NIVELES[escala].uno} para acercarse.`}><Capas base={base} hayColor={!sinColor}>{capas}</Capas></Camino>
       <div ref={marco} className="relative">
-        <svg ref={(x) => { montar(x); base.medir(x); dibujado?.(x) }} {...anotar(base, encima)} data-lugar={foco ? territorio(foco)!.nombre : undefined} data-limpio={limpio && territorio(limpio)!.nombre} viewBox={ventana.join(' ')} className={`w-full print:max-h-[118mm] ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${donde}: ${i ? i.nombre.toLowerCase() : fuerza !== 'nada' ? `casos por ${NIVELES[nivel].uno}` : lugares ? `${lugares.length} lugares` : 'referencia'}. Con el teclado, use las listas y los cuadros de la página para ver los mismos datos.`}
+        <svg ref={(x) => { montar(x); base.medir(x); dibujado?.(x) }} {...anotar(base, encima)} data-lugar={lugarDe(foco || departamento)} data-limpio={limpio && territorio(limpio)!.nombre} viewBox={ventana.join(' ')} className={`w-full print:max-h-[118mm] ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${donde}: ${i ? i.nombre.toLowerCase() : fuerza !== 'nada' ? `casos por ${NIVELES[nivel].uno}` : lugares ? `${lugares.length} lugares` : 'referencia'}. Con el teclado, use las listas y los cuadros de la página para ver los mismos datos.`}
           onPointerDown={(e) => { conDedo.current = e.pointerType === 'touch'; bajar(e) }} onPointerMove={(e) => { mover(e); if (e.pointerType !== 'touch') { if (seMovio() && e.buttons) setSobre(undefined); else seguir(e) } }} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={(e) => { soltar(e); if (e.pointerType !== 'touch') setSobre(undefined) }}
           onClick={(e) => {
             if (seMovio()) return

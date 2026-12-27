@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Ficha, type Caso } from '../componentes/Territorio.tsx'
 import { claveDe, Mapa, RANGOS } from '../componentes/Mapa.tsx'
-import { Marcar } from '../componentes/Zona.tsx'
+import { AcercarA, ElegirNivel, Marcar } from '../componentes/Zona.tsx'
 import { cargarAmbientales, puntosDe } from '../lib/ambiente.ts'
-import { Aviso, Campo, Descarga, fechaCorta, mes, Opciones, useCarga } from '../componentes/ui.tsx'
+import { Aviso, Campo, Descarga, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
 import { capaDe, CASOS, cargarDatos, NIVELES, numero, PALETAS, rangos, SIN_DATO, rotulo } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
@@ -12,7 +12,7 @@ import { escuelasDe } from '../lib/escuelas.ts'
 import { laminaMapa } from '../lib/fichas.ts'
 import { FAMILIAS, FONDOS, fondoDe, LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { consultar } from '../lib/publico.ts'
-import { hijos, nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
+import { nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Nivel, type Publicacion } from '../lib/tipos.ts'
 
 /** Un reporte de comunidad o un caso de prensa, con lo que ambos tienen en común. */
@@ -55,7 +55,6 @@ export function Inicio() {
   }, [filtradas])
   const lista = filtradas.filter((p) => !departamento || ruta(p.territorio)[1]?.codigo === departamento)
   const casosElegido = useMemo<Caso[]>(() => (elegido ? filtradas.filter((p) => ruta(p.territorio).some((t) => t.codigo === elegido)).map((p) => ({ codigo: p.codigo, categoria: nombres.get(p.categoria) ?? '', resumen: p.resumen })) : []), [filtradas, elegido, nombres])
-  const territorios = useMemo(() => TERRITORIOS.filter((t) => t.nivel === escala).map((t) => ({ ...t, departamento: ruta(t.codigo)[1]! })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [escala])
   const resumen = useMemo(() => {
     const suma = (i: string) => [...(capas?.de(i) ?? [])].filter(([t]) => !departamento || t.startsWith(`${departamento}-`)).reduce((n, [, v]) => n + v, 0)
     const [personas, km2] = [suma('poblacion'), suma('area_km2')]
@@ -106,18 +105,9 @@ export function Inicio() {
               </select>)}</Campo>
           </div>
           <div className="col-span-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <Opciones nombre="escala" leyenda="Ver el país por" valores={{ 3: 'Distrito', 2: 'Municipio', 1: 'Departamento' }} valor={String(escala)} cambiar={(v) => cambiarEscala(Number(v) as Nivel)} />
+            <ElegirNivel nombre="escala" valor={escala} cambiar={cambiarEscala} />
           </div>
-          <Campo etiqueta="Acercar el mapa a">{(p) => (
-            <select {...p} value={departamento} onChange={(e) => acercar(e.target.value)}>
-              <option value="">Todo El Salvador</option>
-              {hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
-            </select>)}</Campo>
-          <Campo etiqueta={`Buscar un ${uno}`}>{(p) => (
-            <select {...p} value={elegido} onChange={(e) => setElegido(e.target.value)}>
-              <option value="">Elija uno</option>
-              {territorios.filter((t) => !departamento || t.departamento.codigo === departamento).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}{!departamento && escala === 3 && ` (${t.departamento.nombre})`}</option>)}
-            </select>)}</Campo>
+          <AcercarA departamento={departamento} acercar={acercar} escala={escala} elegido={elegido} elegir={setElegido} />
         </div>
         <div className="mt-3 mb-3 print:hidden">
           <p className="text-sm">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : 'El Salvador'}</strong>: {numero(resumen.personas)} habitantes en {resumen.municipios} municipios y {resumen.distritos} distritos, {numero(resumen.densidad)} por km²</>}<span className="block text-suave">Pase el cursor por un {uno}, o tóquelo, para ver sus datos. Al elegirlo se abre su ficha.</span>{verEscuelas && !departamento && <span className="block font-semibold">Para ver las escuelas, elija a qué departamento acercar el mapa.</span>}</p>

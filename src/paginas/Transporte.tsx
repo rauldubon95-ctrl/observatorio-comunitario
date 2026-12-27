@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { coloresDe, Mapa } from '../componentes/Mapa.tsx'
-import { Aviso, Campo, Descarga, Opciones, Tabla, useCarga } from '../componentes/ui.tsx'
-import { ElegirDepartamento, Hallazgos, Marcar } from '../componentes/Zona.tsx'
+import { Aviso, Campo, Descarga, Tabla, useCarga } from '../componentes/ui.tsx'
+import { AcercarA, ElegirNivel, Hallazgos, Marcar } from '../componentes/Zona.tsx'
 import { capaDe, cargarDatos, NIVELES, numero, rangos, rotulo, type DatosMapa } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { useArchivo } from '../lib/dibujo.ts'
-import { informe, type Celda, type Formato } from '../lib/fichas.ts'
+import { informe, laminaMapa, type Celda, type Formato } from '../lib/fichas.ts'
 import { LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { leerTransporte } from '../lib/resumen.ts'
 import { nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
@@ -50,12 +50,24 @@ export default function Transporte() {
       columnas: [{ titulo: NIVELES[nivel].uno[0]!.toUpperCase() + NIVELES[nivel].uno.slice(1), ancho }, ...c.map(([, titulo]): Celda => ({ titulo, ancho: (1 - ancho) / c.length, derecha: true }))],
       grupos: [{ filas: filasDe(datos!, nivel, departamento).map(({ t, v }) => ({ celdas: [nivel === 3 ? nombreZona(t.codigo) : t.nombre, ...v.map((x, n) => valor(x, c[n]![2]))], fuerte: 0 })) }] }
   }
+  /** Lo que se está viendo en el mapa, para explicarlo al descargarlo. */
+  const enMapa = () => {
+    const mapa = svg.current!.dataset, i = mapa.fuerza === 'nada' ? undefined : capa?.indicador, textos = i && capa ? rangos(capa.cortes, capa.maximo, i.decimales) : [], colores = coloresDe(capa, encima)
+    return { i, leyenda: [...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! })), ...(recorridos ? LEYENDAS.rutas : []), ...(verTerminales ? [{ color: '#ffffff', texto: 'Terminal de buses' }] : []), ...(mapa.fondo === 'suelo' ? LEYENDAS.suelo : [])] }
+  }
+  const lamina = (f: Formato) => {
+    const { i, leyenda } = enMapa()
+    return laminaMapa(f, {
+      titulo: recorridos ? 'Rutas de transporte colectivo' : (i?.nombre ?? 'Transporte y movilidad'), sub: `${zona}, por ${NIVELES[capa?.nivel ?? escala].uno}`, svg: svg.current!, leyenda,
+      dato: i ? rotulo(i) : recorridos ? 'Recorridos autorizados' : 'Límites del territorio',
+      notas: [...(i ? [`${i.descripcion} ${i.nota} Fuente: ${i.fuente}, ${i.institucion}.`] : []), 'Los límites son una referencia visual, no límites legales.'],
+    })
+  }
   const documento = (f: Formato) => {
-    const textos = capa && svg.current!.dataset.fuerza !== 'nada' ? rangos(capa.cortes, capa.maximo, capa.indicador.decimales) : [], colores = coloresDe(capa, encima)
+    const { i, leyenda } = enMapa()
     return informe(f, {
-      titulo: `Transporte colectivo. ${zona}`, nombre: `transporte-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, sub: 'Rutas, flota y siniestros viales por departamento, municipio y distrito, con datos del Viceministerio de Transporte.', svg: svg.current!,
-      leyenda: [...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! })), ...(recorridos ? LEYENDAS.rutas : [])],
-      mapa: [capa && svg.current!.dataset.fuerza !== 'nada' && `Colores de fondo: ${rotulo(capa.indicador)}. Fuente: ${capa.indicador.fuente}, ${capa.indicador.institucion}.`].filter(Boolean).join(' '),
+      titulo: `Transporte colectivo. ${zona}`, nombre: `transporte-${departamento ? departamento.toLowerCase() : 'el-salvador'}`, sub: 'Rutas, flota y siniestros viales por departamento, municipio y distrito, con datos del Viceministerio de Transporte.', svg: svg.current!, leyenda,
+      mapa: i ? `Colores de fondo: ${rotulo(i)}. Fuente: ${i.fuente}, ${i.institucion}.` : '',
       hallazgos: frases, cuadros: [cuadro(1), cuadro(2), cuadro(3, true)],
       notas: ['Fuente: capas públicas del Viceministerio de Transporte y censo de 2024. Del registro de siniestros se tomaron solo los totales por distrito, sin ningún dato de las personas.'],
     })
@@ -69,14 +81,13 @@ export default function Transporte() {
           <p className="texto mt-3">Por dónde pasan los buses, cuántos hay y a quiénes les quedan lejos. Con datos del Viceministerio de Transporte.</p>
           {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <ElegirDepartamento valor={departamento} cambiar={cambiar} />
-            <Campo etiqueta="Dato debajo de las rutas">{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}><optgroup label="Transporte">{opciones(PROPIOS)}</optgroup><optgroup label="Para comparar">{opciones(COMPARAR)}</optgroup></select>}</Campo>
+            <div className="sm:col-span-2"><Campo etiqueta="Dato debajo de las rutas">{(p) => <select {...p} value={dato} onChange={(e) => setDato(e.target.value)}><optgroup label="Transporte">{opciones(PROPIOS)}</optgroup><optgroup label="Para comparar">{opciones(COMPARAR)}</optgroup></select>}</Campo></div>
+            <div className="sm:col-span-2"><ElegirNivel nombre="escala-transporte" valor={escala} cambiar={(n) => { setElegido(''); setTodas(false); setEscala(n) }} /></div>
+            <AcercarA departamento={departamento} acercar={cambiar} escala={escala} elegido={elegido} elegir={setElegido} />
           </div>
-          <div className="mt-3 mb-2 flex flex-wrap items-end justify-between gap-x-6">
-            <Opciones nombre="escala-transporte" leyenda="Ver el país por" valores={{ 3: 'Distrito', 2: 'Municipio', 1: 'Departamento' }} valor={String(escala)} cambiar={(v) => { setElegido(''); setTodas(false); setEscala(Number(v) as Nivel) }} />
-            <div className="flex flex-wrap gap-x-5"><Marcar texto="Recorridos de las rutas" valor={recorridos} cambiar={setRecorridos} /><Marcar texto="Terminales" valor={verTerminales} cambiar={setVerTerminales} /></div>
-          </div>
+          <div className="mt-1 mb-2 flex flex-wrap gap-x-5"><Marcar texto="Recorridos de las rutas" valor={recorridos} cambiar={setRecorridos} /><Marcar texto="Terminales" valor={verTerminales} cambiar={setVerTerminales} /></div>
           <Mapa departamento={departamento} elegido={elegido} elegir={(c) => setElegido(c === elegido ? '' : c)} escala={escala} capa={capa} datos={datos} vineta={VINETA} encima={encima} terminales={verTerminales ? terminales : undefined} dibujado={(x) => { svg.current = x }} />
+          <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
           {datos && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y cuadros por territorio" crear={documento} /></div>}
         </section>
         <section aria-label="Análisis" className="mt-10 lg:mt-0">

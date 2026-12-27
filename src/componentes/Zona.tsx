@@ -1,10 +1,29 @@
-import { hijos } from '../lib/territorio.ts'
+import { useMemo } from 'react'
+import { NIVELES } from '../lib/capas.ts'
+import { hijos, ruta, TERRITORIOS } from '../lib/territorio.ts'
 import type { Muestra } from '../lib/fondos.ts'
-import { Campo } from './ui.tsx'
+import type { Nivel } from '../lib/tipos.ts'
+import { Campo, Opciones } from './ui.tsx'
 
 export const ElegirDepartamento = ({ valor, cambiar, etiqueta = 'Departamento' }: { valor: string; cambiar: (d: string) => void; etiqueta?: string }) => (
   <Campo etiqueta={etiqueta}>{(p) => <select {...p} value={valor} onChange={(e) => cambiar(e.target.value)}><option value="">Todo El Salvador</option>{hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select>}</Campo>
 )
+/** Con qué división se mira el país. */
+export const ElegirNivel = ({ nombre, valor, cambiar }: { nombre: string; valor: Nivel; cambiar: (n: Nivel) => void }) => (
+  <Opciones nombre={nombre} leyenda="Ver el país por" valores={{ 3: 'Distrito', 2: 'Municipio', 1: 'Departamento' }} valor={String(valor)} cambiar={(v) => cambiar(Number(v) as Nivel)} />
+)
+/** Las dos listas que llevan el mapa a un lugar. Son iguales en Mapa, Ambiente y Transporte. */
+export function AcercarA({ departamento, acercar, escala, elegido, elegir }: { departamento: string; acercar: (d: string) => void; escala: Nivel; elegido: string; elegir: (codigo: string) => void }) {
+  const lista = useMemo(() => TERRITORIOS.filter((t) => t.nivel === escala).map((t) => ({ ...t, departamento: ruta(t.codigo)[1]! })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [escala])
+  return <>
+    <ElegirDepartamento etiqueta="Acercar el mapa a" valor={departamento} cambiar={acercar} />
+    <Campo etiqueta={`Buscar un ${NIVELES[escala].uno}`}>{(p) => (
+      <select {...p} value={elegido} onChange={(e) => elegir(e.target.value)}>
+        <option value="">Elija uno</option>
+        {lista.filter((t) => !departamento || t.departamento.codigo === departamento).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}{!departamento && escala === 3 && ` (${t.departamento.nombre})`}</option>)}
+      </select>)}</Campo>
+  </>
+}
 export const Marcar = ({ texto, valor, cambiar, muestra }: { texto: string; valor: boolean; cambiar: (v: boolean) => void; muestra?: Muestra['color'] }) => (
   <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-8"><input type="checkbox" className="size-5 accent-anil-5" checked={valor} onChange={(e) => cambiar(e.target.checked)} />{muestra && <span className="size-3 rounded-full" style={{ backgroundColor: muestra }} aria-hidden />}{texto}</label>
 )
