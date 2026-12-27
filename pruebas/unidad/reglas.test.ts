@@ -15,7 +15,8 @@ import { limpiarJpeg } from '../../src/lib/foto.ts'
 import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
 import { datoPersonal, posibleNombre } from '../../src/lib/privacidad.ts'
-import { desglose, leerHechos } from '../../src/lib/resumen.ts'
+import { encuadrar } from '../../src/lib/mapaficha.ts'
+import { desglose, leerHechos, leerInternet } from '../../src/lib/resumen.ts'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../../src/lib/territorio.ts'
 import type { Hecho, Indicador } from '../../src/lib/tipos.ts'
 import { atenderTexto, equivalente, type Lector } from '../../servidor/texto.ts'
@@ -239,6 +240,22 @@ describe('fichas en PDF', () => {
   })
 })
 
+describe('mapa de la ficha', () => {
+  it('el lugar se ve completo, centrado y sin deformarse, sea alto, ancho o muy pequeño', () => {
+    for (const [a, b, x, y] of [[10, 10, 110, 40], [10, 10, 30, 210], [300, 200, 301, 201]] as const) {
+      const [vx, vy, w, h] = encuadrar([[a, b], [x, y]], 1135, 610)
+      expect(w / h).toBeCloseTo(1135 / 610)
+      expect([vx < a, vy < b, vx + w > x, vy + h > y]).toEqual([true, true, true, true])
+      expect([vx + w / 2, vy + h / 2]).toEqual([expect.closeTo((a + x) / 2), expect.closeTo((b + y) / 2)])
+      expect(w).toBeGreaterThanOrEqual(16)
+    }
+  })
+  it('un lugar normal ocupa casi todo el cuadro', () => {
+    const [, , w, h] = encuadrar([[0, 0], [100, 100]], 1135, 610)
+    expect(Math.max(100 / w, 100 / h)).toBeGreaterThan(0.85)
+  })
+})
+
 describe('mapa con satélite', () => {
   it('al acercar no se mueve el punto señalado y nunca se sale del mapa', () => {
     const v = hacia(TODO, 4, 200, 100)
@@ -300,6 +317,16 @@ describe('lecturas del análisis', () => {
     expect(frases).toContain('2 no se pueden ubicar en un distrito')
     expect(leerHechos(hechos.slice(0, 2), [], '')).toEqual([])
   })
+  it('el internet del país sale de contar hogares, no de promediar porcentajes', () => {
+    const distritos = TERRITORIOS.filter((t) => t.nivel === 3).slice(0, 40), en = (n: number) => (n === 0 ? [80, 9000, 90, 9000, 10] : [20, 100, 60, 100, 70])
+    const datos = armarDatos([], { indicadores: ['internet', 'hogares_completos', 'uso_internet', 'personas_3', 'sin_conexion'], valores: Object.fromEntries(distritos.map((t, n) => [t.codigo, en(n)])) })
+    const b = leerInternet(datos)!
+    expect(b.nacional).toBeCloseTo((100 * (7200 + 39 * 20)) / (9000 + 3900))
+    expect(b.mitad).toBe(20)
+    expect(b.frases[1]).toMatch(/^1 distritos? reúnen? la mitad de los hogares con internet, aunque solo tienen? el 70 %/)
+    expect(b.frases[2]).toContain('En 39 de los 40 distritos')
+    expect(leerInternet(armarDatos([], { indicadores: ['internet'], valores: { [distritos[0]!.codigo]: [80] } }))).toBeUndefined()
+  })
   it('el detalle por territorio no pierde ningún registro', () => {
     const d = desglose(hechos)
     expect(d.map((x) => [x.departamento, x.n])).toEqual([['Morazán', 2], ['Cabañas', 1], ['Sin departamento conocido', 1]])
@@ -348,13 +375,14 @@ describe('versión en texto', () => {
       { codigo: 'pobreza', tema: 'Ingresos', nombre: 'Pobreza', unidad: '% de hogares', descripcion: '', nivel: 1, niveles: [1], decimales: 1, periodo: 2025, fuente: 'Encuesta', institucion: 'BCR', enlace: 'https://a.prueba/', nota: '' }],
     casos_prensa: [{ codigo: 'PRE-1', categoria: 'agua', territorio: 'SV-MO-NORTE', nivel: 2, lugar: malo, publicado: '2026-01-02', hogares: 'no_se', resumen: malo, gestion: 'sin_gestion', medio: malo, titulo: malo, enlace: 'javascript:alert(1)', consultado: '2026-01-02' }],
     ambiente: [{ codigo: 'rio', nombre: malo, tipo: 'agua', estado: 'abierto', desde: 2020, territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, situacion: malo, nota: malo, fuentes: [{ nombre: malo, titulo: malo, enlace: 'javascript:alert(1)', publicado: null }] }],
+    estudios: [{ codigo: 'estudio', autores: malo, anio: 2020, titulo: malo, publicado_en: malo, tipo: 'tesis', enlace: 'javascript:alert(1)', abierto: true, resumen: malo, casos: ['rio'] }, { codigo: 'pais', autores: malo, anio: 2020, titulo: malo, publicado_en: malo, tipo: 'articulo', enlace: 'https://c.prueba/', abierto: false, resumen: malo, casos: [] }],
     mapa_publico: [], categorias: [{ codigo: 'agua', nombre: 'Agua', ayuda: '', sensible: false }],
     historia: { fuentes: [{ codigo: 'f', nombre: malo, enlace: 'https://b.prueba/"onclick="x', respaldo: 1 }], hechos: [{ codigo: 'h', nombre: malo, desde: '1981-01-02', hasta: '1981-01-02', territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, atribucion: '', nota: '', fuentes: [{ fuente: 'f', minimo: 2, maximo: 2, detalle: malo }] }] },
   }
   const leer: Lector = async <T>(f: string) => datos[f] as T
   const pide = async (camino: string) => { const r = await atenderTexto('https://sitio.prueba', camino, leer); return r && { estado: r.status, cuerpo: await r.text(), cabeceras: r.headers } }
   it('ningún texto de la base se convierte en código', async () => {
-    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/ambiente', '/texto/transporte', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
+    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/ambiente', '/texto/internet', '/texto/transporte', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
       const r = (await pide(c))!
       expect(r.estado, c).toBe(200)
       expect(r.cuerpo, c).not.toMatch(/<img|<script|javascript:|"onclick/i)
@@ -375,7 +403,7 @@ describe('versión en texto', () => {
   it('la guía para IA y el mapa del sitio llevan a páginas que existen', async () => {
     const guia = (await pide('/llms.txt'))!.cuerpo, mapa = (await pide('/sitemap.xml'))!.cuerpo
     for (const [, camino] of guia.matchAll(/https:\/\/sitio\.prueba(\/texto[^)`\s]*)/g)) if (!camino!.endsWith('CODIGO')) expect((await pide(camino!))!.estado, camino).toBe(200)
-    expect(mapa.match(/<loc>/g)).toHaveLength(13 + 14 + 44 + 262)
+    expect(mapa.match(/<loc>/g)).toHaveLength(15 + 14 + 44 + 262)
     expect(mapa).not.toMatch(/recolectar|organizaciones|unirse|api/)
     expect(['/', '/historia', '/ambiente', '/transporte', '/publicacion/PRE-1', '/analisis', '/privacidad', '/recolectar'].map(equivalente)).toEqual(['/texto', '/texto/historia', '/texto/ambiente', '/texto/transporte', '/texto/casos', '/texto/datos', null, null])
   })

@@ -5,6 +5,7 @@ import { conUnidad, NIVELES, numero, type Capa, type DatosMapa } from '../lib/ca
 import { enOsm, escuelasDe, type Escuela } from '../lib/escuelas.ts'
 import { corto, fichaTerritorio, filasDe, type FilaDato } from '../lib/fichas.ts'
 import { ESTADOS, TIPOS } from '../lib/fondos.ts'
+import type { Vistazo } from '../lib/mapaficha.ts'
 import { cargarHistoria, fechaHecho, ocurrioEn, victimas } from '../lib/historia.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
 import type { Ambiental, Hecho, Nivel } from '../lib/tipos.ts'
@@ -64,7 +65,7 @@ function Escuelas({ lista, codigo }: { lista: Escuela[]; codigo: string }) {
 }
 
 /** Ficha que se abre al elegir un distrito, un municipio o un departamento. */
-export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo: string; datos: DatosMapa; capa?: Capa; casos: Caso[]; cerrar: () => void; acercar?: () => void }) {
+export function Ficha({ codigo, datos, capa, casos, cerrar, acercar, viendo }: { codigo: string; datos: DatosMapa; capa?: Capa; casos: Caso[]; cerrar: () => void; acercar?: () => void; /** Qué muestra el mapa en este momento: la ficha abre con lo mismo. */ viendo: () => Vistazo }) {
   const camino = ruta(codigo), t = camino.at(-1)!, departamento = camino[1]!, nivel = t.nivel as Nivel, { uno } = NIVELES[nivel]
   const { datos: escuelas = [] } = useCarga(() => escuelasDe(codigo), [codigo])
   const { datos: hechos = [] } = useCarga<Hecho[]>(async () => (await cargarHistoria()).hechos.filter((h) => ocurrioEn(h, codigo)), [codigo])
@@ -86,8 +87,8 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar }: { codigo:
         {cifras.map(([i, nombre]) => { const n = v(i); return n === undefined ? null : (
           <div key={i} className="flex flex-col-reverse"><dt className="text-sm text-suave">{nombre}</dt><dd className="text-2xl leading-tight font-bold">{numero(n, i === 'area_km2' ? 1 : 0)}</dd></div>) })}
       </dl>
-      <div className="mt-5"><Descarga tipo="ficha" que={`la ficha de ${t.nombre}`} ayuda="El PDF trae todos los datos y la lista de escuelas. La imagen trae un resumen en una hoja, para compartir."
-        crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos, ambientales })} /></div>
+      <div className="mt-5"><Descarga tipo="ficha" que={`la ficha de ${t.nombre}`} ayuda="Abre con el mapa del lugar, con el dato o el fondo que usted tenga puesto. El PDF trae además otros cuatro mapas, todos los datos y las escuelas."
+        crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos, ambientales, viendo: viendo() })} /></div>
       {edades && (
         <div className="mt-6">
           <h3 className="text-base">Edades de la población</h3>

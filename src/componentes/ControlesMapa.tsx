@@ -10,16 +10,21 @@ export const lugarDe = (codigo: string) => { const t = territorio(codigo); retur
 
 /** Recuerda a qué territorio se acercó el mapa y permite subir de nivel. */
 export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } | null) | undefined, viajar: (v: Vista) => void, k: number, elegido = '') {
-  const [foco, setFoco] = useState(''), visto = useRef('')
+  const [foco, setFoco] = useState(''), visto = useRef(''), recien = useRef(false)
   const zona = useMemo(() => (foco && silueta ? silueta(foco) : null), [foco, silueta])
   const enfocar = (codigo: string) => {
     const z = codigo ? silueta?.(codigo) : null
+    recien.current = !!z
     setFoco(z ? codigo : '')
     viajar(z ? encuadre(z.caja) : TODO)
   }
   // Al alejar del todo se olvida el lugar, salvo que sea tan grande que ya ocupaba el mapa entero.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (k === 1 && zona && encuadre(zona.caja).k > 1) setFoco('') }, [k])
+  // Tampoco si se acaba de elegir y el mapa todavía venía alejándose.
+  useEffect(() => {
+    if (k > 1) recien.current = false
+    else if (zona && encuadre(zona.caja).k > 1 && !recien.current) setFoco('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [k])
   // Lo que se elige en el mapa o en una lista también acerca. Si luego se mueve a mano, se respeta.
   useEffect(() => {
     if (!silueta) return

@@ -1,6 +1,6 @@
 /** Suma una visita o una descarga a los totales del día. No envía quién es, ni qué territorio mira, ni deja nada guardado en el equipo.
  *  No cuenta a quien recolecta, al personal con sesión abierta ni a quien pide en su navegador que no lo rastreen. */
-const PAGINAS: [RegExp, string][] = [[/^\/$/, 'mapa'], [/^\/publicacion\//, 'publicacion'], [/^\/(analisis|ambiente|transporte|historia|acerca|privacidad|solicitud)$/, '']]
+const PAGINAS: [RegExp, string][] = [[/^\/$/, 'mapa'], [/^\/publicacion\//, 'publicacion'], [/^\/(analisis|ambiente|transporte|historia|acerca|privacidad|solicitud|colaborar)$/, '']]
 const LLEGADAS: [RegExp, string][] = [
   [/(^|\.)google\./, 'google'], [/(^|\.)(bing|duckduckgo|yahoo|ecosia|brave)\./, 'buscador'], [/(^|\.)(facebook\.com|fb\.me|messenger\.com)$/, 'facebook'], [/(^|\.)instagram\.com$/, 'instagram'],
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'], [/(^|\.)(x\.com|twitter\.com|t\.co)$/, 'x'],
@@ -44,7 +44,7 @@ export function contarPagina(camino: string): void {
   sumar(...primera, `pagina.${p}`)
 }
 export type Descargado = 'ficha' | 'mapa' | 'cuadro' | 'hecho' | 'informe'
-export const contarDescarga = (que: `${Descargado}_${'pdf' | 'png' | 'jpg'}` | 'casos_csv' | 'historia_csv' | 'ambiente_csv' | 'transporte_csv' | 'datos_csv' | 'datos_geojson') => sumar(`descarga.${que}`)
+export const contarDescarga = (que: `${Descargado}_${'pdf' | 'png' | 'jpg'}` | 'casos_csv' | 'historia_csv' | 'ambiente_csv' | 'estudios_csv' | 'transporte_csv' | 'datos_csv' | 'datos_geojson') => sumar(`descarga.${que}`)
 if (typeof document !== 'undefined') {
   // Quien sale antes de que pase la espera también cuenta. Según el navegador avisa uno u otro.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviar() })

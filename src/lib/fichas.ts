@@ -1,14 +1,15 @@
 import { mediana, NIVELES, numero, type DatosMapa } from './capas.ts'
-import { cargarTopo, plano } from './dibujo.ts'
+import { cargarTopo } from './dibujo.ts'
 import type { Escuela } from './escuelas.ts'
 import { donde, fechaHecho, victimas } from './historia.ts'
 import { cargarLetra, LienzoImagen, LienzoPdf, type Lienzo } from './lienzo.ts'
+import { mapasDe, type MapaLugar, type Vistazo } from './mapaficha.ts'
 import { ruta, territorio } from './territorio.ts'
 import { CREDITOS, ESTADOS, TIPOS, type Muestra } from './fondos.ts'
 import type { Ambiental, Hecho, Indicador, Nivel } from './tipos.ts'
 
 export type Formato = 'pdf' | 'png' | 'jpg'
-const TINTA = '#151c40', SUAVE = '#505a86', LINEA = '#cdd4ea', ANIL = '#1b2559', MAIZ = '#f4b73f', FONDO = '#f6f8fd'
+const TINTA = '#151c40', SUAVE = '#505a86', LINEA = '#cdd4ea', ANIL = '#1b2559', MAIZ = '#f4b73f'
 const CARTA = [1275, 1650] as const, M = 70, PIE = 74
 const hoy = () => new Date().toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -53,14 +54,16 @@ class Documento {
     if (sub) this.l.texto(sub, M, 94 + lineas.length * 52 - 14, 22, '#c9d2f3')
     this.y = alto + 30
   }
-  leyenda(lista: Muestra[]) {
-    let x = M
+  /** «aqui» señala el grupo del lugar. «desde» y «hasta» son los bordes entre los que cabe. */
+  leyenda(lista: (Muestra & { aqui?: boolean })[], { desde = M, hasta = this.ancho - M, tam = 18 } = {}) {
+    let x = desde
+    const alto = tam * 1.55
     for (const c of lista) {
-      const ancho = 34 + this.l.medir(c.texto, 18) + 28
-      if (x > M && x + ancho > this.ancho - M) { x = M; this.y += 28 }
-      this.l.rect(x, this.y + 2, 26, 18, { relleno: c.color, trazo: '#8a90ad', grosor: 1 }); this.l.texto(c.texto, x + 34, this.y + 18, 18, TINTA); x += ancho
+      const ancho = tam * 1.9 + this.l.medir(c.texto, tam, c.aqui) + tam * 1.3
+      if (x > desde && x + ancho - tam > hasta) { x = desde; this.y += alto }
+      this.l.rect(x, this.y + 2, tam * 1.45, tam, { relleno: c.color, trazo: c.aqui ? TINTA : '#8a90ad', grosor: c.aqui ? 3 : 1 }); this.l.texto(c.texto, x + tam * 1.9, this.y + tam, tam, TINTA, c.aqui); x += ancho
     }
-    this.y += lista.length ? 34 : 0
+    this.y += lista.length ? alto + 6 : 0
   }
   /** Barras paradas, con su número encima. */
   columnas(titulo: string, datos: [string, number][], nota: string) {
@@ -136,11 +139,13 @@ export function filasDe(datos: DatosMapa, codigo: string): FilaDato[] {
 }
 export const corto = (n: number | undefined, i: Indicador) => (n === undefined ? 'Sin dato' : numero(n, i.decimales) + (i.unidad.startsWith('%') ? '%' : ''))
 
-const RESUMEN = ['densidad', 'ninez', 'mayores', 'rural', 'agua_chorro', 'agua_diaria', 'sin_sanitario', 'recoleccion_basura', 'carencias', 'piso_tierra', 'hacinamiento', 'internet', 'analfabetismo', 'escolaridad', 'fuera_escuela', 'escuelas', 'matricula', 'alumnos_docente', 'habitantes_salud', 'madres_jovenes', 'remesas', 'emigracion', 'pobreza', 'rutas_bus', 'flota', 'arboles_pct', 'perdida_pct', 'riesgo', 'deslizamiento', 'emergencias_tasa']
+const RESUMEN = ['densidad', 'ninez', 'mayores', 'rural', 'agua_chorro', 'agua_diaria', 'sin_sanitario', 'recoleccion_basura', 'carencias', 'piso_tierra', 'hacinamiento', 'internet', 'uso_internet', 'analfabetismo', 'escolaridad', 'fuera_escuela', 'matricula', 'habitantes_salud', 'madres_jovenes', 'remesas', 'emigracion', 'pobreza', 'rutas_bus', 'flota', 'arboles_pct', 'perdida_pct', 'riesgo', 'emergencias_tasa']
+/** Los mapas pequeños de la segunda parte. Se toman los primeros cuatro que no sean el grande. */
+const EN_MAPAS: Vistazo[] = [{ fondo: 'suelo' }, { dato: 'densidad', fondo: 'nada' }, { dato: 'agua_diaria', fondo: 'nada' }, { dato: 'carencias', fondo: 'nada' }, { dato: 'internet', fondo: 'nada' }]
 
-export type DatosFicha = { codigo: string; datos: DatosMapa; casos: { categoria: string; resumen: string }[]; escuelas: Escuela[]; hechos: Hecho[]; ambientales: Ambiental[] }
+export type DatosFicha = { codigo: string; datos: DatosMapa; casos: { categoria: string; resumen: string }[]; escuelas: Escuela[]; hechos: Hecho[]; ambientales: Ambiental[]; /** Lo que se está viendo en el mapa de la página. */ viendo: Vistazo }
 /** Ficha de un distrito, un municipio o un departamento. La imagen es un resumen de una hoja; el PDF agrega todos los datos. */
-export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, escuelas, hechos, ambientales }: DatosFicha) {
+export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, escuelas, hechos, ambientales, viendo }: DatosFicha) {
   const topo = await cargarTopo(), camino = ruta(codigo), t = camino.at(-1)!, nivel = t.nivel as Nivel, departamento = camino[1]!, { uno } = NIVELES[nivel]
   const filas = filasDe(datos, codigo), v = (i: string) => datos.en(i, codigo)
   const columnas: Celda[] = [{ titulo: 'Dato', ancho: 0.46 }, { titulo: `Este ${uno}`, ancho: 0.18, derecha: true }, ...(nivel > 1 ? [{ titulo: `${departamento.nombre} (departamento)`, ancho: 0.18, derecha: true }] : []), { titulo: `${uno[0]!.toUpperCase()}${uno.slice(1)} a la mitad`, ancho: 0.18, derecha: true }]
@@ -149,28 +154,46 @@ export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, 
   const mitad = `«${uno[0]!.toUpperCase()}${uno.slice(1)} a la mitad»: la mitad de los ${NIVELES[nivel].varios} del país tiene un valor menor y la otra mitad, uno mayor.`
   const fuentes = (x: FilaDato[]) => `Fuentes: ${[...new Set(x.map((f) => `${f.i.fuente}, ${f.i.institucion}`))].join('; ')}.`
 
+  // El mapa grande es lo que se ve en pantalla: el suelo o el satélite si se eligieron; si no, el color del dato.
+  const mapas = await mapasDe(topo, datos, codigo), principal: Vistazo = viendo.fondo === 'suelo' || viendo.fondo === 'imagen' || !viendo.dato ? { fondo: viendo.fondo } : { dato: viendo.dato, fondo: 'nada' }
+  const ANCHO_MAPA = CARTA[0] - 2 * M, grande = (await mapas.mapa(principal, ANCHO_MAPA, 610, 1.35))!, lugar = mapas.ubicacion(280, 161)
+  const mismo = (a: Vistazo) => (a.dato ? a.dato === principal.dato : !principal.dato && a.fondo === principal.fondo), pequenos: MapaLugar[] = []
+  if (formato === 'pdf') for (const m of [...(viendo.dato && !principal.dato ? [{ dato: viendo.dato, fondo: 'nada' as const }] : []), ...EN_MAPAS].filter((m, n, lista) => !mismo(m) && lista.findIndex((o) => o.dato === m.dato && o.fondo === m.fondo) === n)) {
+    const hecho = pequenos.length < 4 ? await mapas.mapa(m, (ANCHO_MAPA - 40) / 2, 268) : null
+    if (hecho) pequenos.push(hecho)
+  }
+
   return descargar(formato, `ficha-${archivoDe(t.nombre)}`, `Ficha de ${t.nombre}`, (d) => {
     const { l } = d
     d.cabecera(t.nombre, ubicacion)
-    // Dónde queda, y las cifras básicas.
-    const [ancho, alto] = [500, 290], p = plano(topo, nivel === 1 ? '' : departamento.codigo, 4, ancho, alto), arriba = d.y
-    l.rect(M, arriba, ancho, alto, { relleno: FONDO })
-    for (const z of p.zonas(nivel)) l.ruta(z.d, M, arriba, 1, { relleno: z.codigo === codigo ? MAIZ : '#e3e8f7' })
-    l.ruta(p.linea(nivel), M, arriba, 1, { trazo: '#97a6e4', grosor: 0.7 }); l.ruta(p.linea(nivel === 1 ? 1 : 2), M, arriba, 1, { trazo: '#6276cf', grosor: 1.2 })
-    const elegido = p.zonas(nivel).find((z) => z.codigo === codigo)
-    if (elegido) l.ruta(elegido.d, M, arriba, 1, { trazo: TINTA, grosor: 2.4 })
-    const cifras: [string, string][] = [['poblacion', 'habitantes'], ['hogares', 'hogares'], ['area_km2', 'km²'], ['viviendas', 'viviendas']].flatMap(([i, n]) => { const x = v(i!); return x === undefined ? [] : [[numero(x, i === 'area_km2' ? 1 : 0), n!] as [string, string]] })
-    cifras.forEach(([n, nombre], k) => { const x = M + ancho + 44 + (k % 2) * 300, y = arriba + 46 + Math.floor(k / 2) * 88; l.texto(n, x, y, 42, TINTA, true); l.texto(nombre, x, y + 27, 20, SUAVE) })
+    grande.pintar(l, M, d.y); d.y += grande.alto + 6
+    d.parrafo(grande.titulo, { tam: 22, negrita: true, despues: 6 })
+    d.leyenda(grande.leyenda)
+    d.parrafo(grande.nota, { tam: 14.5, color: SUAVE, despues: 14 })
+    // Dónde queda en el país, y las cifras básicas.
+    const arriba = d.y
+    l.imagen(lugar, M, arriba, 280, 161); l.rect(M, arriba, 280, 161, { trazo: LINEA, grosor: 1.2 })
+    const cifras: [string, string][] = [['poblacion', 'habitantes'], ['hogares', 'hogares'], ['viviendas', 'viviendas'], ['area_km2', 'km²']].flatMap(([i, n]) => { const x = v(i!); return x === undefined ? [] : [[numero(x, i === 'area_km2' ? 1 : 0), n!] as [string, string]] })
+    cifras.forEach(([n, nombre], k) => { const x = M + 324 + k * 205; l.texto(n, x, arriba + 48, 38, TINTA, true); l.texto(nombre, x, arriba + 76, 20, SUAVE) })
     const resto = [
       nivel < 3 ? `${topo.objects.distritos.geometries.filter((g) => (g.properties as { c: string }).c.startsWith(`${codigo}-`)).length} distritos` : '',
       casos.length ? `${casos.length} ${casos.length === 1 ? 'caso publicado' : 'casos publicados'}` : '', ambientales.length ? `${ambientales.length} ${ambientales.length === 1 ? 'caso ambiental' : 'casos ambientales'}` : '', hechos.length ? `${hechos.length} ${hechos.length === 1 ? 'hecho histórico' : 'hechos históricos'} en el registro` : '',
     ].filter(Boolean)
-    if (resto.length) d.partir(`${resto.join('. ')}.`, 580, 20).forEach((x, k) => l.texto(x, M + ancho + 44, arriba + 232 + k * 28, 20, TINTA))
-    d.y = arriba + alto + 26
+    if (resto.length) d.partir(`${resto.join('. ')}.`, d.util - 324, 20).forEach((x, k) => l.texto(x, M + 324, arriba + 122 + k * 27, 20, TINTA))
+    d.y = arriba + 161 + 18
     const cortas = RESUMEN.flatMap((c) => filas.filter((f) => f.i.codigo === c))
     d.tabla(columnas, [{ filas: cortas.map((f) => fila(f)) }], 19.5)
     d.parrafo(`${mitad} ${formato === 'pdf' ? 'Las hojas siguientes traen todos los datos, con su año y su fuente.' : 'El PDF y el sitio traen todos los datos, con su año y su fuente.'}`, { tam: 16, color: SUAVE, despues: 6 })
     if (formato !== 'pdf') return d.parrafo(fuentes(cortas), { tam: 14.5, color: SUAVE, despues: 0 })
+    if (pequenos.length) {
+      d.titulo(`${t.nombre} en mapas`, 27, 700)
+      for (let n = 0; n < pequenos.length; n += 2) {
+        d.cabe(380)
+        const y = d.y + 6, fondo = pequenos.slice(n, n + 2).map((m, k) => { const x = M + k * (m.ancho + 40); m.pintar(l, x, y); d.y = y + m.alto + 4; d.parrafo(m.titulo, { tam: 18, negrita: true, x, ancho: m.ancho, despues: 4 }); d.leyenda(m.leyenda, { desde: x, hasta: x + m.ancho, tam: 14.5 }); return d.y })
+        d.y = Math.max(...fondo) + 8
+      }
+      d.parrafo(`El borde grueso marca ${nivel === 1 ? 'el departamento' : `el ${uno}`}. En los datos, cada color reúne una cantidad parecida de distritos del país. ${CREDITOS.suelo.texto}`, { tam: 14.5, color: SUAVE })
+    }
     d.nuevaHoja(); d.titulo(`${t.nombre}: todos los datos`)
     const temas = [...new Set(filas.map((f) => f.i.tema))]
     d.tabla(columnas, temas.map((tema) => ({ titulo: tema, filas: filas.filter((f) => f.i.tema === tema).map((f) => fila(f, true)) })))
@@ -184,7 +207,7 @@ export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, 
         [{ filas: escuelas.map((e) => ({ celdas: [e.nombre, e.rural ? 'Rural' : 'Urbana', numero(e.matricula), numero(e.docentes), numero(e.aulas)], fuerte: 2 })) }], 17)
       d.parrafo('Datos de abril de 2024. Protección Civil, con datos del Ministerio de Educación.', { tam: 16, color: SUAVE })
     }
-  })
+  }, { crece: true })
 }
 
 /** Cualquier cuadro del sitio como ficha. */

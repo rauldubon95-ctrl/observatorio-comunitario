@@ -40,6 +40,10 @@
   .boton-normal { @apply border border-suave bg-white text-tinta hover:bg-anil-0; }
   .boton-peligro { @apply border border-alerta bg-white text-alerta hover:bg-red-50; }
   .texto { @apply max-w-[70ch]; }
+  /* En el teléfono el mapa va antes que sus controles: es lo primero que se ve. */
+  .mapa-primero { @apply flex flex-col lg:block; }
+  .mapa-primero > * { @apply order-2 lg:order-none; }
+  .mapa-primero > :is(h1, h1 + p, .antes, figure) { @apply order-1 lg:order-none; }
 }
 /* Láminas: se imprime solo el mapa, apaisado y con sus colores. */
 @media print { @page { size: letter landscape; margin: 12mm; } * { print-color-adjust: exact; } a { text-decoration: none; }

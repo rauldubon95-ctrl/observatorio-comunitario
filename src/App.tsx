@@ -10,6 +10,7 @@ const Analisis = lazy(() => import('./paginas/Analisis.tsx'))
 const Ambiente = lazy(() => import('./paginas/Ambiente.tsx'))
 const Transporte = lazy(() => import('./paginas/Transporte.tsx'))
 const Historia = lazy(() => import('./paginas/Historia.tsx'))
+const Colaborar = lazy(() => import('./paginas/Colaborar.tsx'))
 const Recolectar = lazy(() => import('./paginas/recolectar/Recolectar.tsx'))
 const Panel = lazy(() => import('./paginas/panel/Panel.tsx'))
 
@@ -52,6 +53,7 @@ function Marco() {
               <Route path="/transporte" element={<Transporte />} />
               <Route path="/historia" element={<Historia />} />
               <Route path="/solicitud" element={<Solicitud />} />
+              <Route path="/colaborar" element={<Colaborar />} />
               <Route path="/acerca" element={<Acerca />} />
               <Route path="/privacidad" element={<Privacidad />} />
               <Route path="/recolectar" element={<Recolectar />} />
@@ -65,7 +67,7 @@ function Marco() {
       {!recolectando && (
         <footer className="mt-10 print:hidden border-t border-linea bg-fondo">
           <div className="mx-auto flex max-w-7xl flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm">
-            <Link to="/acerca">Cómo funciona</Link><Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link><a href="/texto">Versión en texto</a>
+            <Link to="/acerca">Cómo funciona</Link><Link to="/colaborar">Cómo colaborar</Link><Link to="/privacidad">Aviso de privacidad</Link><Link to="/solicitud">Solicitud sobre datos</Link><a href="/texto">Versión en texto</a>
             <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">Código abierto, AGPL-3.0</a>
             <span className="text-suave">No atiende emergencias.</span>
           </div>

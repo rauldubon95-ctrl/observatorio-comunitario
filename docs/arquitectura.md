@@ -106,6 +106,7 @@ erDiagram
 - **Historia** (`fuentes_historicas`, `hechos`, `hechos_fuentes`): cada fuente guarda su propia cifra y su propia frase; no se promedian ni se elige una. Los hechos viven solo en la base y se corrigen desde el panel de la plataforma.
 
 - **Ambiente** (`ambientales`, `ambientales_fuentes`): casos ya publicados por organizaciones, prensa e instituciones. Viven solo en la base y se corrigen desde el panel. Un punto exacto solo se carga cuando la coordenada de la fuente cae en el distrito que ella misma dice; si no, se deja solo el territorio.
+- **Estudios** (`estudios`, `estudios_casos`): bibliografía de los casos ambientales, con un resumen en palabras propias y su enlace. Un estudio puede tratar varios casos; sin ninguno, habla de todo el país. Si todos sus casos están ocultos, el estudio también lo está.
 - **Conteos que no se suman** (`cada_nivel` en `indicadores`): una ruta que pasa por tres distritos es una sola en el municipio. Por eso las rutas se cuentan y se cargan aparte en cada nivel.
 
 Los datos del censo y del agro salen de los Excel del Banco Central de Reserva con `scripts/capas/tabulados.py`, que también dice si algo cambió respecto a lo cargado.

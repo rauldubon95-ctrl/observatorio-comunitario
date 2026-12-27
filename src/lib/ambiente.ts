@@ -1,11 +1,16 @@
 import { consultar } from './publico.ts'
 import { TIPOS, type Punto } from './fondos.ts'
 import { nombreZona, ruta } from './territorio.ts'
-import type { Ambiental } from './tipos.ts'
+import type { Ambiental, Estudio } from './tipos.ts'
 
 let pedido: Promise<Ambiental[]> | undefined
 /** Se pide una vez por visita: los usan el mapa principal y la pestaña Ambiente. */
 export const cargarAmbientales = () => (pedido ??= consultar<Ambiental[]>('ambiente').catch((e) => { pedido = undefined; throw e }))
+let pedidos: Promise<Estudio[]> | undefined
+export const cargarEstudios = () => (pedidos ??= consultar<Estudio[]>('estudios').catch((e) => { pedidos = undefined; throw e }))
+export const CLASES: Record<Estudio['tipo'], string> = { articulo: 'Artículo', tesis: 'Tesis', libro: 'Libro', ponencia: 'Ponencia' }
+/** Dónde salió y qué es. No repite la palabra cuando el lugar ya la dice. */
+export const referencia = (e: Estudio) => `${CLASES[e.tipo]}. ${e.publicado_en}, ${e.anio}.${e.abierto ? ' Se puede leer completo.' : ''}`
 export const puntosDe = (casos: Ambiental[]): Punto[] => casos.map((c) => ({ codigo: c.codigo, nombre: c.nombre, lon: c.lon, lat: c.lat, territorio: c.territorio, color: TIPOS[c.tipo].color }))
 /** El lugar y su distrito, sin decir dos veces el mismo nombre. */
 export function dondeEsta(c: Ambiental): string {

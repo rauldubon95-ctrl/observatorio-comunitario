@@ -76,7 +76,7 @@ export default function Transporte() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10">
-        <section aria-labelledby="titulo">
+        <section aria-labelledby="titulo" className="mapa-primero">
           <h1 id="titulo">Transporte y movilidad</h1>
           <p className="texto mt-3">Por dónde pasan los buses, cuántos hay y a quiénes les quedan lejos. Con datos del Viceministerio de Transporte.</p>
           {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}

@@ -54,11 +54,11 @@ describe('lo que nunca debe estar abierto', () => {
       and not coalesce(proconfig::text, '') like '%search_path=%'`)
     expect(r.rows).toEqual([])
   })
-  it('una visita solo puede pedir las once funciones públicas', async () => {
+  it('una visita solo puede pedir las trece funciones públicas', async () => {
     const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace order by 1`)
     const abiertas = []
     for (const { proname } of r.rows) if ((await fallo(visita, proname))?.status !== 401) abiertas.push(proname)
-    expect(abiertas).toEqual(['ambiente', 'casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
+    expect(abiertas).toEqual(['ambiente', 'casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'estudios', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
   })
   it('un reporte no guarda autor ni hora', async () => {
     const r = await sql.query(`select column_name, data_type from information_schema.columns where table_schema = 'privado' and table_name = 'reportes'`)
@@ -102,6 +102,8 @@ describe('matriz de permisos', () => {
     ['guardar_fuente_historica', () => ({ p_nombre: 'Informe inventado (1990)', p_enlace: `https://informe.prueba/${folio()}`, p_respaldo: 1 }), ['plataforma']],
     ['casos_ambientales', () => ({}), ['plataforma']],
     ['guardar_ambiental', () => ({ p: { nombre: 'Caso inventado', tipo: 'agua', estado: 'abierto', territorio: 'SV-SV', resumen: 'Resumen inventado para probar permisos.', fuentes: [{ nombre: 'Medio de prueba', titulo: 'Nota de prueba', enlace: 'https://diario.prueba/nota' }] } }), ['plataforma']],
+    ['estudios_todos', () => ({}), ['plataforma']],
+    ['guardar_estudio', () => ({ p: { autores: 'Autora Inventada', anio: '2020', titulo: 'Estudio inventado', publicado_en: 'Revista de prueba', tipo: 'articulo', enlace: `https://revista.prueba/${folio()}`, resumen: 'Resumen inventado para probar permisos.', casos: [] } }), ['plataforma']],
     ['metricas', () => ({ p_dias: 7 }), ['plataforma']],
     ['corregir_valor', () => ({ p_indicador: 'poblacion', p_territorio: 'SV-SV-NORTE-APASTEPEQUE', p_valor: 1000, p_motivo: 'Valor inventado para probar' }), ['plataforma']],
   ]

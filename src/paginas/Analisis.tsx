@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { feature, merge } from 'topojson-client'
 import type { MultiPolygon, Polygon } from 'topojson-specification'
+import { Brecha } from '../componentes/Brecha.tsx'
 import { Aviso, Campo, Descarga, fechaCorta, Opciones, Tabla, useAccion, useCarga } from '../componentes/ui.tsx'
 import { cargarDatos, mediana, NIVELES, numero, PALETAS, relacion, rotulo, type DatosMapa } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
@@ -38,6 +39,8 @@ export default function Analisis() {
     const [casos, categorias, capas, presion] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'), cargarDatos(), consultar<Presion[]>('presion_agua')])
     return { casos, categorias, capas, presion }
   }, [])
+  // Un enlace puede llevar directo a una parte: /analisis#internet.
+  useEffect(() => { if (datos && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [datos])
   if (error) return <div className="mx-auto max-w-5xl px-4 py-8"><Aviso tipo="error">{error}</Aviso></div>
   if (!datos) return <p className="p-8 text-center text-suave">Cargando…</p>
   const { casos, categorias, capas, presion } = datos, { indicadores } = capas
@@ -54,6 +57,7 @@ export default function Analisis() {
   const siembra = [...capas.de('maiz_qq', 1)].sort((a, b) => b[1] - a[1]), total = siembra.reduce((n, x) => n + x[1], 0)
   const escuelas = [...capas.de('matricula', 1)].sort((a, b) => b[1] - a[1]), estudiantes = escuelas.reduce((n, x) => n + x[1], 0)
   const pobreza = [...capas.de('pobreza', 1)].sort((a, b) => b[1] - a[1])
+  const internet = [...capas.de('internet', 1)].sort((a, b) => b[1] - a[1])
   const citar = (c: string) => { const i = buscar(c); return i ? `Fuente: ${i.fuente}, ${i.institucion}, ${i.periodo}. ${i.nota}` : '' }
 
   return (
@@ -62,6 +66,17 @@ export default function Analisis() {
       <p className="texto mt-2 text-suave">Se calcula al abrir esta página con los datos vigentes. Si se agrega una noticia o se corrige un dato, cambia solo. Cada cuadro se puede descargar.</p>
 
       {indicadores.length > 0 && <><Comparar capas={capas} /><Cruzar capas={capas} /></>}
+
+      {internet.length > 0 && capas.de('uso_internet').size > 0 && (
+        <>
+          <h2 id="internet" className="scroll-mt-4">Internet: el promedio del país esconde la distancia</h2>
+          <Brecha capas={capas} />
+          <Cuadro titulo="Internet por departamento" columnas={['Departamento', 'Hogares con internet en la casa', 'Personas que usan internet', 'Hogares con computadora', 'Hogares sin internet ni computadora']}
+            filas={internet.map(([t, n]) => ({ clave: t, celdas: [territorio(t)!.nombre, `${numero(n, 1)}%`, enDepartamento('uso_internet', t, 1, '%'), enDepartamento('computadora', t, 1, '%'), enDepartamento('sin_conexion', t, 1, '%')] }))} notas={[citar('internet')]}>
+            <p className="mt-3 text-sm text-suave">{citar('internet')} El censo no preguntó qué tan rápido es el internet, cuánto cuesta ni si alcanza el saldo. Un promedio de departamento también esconde diferencias entre sus distritos: para verlas, elija «Hogares con internet residencial» en el <Link to="/">mapa</Link>.</p>
+          </Cuadro>
+        </>
+      )}
 
       {escuelas.length > 0 && (
         <>

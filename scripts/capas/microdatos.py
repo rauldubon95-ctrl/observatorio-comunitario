@@ -40,6 +40,7 @@ HOGARES = {
     'remesas': ("E02_EMI_AYUDA = '1'", 'true'),
     'emigracion': ("E01_EMI_EMIGRACION = '1'", 'true'),
     'computadora': ("H02_8_HOG_COMPU = '1'", "INFO_TOTAL = '1'"),
+    'sin_conexion': ("H02_11_HOG_INTERNET = '2' and H02_8_HOG_COMPU = '2'", "INFO_TOTAL = '1'"),
 }
 POBLACION = {
     'analfabetismo': (f"P12_ANALFABETISMO = '2' and {EDAD} >= 15", f'P12_ANALFABETISMO is not null and {EDAD} >= 15'),
@@ -51,6 +52,7 @@ POBLACION = {
     'discapacidad': ("P13A_DISCAPACIDAD = '1'", 'P13A_DISCAPACIDAD is not null'),
     'fuera_escuela': (f"P09_EDUCACION_FORMAL = '2' and {EDAD} between 6 and 17", f'P09_EDUCACION_FORMAL is not null and {EDAD} between 6 and 17'),
     'trabaja_fuera': ("P22_ACTIV_UBI_NEGOCIO in ('2', '3')", 'P22_ACTIV_UBI_NEGOCIO is not null'),
+    'uso_internet': ("P14_6_USO_TIC_INTERNET = '1'", 'P14_6_USO_TIC_INTERNET is not null'),
     'indigena': ("P06_INDIGENA = '1'", 'P06_INDIGENA is not null'),
     'superior': (f"P10_GRADO_APROBADO in ('9', '10', '11', '12') and {EDAD} >= 25", f'P10_GRADO_APROBADO is not null and {EDAD} >= 25'),
     'jefa_mujer': ("P02_1_PARENTESCO = '1' and P02_2_SEXO = '2'", "P02_1_PARENTESCO = '1'"),
@@ -59,7 +61,7 @@ POBLACION = {
 }
 # A cuántos representa cada porcentaje. Con esto la base promedia los distritos de un municipio o de un departamento.
 CUENTAN = {
-    'Población': {'personas_15': POBLACION['analfabetismo'][1], 'personas_25': POBLACION['superior'][1], 'edad_escolar': POBLACION['fuera_escuela'][1], 'ocupadas': POBLACION['trabaja_fuera'][1], 'mujeres_15_19': POBLACION['madres_jovenes'][1]},
+    'Población': {'personas_15': POBLACION['analfabetismo'][1], 'personas_3': POBLACION['uso_internet'][1], 'personas_25': POBLACION['superior'][1], 'edad_escolar': POBLACION['fuera_escuela'][1], 'ocupadas': POBLACION['trabaja_fuera'][1], 'mujeres_15_19': POBLACION['madres_jovenes'][1]},
     'Viviendas': {'viviendas_ocupadas': COMPLETA, 'viviendas_suministro': CON_SUMINISTRO},
     'Hogares': {'hogares_completos': "INFO_TOTAL = '1'"},
 }

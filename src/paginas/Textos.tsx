@@ -14,7 +14,7 @@ export const Acerca = () => (
     <h2>Casos tomados de la prensa</h2>
     <p>Llevan la marca «Prensa» y el enlace a la nota. Se escriben con palabras propias, sin nombres de personas, y se ubican por distrito. Ninguna organización los ha comprobado en el lugar. Los conflictos de tierra, ambientales y de convivencia se muestran, como máximo, por municipio.</p>
     <h2>Casos ambientales conocidos</h2>
-    <p>La pestaña <Link to="/ambiente">Ambiente</Link> reúne los que ya publicaron organizaciones, prensa e instituciones, con su fuente. Ahí sí hay un punto, porque marca un río, un cerro, un cantón o una obra, nunca una vivienda. Los reportes que hacen las comunidades en este sitio siguen la regla anterior y no aparecen con punto.</p>
+    <p>La pestaña <Link to="/ambiente">Ambiente</Link> reúne los que ya publicaron organizaciones, prensa e instituciones, con su fuente. Ahí sí hay un punto, porque marca un río, un cerro, un cantón o una obra, nunca una vivienda. Los reportes que hacen las comunidades en este sitio siguen la regla anterior y no aparecen con punto. Cada caso enlaza además los estudios académicos que se encontraron.</p>
     <h2>Imágenes de satélite</h2>
     <p>Las guarda este mismo sitio, para que ninguna otra empresa sepa qué lugar mira usted. Son de la temporada seca de 2025 a 2026: sirven para ver el territorio, no para comprobar un hecho reciente.</p>
     <h2>Transporte</h2>
@@ -28,7 +28,7 @@ export const Acerca = () => (
     <h2>Programas de IA y conexiones lentas</h2>
     <p>Todo lo público está también en una <a href="/texto">versión en texto</a>, sin mapas, que carga rápido. Los programas de IA pueden leerla y citarla.</p>
     <h2>Para participar</h2>
-    <p>Hace falta una invitación de una organización. Si ya la tiene, vaya a <Link to="/recolectar">Recolectar</Link>.</p>
+    <p>Para recolectar hace falta una invitación de una organización. Si ya la tiene, vaya a <Link to="/recolectar">Recolectar</Link>. Hay otras formas de ayudar: véalas en <Link to="/colaborar">Cómo colaborar</Link>.</p>
     <h2>Datos y código</h2>
     <p>El programa es libre, con licencia AGPL-3.0: <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">ver el código</a>.</p>
     <p>Observatorio Comunitario, de José Raúl Dubón Huezo.</p>

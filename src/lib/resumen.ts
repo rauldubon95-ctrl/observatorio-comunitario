@@ -1,5 +1,5 @@
 // Lecturas cortas que se calculan con lo que se está viendo. Solo cuentan registros: nunca estiman lo que falta.
-import { numero, relacion, type DatosMapa } from './capas.ts'
+import { mediana, numero, relacion, type DatosMapa } from './capas.ts'
 import { TIPOS, type Contorno } from './fondos.ts'
 import { respaldoDe } from './historia.ts'
 import { ruta, territorio, TERRITORIOS } from './territorio.ts'
@@ -83,4 +83,24 @@ export function leerTransporte(datos: DatosMapa, departamento: string): string[]
   const viales = en('viales_fallecidos', 3), muertes = viales.reduce((a, [, v]) => a + v, 0)
   if (muertes) frases.push(`Entre 2021 y 2025 murieron ${numero(muertes)} personas en siniestros viales. Los distritos con más: ${enumerar(viales.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, v]) => `${nombre(t)} (${numero(v)})`))}.`)
   return frases
+}
+
+export type Brecha = { nacional: number; uso: number; ambos: number; mitad: number; lugares: { codigo: string; tasa: number; hogares: number }[]; frases: string[] }
+/** Qué tan parejo es el internet en el país. Los totales salen de cada distrito y su cantidad de hogares, nunca de promediar porcentajes. */
+export function leerInternet(datos: DatosMapa): Brecha | undefined {
+  const junta = (dato: string, base: string) => [...datos.de(dato, 3)].flatMap(([codigo, tasa]) => { const cuantos = datos.en(base, codigo); return cuantos ? [{ codigo, tasa, hogares: cuantos }] : [] })
+  const total = (l: { tasa: number; hogares: number }[]) => l.reduce((n, x) => n + x.hogares, 0), con = (l: { tasa: number; hogares: number }[]) => l.reduce((n, x) => n + (x.hogares * x.tasa) / 100, 0), media = (l: { tasa: number; hogares: number }[]) => (100 * con(l)) / total(l)
+  const lugares = junta('internet', 'hogares_completos').sort((a, b) => a.tasa - b.tasa), personas = junta('uso_internet', 'personas_3').sort((a, b) => a.tasa - b.tasa), sin = junta('sin_conexion', 'hogares_completos')
+  if (lugares.length < 30 || personas.length < 30 || sin.length < 30) return undefined
+  const nacional = media(lugares), uso = media(personas), ambos = media(sin), mitad = mediana(lugares.map((x) => x.tasa)), grandes: typeof lugares = []
+  for (const x of [...lugares].sort((a, b) => con([b]) - con([a]))) { if (con(grandes) >= con(lugares) / 2) break; grandes.push(x) }
+  const debajo = lugares.filter((x) => x.tasa < nacional).length, pocos = lugares.filter((x) => x.tasa < 30).length, menos = lugares[0]!, mas = lugares.at(-1)!
+  return { nacional, uso, ambos, mitad, lugares, frases: [
+    `En el país, ${numero(nacional, 1)} de cada 100 hogares tienen internet en la casa. En el distrito que queda a la mitad de la lista son ${numero(mitad, 1)}.`,
+    `${numero(grandes.length)} distritos reúnen la mitad de los hogares con internet, aunque solo tienen el ${numero((100 * total(grandes)) / total(lugares))} % de los hogares. Ese grupo sube el promedio.`,
+    `En ${numero(debajo)} de los ${numero(lugares.length)} distritos la proporción es menor que la del país. En ${numero(pocos)} no llega a 30 de cada 100.`,
+    `La distancia va de ${numero(mas.tasa, 1)} de cada 100 hogares en ${nombre(mas.codigo)} a ${numero(menos.tasa, 1)} en ${nombre(menos.codigo)}.`,
+    `Usar internet es más común que tenerlo en casa: ${numero(uso, 1)} de cada 100 personas de 3 años o más lo usaron en los tres meses anteriores al censo, en cualquier lugar y también con el celular. Donde menos se usa, en ${nombre(personas[0]!.codigo)}, fueron ${numero(personas[0]!.tasa, 1)}.`,
+    `${numero(ambos, 1)} de cada 100 hogares no tienen internet residencial ni computadora.`,
+  ] }
 }

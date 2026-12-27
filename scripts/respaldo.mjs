@@ -10,11 +10,12 @@ import { conectar } from './base.mjs'
 
 // En orden de dependencia.
 const CUENTAS = { 'cuentas.usuarios': 'correo is not null' }
-const TABLAS = {
+export const TABLAS = {
   'privado.organizaciones': 'true', 'privado.superadministradores': 'true', 'privado.personal': 'true', 'privado.membresias': "rol <> 'recolector'",
   'privado.levantamientos': 'true', 'privado.reportes': 'true', 'privado.revisiones': 'true', 'privado.publicaciones': 'true', 'privado.gestiones': 'true',
   'privado.casos_prensa': 'true', 'privado.solicitudes': 'true', 'privado.bitacora': 'true',
-  'privado.fuentes_historicas': 'true', 'privado.hechos': 'true', 'privado.hechos_fuentes': 'true', 'privado.ambientales': 'true', 'privado.ambientales_fuentes': 'true', 'privado.metricas': 'true',
+  'privado.fuentes_historicas': 'true', 'privado.hechos': 'true', 'privado.hechos_fuentes': 'true', 'privado.ambientales': 'true', 'privado.ambientales_fuentes': 'true',
+  'privado.estudios': 'true', 'privado.estudios_casos': 'true', 'privado.metricas': 'true',
 }
 const llave = (clave, sal) => scryptSync(clave, sal, 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 2 ** 28 })
 

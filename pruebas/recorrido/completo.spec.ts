@@ -463,6 +463,18 @@ test('la plataforma agrega un caso ambiental y el público lo ve sobre el satél
   await sinBarreras(plataforma)
   await plataforma.getByRole('button', { name: 'Guardar y publicar' }).click()
   await expect(plataforma.getByText('Caso publicado')).toBeVisible()
+  // Un estudio aparece dentro del caso que trata y en la bibliografía.
+  await plataforma.getByRole('button', { name: 'Estudios' }).click()
+  await plataforma.getByRole('button', { name: 'Agregar estudio' }).click()
+  await plataforma.getByLabel('Título').fill(`Estudio inventado ${marca}`)
+  await plataforma.getByLabel('Quiénes lo hicieron').fill('Autora Inventada')
+  await plataforma.getByLabel('Revista, universidad o editorial').fill('Revista de prueba')
+  await plataforma.getByLabel('Enlace').fill(`https://revista.prueba/${marca}`)
+  await plataforma.getByLabel('Qué encontró').fill('Resumen inventado: midió la calidad del agua.')
+  await plataforma.getByLabel(`Río inventado ${marca}`).check()
+  await sinBarreras(plataforma)
+  await plataforma.getByRole('button', { name: 'Guardar y publicar' }).click()
+  await expect(plataforma.getByText('Estudio publicado')).toBeVisible()
 
   const visita = await abrir(browser)
   await visita.goto('/ambiente?departamento=SV-SV')
@@ -473,6 +485,7 @@ test('la plataforma agrega un caso ambiental y el público lo ve sobre el satél
   await expect(caso).toContainText('Contaminación del agua')
   if (!(await caso.getByRole('link', { name: `Nota ${marca}` }).isVisible())) await caso.getByText('1 fuente').click()
   await expect(caso.getByRole('link', { name: `Nota ${marca}` })).toHaveAttribute('href', `https://diario.prueba/${marca}`)
+  await expect(caso.getByRole('link', { name: `Estudio inventado ${marca}` })).toHaveAttribute('href', `https://revista.prueba/${marca}`)
   const antes = await visita.locator('figure svg[role="img"]').first().getAttribute('viewBox')
   await visita.getByRole('button', { name: 'Acercar', exact: true }).click()
   await expect(visita.locator('figure svg[role="img"]').first()).not.toHaveAttribute('viewBox', antes!)
@@ -581,7 +594,22 @@ test('cada persona del equipo cambia su contraseña desde el panel', async () =>
 
 test('páginas públicas accesibles, solicitud y cabeceras', async ({ page }) => {
   vigilar(page, problemas)
-  for (const r of ['/acerca', '/analisis', '/historia', '/ambiente', '/transporte', '/texto', '/texto/datos', '/texto/ambiente', '/texto/transporte', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
+  for (const r of ['/acerca', '/colaborar', '/analisis', '/texto/internet', '/historia', '/ambiente', '/transporte', '/texto', '/texto/datos', '/texto/ambiente', '/texto/transporte', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
+  // Al pegar un enlace en una red social se ve de qué trata cada página, con una imagen que existe.
+  const cabeza = async (camino: string) => (await page.request.get(camino)).text()
+  expect(await cabeza('/analisis')).toMatch(/og:title" content="Análisis por distrito/)
+  const rara = await cabeza('/?a="><script>alert(1)</script>')
+  expect(rara).toContain('og:title" content="Observatorio Comunitario de El Salvador"')
+  expect(rara).not.toContain('alert(1)')
+  const portada = await page.request.get('/portada.png')
+  expect([portada.status(), portada.headers()['content-type']]).toEqual([200, 'image/png'])
+  await page.goto('/colaborar')
+  await page.getByRole('link', { name: 'Escribir al observatorio' }).click()
+  await page.getByLabel('Su mensaje').fill('Trabajo con mapas y puedo revisar los de mi municipio.')
+  await page.getByLabel('Dónde responderle').fill('persona@correo.prueba')
+  await sinBarreras(page)
+  await page.getByRole('button', { name: 'Enviar mensaje' }).click()
+  await expect(page.getByText('Su mensaje ya llegó')).toBeVisible()
   const h = (await page.goto('/solicitud'))!.headers()
   expect(h['content-security-policy']).toContain("default-src 'none'")
   expect(h['referrer-policy']).toBe('no-referrer')

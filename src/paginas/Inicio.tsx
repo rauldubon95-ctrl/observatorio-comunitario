@@ -94,16 +94,16 @@ export function Inicio() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10 print:block print:p-0">
-      <section aria-labelledby="titulo" className="lg:sticky lg:top-4 lg:self-start">
+      <section aria-labelledby="titulo" className="mapa-primero lg:sticky lg:top-4 lg:self-start">
         <h1 id="titulo" className="print:hidden">Qué está pasando en cada territorio</h1>
-        <div className="mt-4 grid grid-cols-2 gap-3 print:hidden">
-          <div className="col-span-2">
+        <div className="antes mt-4 mb-3 print:hidden lg:mb-0">
             <Campo etiqueta="Dato en el mapa">{(p) => (
               <select {...p} value={elegida} onChange={(e) => setElegida(e.target.value)}>
                 {temas.map((t) => <optgroup key={t} label={t}>{enMapa.filter((i) => i.tema === t).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</optgroup>)}
                 <option value="">Cantidad de casos</option>
               </select>)}</Campo>
-          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 print:hidden">
           <div className="col-span-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
             <ElegirNivel nombre="escala" valor={escala} cambiar={cambiarEscala} />
           </div>
@@ -126,7 +126,7 @@ export function Inicio() {
       </section>
 
       <section ref={columna} aria-label="Datos y casos" className="mt-10 scroll-mt-4 lg:mt-0 print:hidden">
-        {elegido && capas && <Ficha codigo={elegido} datos={capas} capa={capa} casos={casosElegido} cerrar={() => setElegido('')} acercar={departamento ? undefined : () => acercar(ruta(elegido)[1]!.codigo)} />}
+        {elegido && capas && <Ficha codigo={elegido} datos={capas} capa={capa} casos={casosElegido} cerrar={() => setElegido('')} viendo={() => ({ dato: svg.current?.dataset.fuerza === 'nada' ? undefined : capa?.indicador.codigo, fondo: fondoDe(svg.current?.dataset.fondo ?? '') })} acercar={departamento ? undefined : () => acercar(ruta(elegido)[1]!.codigo)} />}
         <div className="flex items-baseline justify-between gap-4 border-b-2 border-tinta pb-2">
           <h2 id="lista">{!datos ? 'Publicaciones' : lista.length === 1 ? '1 publicación' : `${lista.length} publicaciones`}</h2>
           {lista.length > 0 && <button type="button" onClick={bajar} className="min-h-11 font-semibold text-anil-4 underline underline-offset-3">Descargar datos (CSV)</button>}
@@ -147,6 +147,7 @@ export function Inicio() {
         {datos && lista.length === 0 && (
           <p className="py-8 text-suave">{publicaciones.length ? 'No hay publicaciones con ese filtro. Pruebe con otro tema o departamento.' : 'Todavía no hay publicaciones. Aparecerán aquí cuando una organización apruebe los primeros reportes.'}</p>
         )}
+        <p className="mt-3 text-sm">¿Falta algo de su territorio? Vea <Link to="/colaborar">cómo colaborar</Link>.</p>
         <ul>
           {lista.slice(0, 200).map((p) => (
             <li key={p.codigo} className="border-b border-linea py-4">

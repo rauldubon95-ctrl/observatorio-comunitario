@@ -374,6 +374,38 @@ describe('casos ambientales', () => {
   })
 })
 
+describe('estudios', () => {
+  const guardar = (p: Record<string, unknown>) => rpc<string>(plataforma, 'guardar_estudio', { p })
+  const publico = async (codigo: string) => (await rpc<any[]>(visita, 'estudios')).find((x) => x.codigo === codigo)
+  const estudio = (c: Record<string, unknown> = {}) => ({ autores: 'Autora Inventada y Autor Inventado', anio: '2020', titulo: 'Estudio inventado del agua', publicado_en: 'Revista de prueba', tipo: 'articulo', enlace: `https://revista.prueba/${folio()}`, abierto: true, resumen: 'Resumen inventado de lo que encontró el estudio.', casos: [], ...c })
+  const caso = (visible: boolean, codigo?: string) => rpc<string>(plataforma, 'guardar_ambiental', { p: { codigo, visible, nombre: 'Laguna inventada', tipo: 'agua', estado: 'abierto', territorio: 'SV-SV', resumen: 'Resumen inventado de lo que afirma la fuente.', fuentes: [{ nombre: 'Medio de prueba', titulo: 'Nota', enlace: 'https://diario.prueba/9' }] } })
+  it('se guarda oculto, se publica, se corrige y se quita', async () => {
+    const e = estudio(), codigo = await guardar(e)
+    expect(await publico(codigo)).toBeUndefined()
+    await guardar({ ...e, codigo, visible: true })
+    expect(await publico(codigo)).toMatchObject({ anio: 2020, abierto: true, casos: [] })
+    expect((await publico(codigo)).visible).toBeUndefined()
+    await guardar({ ...e, codigo, visible: false })
+    expect(await publico(codigo)).toBeUndefined()
+  })
+  it('un caso sin publicar no se delata por sus estudios', async () => {
+    const oculto = await caso(false), abierto = await caso(true)
+    const solo = await guardar(estudio()), solito = estudio({ codigo: solo, visible: true, casos: [oculto] })
+    await guardar(solito)
+    expect(await publico(solo)).toBeUndefined()
+    await guardar({ ...solito, casos: [oculto, abierto] })
+    expect((await publico(solo)).casos).toEqual([abierto])
+    await caso(true, oculto)
+    expect((await publico(solo)).casos).toEqual([oculto, abierto].sort())
+  })
+  it('explica qué falta', async () => {
+    const e = estudio(); await guardar(e)
+    for (const [cambio, mensaje] of [[{ autores: '' }, 'quiénes'], [{ anio: '20' }, 'año'], [{ titulo: '' }, 'título'], [{ publicado_en: '' }, 'publicó'], [{ tipo: 'blog' }, 'tipo'], [{ enlace: 'javascript:alert(1)' }, 'https'], [{ enlace: e.enlace }, 'Ya hay'], [{ resumen: 'corto' }, 'resumen'],
+      [{ casos: ['no-existe'] }, 'no existe'], [{ casos: null }, 'casos'], [{ codigo: 'no-existe' }, 'No existe'], [{ resumen: 'Para más datos escriba a persona@correo.org hoy.' }, 'correo']] as const)
+      await expect(guardar(estudio(cambio)), JSON.stringify(cambio)).rejects.toThrow(mensaje)
+  })
+})
+
 describe('transporte y satélite', () => {
   it('las rutas se cargan en los tres niveles y nunca se suman; la flota solo por departamento', async () => {
     const poner = (i: string, t: string, v: number) => sql.query('insert into privado.valores (indicador, territorio, periodo, valor) values ($1, $2, 2026, $3)', [i, t, v])
@@ -395,6 +427,14 @@ describe('transporte y satélite', () => {
 })
 
 describe('solicitudes sobre datos', () => {
+  it('quien ofrece ayuda deja un contacto y no gasta el cupo de quien pide una corrección', async () => {
+    const usados = async () => (await sql.query(`select accion, sum(veces)::int n from privado.uso where accion in ('solicitud', 'colaborar') group by 1`)).rows as { accion: string; n: number }[]
+    await expect(rpc(visita, 'enviar_solicitud', { p_tipo: 'colaborar', p_mensaje: 'Puedo ayudar con los mapas.' })).rejects.toThrow('correo o un teléfono')
+    const antes = (await usados()).find((x) => x.accion === 'solicitud')?.n
+    await rpc(visita, 'enviar_solicitud', { p_tipo: 'colaborar', p_mensaje: 'Puedo ayudar con los mapas.', p_contacto: 'x@y.org' })
+    expect((await usados()).find((x) => x.accion === 'solicitud')?.n).toBe(antes)
+    expect((await rpc<any[]>(plataforma, 'solicitudes')).find((x) => x.tipo === 'colaborar')).toMatchObject({ contacto: 'x@y.org' })
+  })
   it('se reciben sin cuenta, vencen en 20 días hábiles y al resolver se borra el contacto', async () => {
     const { vence } = await rpc(visita, 'enviar_solicitud', { p_tipo: 'retiro', p_mensaje: 'Pido retirar esta publicación.', p_contacto: 'x@y.org' })
     const dias = (Date.parse(vence) - Date.now()) / 864e5

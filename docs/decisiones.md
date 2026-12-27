@@ -27,3 +27,5 @@
 | Métricas propias, solo totales por día | Permite saber si el sitio sirve sin vigilar a nadie ni depender de otra empresa | No se sabe cuántas personas distintas son |
 | Una versión en texto para las IA | Leen y citan los datos con su fuente en lugar de una pantalla vacía | Hay dos formas de la misma página que mantener iguales |
 | Invitación con QR; tarjeta en papel solo para quien administra o revisa | Escanear en persona es más fácil y más seguro que mandar un enlace. Un papel podría mostrar quién recolecta | Quien recolecta tiene que escanear en el momento o recibir el enlace |
+| Internet en casa y uso de internet, por separado | Son dos preguntas distintas del censo y dan respuestas distintas: el teléfono conecta a quien no tiene servicio en casa | Hay que explicar la diferencia cada vez que se muestran |
+| Los estudios se resumen con palabras propias y se muestran aunque se contradigan | El resumen original tiene dueño, y elegir solo los que coinciden sería opinar | Alguien tiene que leerlos y escribir el resumen |

@@ -11,10 +11,13 @@ import { cargarHistoria, donde, fechaHecho, loQueDice, PRECISION, RESPALDO, resp
 import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { FuenteHistorica, Hecho, Nivel } from '../lib/tipos.ts'
 
+/** Cuántos se ven antes de pedir la lista completa. */
+const CORTA = 10
+
 export default function Historia() {
   const { datos, error } = useCarga(cargarHistoria, [])
   const [parametros, setParametros] = useSearchParams()
-  const [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState(''), [lugar, setLugar] = useState(''), [escala, setEscala] = useState<Nivel>(3)
+  const [todos, setTodos] = useState(!!parametros.get('hecho')), [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState(''), [lugar, setLugar] = useState(''), [escala, setEscala] = useState<Nivel>(3)
   const departamento = parametros.get('departamento') ?? '', abierto = parametros.get('hecho') ?? ''
   const lado = useRef<HTMLElement>(null), svg = useRef<SVGSVGElement | null>(null)
   const { fuentes = [], hechos = [] } = datos ?? {}
@@ -68,7 +71,7 @@ export default function Historia() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10">
-        <section aria-labelledby="titulo">
+        <section aria-labelledby="titulo" className="mapa-primero">
           <h1 id="titulo">Masacres del conflicto armado</h1>
           <p className="texto mt-3">Hechos de 1974 a 1991 que las fuentes registran como masacres o ejecuciones de varias personas. Si las fuentes no coinciden en la cifra o en la fecha, aquí se muestra lo que dice cada una.</p>
           {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
@@ -112,7 +115,8 @@ export default function Historia() {
           {filtrados.length > 0 && <button type="button" className="min-h-11 font-semibold text-anil-4 underline underline-offset-3" onClick={() => { csv(); contarDescarga('historia_csv') }}>Descargar datos (CSV)</button>}
         </div>
         {datos && !filtrados.length && <p className="py-8 text-suave">No hay hechos con ese filtro. Pruebe con otro año o departamento.</p>}
-        <ul className="gap-x-10 lg:grid lg:grid-cols-2">{filtrados.map((h) => <Uno key={h.codigo} h={h} fuentes={fuentes} ancla abierto={h.codigo === abierto} />)}</ul>
+        <ul className="gap-x-10 lg:grid lg:grid-cols-2">{filtrados.slice(0, todos ? undefined : CORTA).map((h) => <Uno key={h.codigo} h={h} fuentes={fuentes} ancla abierto={h.codigo === abierto} />)}</ul>
+        {filtrados.length > CORTA && <button type="button" className="boton-normal mt-4" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver los ${filtrados.length} hechos`}</button>}
       </section>
       {datos && <Fuentes fuentes={fuentes} sinMapa={hechos.filter((h) => !puntoDe(h)).length} />}
     </div>

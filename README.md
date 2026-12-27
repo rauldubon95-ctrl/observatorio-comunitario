@@ -21,7 +21,7 @@ flowchart LR
 
 | Rol | Se identifica | Qué puede hacer |
 | --- | --- | --- |
-| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias, casos ambientales y hechos históricos, corregir datos del mapa, ver las métricas y atender solicitudes. **No ve reportes sin publicar** |
+| Plataforma | Sí, con segundo factor | Crear organizaciones, invitar a quien las administra, publicar noticias, casos ambientales, estudios y hechos históricos, corregir datos del mapa, ver las métricas y atender solicitudes. **No ve reportes sin publicar** |
 | Administra una organización | Sí, con segundo factor | Crear formularios, armar su equipo, revisar, publicar, retirar y descargar |
 | Revisa | Sí, con segundo factor | Revisar, devolver, publicar y registrar gestiones |
 | Recolecta | **No.** Entra con una invitación, sin nombre, correo ni teléfono | Llenar reportes y ver en qué estado van |
@@ -34,7 +34,8 @@ flowchart LR
 - **Temas sensibles** (tierra, ambiente, convivencia): sin ubicación ni foto, dos revisiones y detalle máximo de municipio.
 - **Contexto con datos oficiales, en tres niveles.** Más de cien datos por distrito, municipio o departamento: censo, escuelas, salud, agua, riesgos, transporte y producción. Se pueden comparar y cruzar.
 - **Fichas para llevar.** Cada territorio, mapa y cuadro se descarga en PDF, PNG o JPG. También hay archivos para QGIS y Excel.
-- **Ambiente.** Casos ambientales y sitios Ramsar sobre imágenes de satélite, con el suelo y los árboles perdidos desde 2001.
+- **Ambiente.** Casos ambientales y sitios Ramsar sobre imágenes de satélite, con el suelo y los árboles perdidos desde 2001, y los estudios académicos que tratan cada caso.
+- **Brecha digital.** Internet en casa, uso de internet y computadora, por distrito, con un análisis de qué tan parejo es el acceso.
 - **Transporte.** Recorridos, flota y siniestros viales por departamento, municipio y distrito, sobre la población y otros datos.
 - **El territorio, de cerca.** Al acercarse a un departamento, municipio o distrito aparecen el relieve, las calles y los nombres de cantones, caseríos y cerros. El botón **Capas** cambia a satélite o tipo de suelo y gradúa el color del dato.
 - **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente. Se descarga con mapa, análisis y detalle por territorio.
@@ -74,6 +75,8 @@ npm run test:todo
 | `npm run test:recorrido` | El mismo servidor que se publica, de la invitación al mapa en pantalla de teléfono, con accesibilidad y sin señal |
 
 Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a cargarlas con `npm run capas`.
+
+¿Quiere ayudar? Lea [cómo colaborar](CONTRIBUTING.md).
 
 ## Datos de terceros
 

@@ -4,7 +4,7 @@ import { llamar, type Cliente } from '../../lib/clientes.ts'
 import { Invitar } from './Equipo.tsx'
 
 type Organizacion = { id: string; nombre: string; tipo: string; correo: string; activa: boolean; administradores: number; publicados: number }
-const TIPOS: Record<string, string> = { ong: 'ONG', adesco: 'ADESCO', universidad: 'Universidad', otra: 'Otra' }
+const TIPOS: Record<string, string> = { ong: 'ONG', adesco: 'ADESCO', universidad: 'Universidad', otra: 'Otra', colaborar: 'Quiere colaborar' }
 
 export function Organizaciones({ c }: { c: Cliente }) {
   const { datos, error, recargar } = useCarga(() => llamar<Organizacion[]>(c, 'organizaciones'), [])
@@ -85,8 +85,8 @@ export function Solicitudes({ c }: { c: Cliente }) {
   const accion = useAccion()
   return (
     <section>
-      <h2>Solicitudes sobre datos</h2>
-      <p className="texto mt-1 text-suave">La ley salvadoreña da 20 días hábiles para responder. Escriba siempre el criterio: queda registrado.</p>
+      <h2>Solicitudes y ofrecimientos</h2>
+      <p className="texto mt-1 text-suave">La ley salvadoreña da 20 días hábiles para responder sobre datos. Quien quiere colaborar también espera respuesta. Escriba siempre el criterio: queda registrado.</p>
       {(error || accion.error) && <Aviso tipo="error">{error ?? accion.error}</Aviso>}
       {datos && !datos.length && <p className="py-6 text-suave">No hay solicitudes.</p>}
       <ul className="mt-3">

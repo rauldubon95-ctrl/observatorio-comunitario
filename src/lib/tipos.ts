@@ -25,6 +25,8 @@ export type Ambiental = {
   territorio: string; lugar: string; lon: number | null; lat: number | null; precision: 'lugar' | 'distrito' | 'municipio' | 'departamento'; resumen: string; situacion: string; nota: string
   fuentes: { nombre: string; titulo: string; enlace: string; publicado: string | null }[]
 }
+/** Sin casos, el estudio trata de todo el país. */
+export type Estudio = { codigo: string; autores: string; anio: number; titulo: string; publicado_en: string; tipo: 'articulo' | 'tesis' | 'libro' | 'ponencia'; enlace: string; abierto: boolean; resumen: string; casos: string[] }
 export type Trabajo = {
   aviso: string
   levantamientos: { id: string; nombre: string; descripcion: string; organizacion: string; preguntas: Pregunta[]; categorias: Categoria[] }[]
