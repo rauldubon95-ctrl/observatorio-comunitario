@@ -3,7 +3,7 @@
     "nombre": "Observatorio Comunitario",
     "dirige": { "nombre": "José Raúl Dubón Huezo", "oficio": "sociólogo" },
     "codigo": "https://github.com/rauldubon95-ctrl/observatorio-comunitario",
-    "rama": "construccion/primera-version",
+    "rama": "main",
     "sitioPropio": "rauldubon.org"
   },
   "pais": {
