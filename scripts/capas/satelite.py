@@ -4,7 +4,7 @@
     python scripts/capas/satelite.py CARPETA_DE_TRABAJO [imagen] [suelo] [bosque] [datos]
 
 Las teselas se guardan en public/teselas y las sirve este mismo sitio: ninguna empresa sabe qué zona se mira.
-- imagen: mediana de escenas Sentinel-2 L2A de la estación seca, sin nubes (Copernicus, Unión Europea; copia abierta en Element 84).
+- imagen: escenas Sentinel-2 L2A del final de la época lluviosa, sin nubes y a sus 10 metros originales (Copernicus, Unión Europea; copia abierta en Element 84).
 - suelo: ESA WorldCover 2021 v200, 10 m (CC BY 4.0).
 - bosque: Hansen y otros, Universidad de Maryland, pérdida de cobertura de árboles 2001-2025, v1.13, 30 m (CC BY 4.0).
 """
@@ -29,7 +29,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
 from rasterio.windows import from_bounds
-from shapely.geometry import shape
+from shapely.geometry import box as s_caja, shape
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 
@@ -42,7 +42,7 @@ MUNDO = 20037508.342789244
 LADO = 512          # píxeles de cada tesela
 Z_MAX, Z_MIN = 12, 8
 PASO = 2 * MUNDO / (2 ** Z_MAX * LADO)      # 19.1 m por píxel en el ecuador
-PERIODO = '2025-12-20T00:00:00Z/2026-03-05T00:00:00Z'
+PERIODO = '2026-11-08T00:00:00Z/2026-12-27T23:59:59Z'
 
 caja = LIMITES.to_crs(3857).total_bounds
 ancho_tesela = 2 * MUNDO / 2 ** Z_MAX
@@ -76,66 +76,83 @@ def ventana_de(geometria):
 def escenas():
     archivo = T / 'escenas-elegidas.json'
     if archivo.exists(): return json.loads(archivo.read_text())
-    cuerpo = {'collections': ['sentinel-2-l2a'], 'bbox': [float(x) for x in LIMITES.total_bounds], 'datetime': PERIODO, 'limit': 250, 'query': {'eo:cloud_cover': {'lt': 10}}}
+    cuerpo = {'collections': ['sentinel-2-l2a'], 'bbox': [float(x) for x in LIMITES.total_bounds], 'datetime': PERIODO, 'limit': 250, 'query': {'eo:cloud_cover': {'lt': 35}}}
     r = urllib.request.urlopen(urllib.request.Request('https://earth-search.aws.element84.com/v1/search', json.dumps(cuerpo).encode(), {'Content-Type': 'application/json'}), timeout=90)
     grupos = collections.defaultdict(list)
     for f in json.load(r)['features']:
         p = f['properties']
         # Cada órbita vuelve a los cinco días y cubre solo una parte del cuadro: se eligen escenas de todas, para no dejar huecos.
         if p.get('s2:nodata_pixel_percentage', 0) < 97: grupos[p['grid:code'], datetime.date.fromisoformat(p['datetime'][:10]).toordinal() % 5].append(f)
-    # Las cuatro con menos nubes de cada cuadro y órbita.
-    elegidas = [f for g in grupos.values() for f in sorted(g, key=lambda f: f['properties']['eo:cloud_cover'] + f['properties'].get('s2:nodata_pixel_percentage', 0) / 50)[:4]]
+    # Las cinco con menos nubes de cada cuadro y órbita. Todas son del mismo nivel (L2A) y de la misma versión de proceso (05.13): sus colores se pueden juntar.
+    elegidas = [f for g in grupos.values() for f in sorted(g, key=lambda f: f['properties']['eo:cloud_cover'] + f['properties'].get('s2:nodata_pixel_percentage', 0) / 50)[:5]]
     datos = [{'id': f['id'], 'visual': f['assets']['visual']['href'], 'scl': f['assets']['scl']['href'], 'geometria': f['geometry']} for f in elegidas]
     archivo.write_text(json.dumps(datos))
     return datos
 
 
+# Sentinel-2 ve hasta 10 metros. Un nivel más que el resto de las capas alcanza para mostrarlo todo.
+Z_FINO, BLOQUE, BORDE = Z_MAX + 1, 2048, 16
+
+
 def imagen():
-    carpeta = T / 'escenas'; carpeta.mkdir(exist_ok=True)
-
-    def una(e):
-        destino = carpeta / f"{e['id']}.npy"
-        if destino.exists(): return
-        v = ventana_de(shape(e['geometria']))
-        if v is None: return
-        # La versión de 20 m de cada escena basta para teselas de 19 m.
-        color = leer(e['visual'], [1, 2, 3], Resampling.bilinear, v, OVERVIEW_LEVEL=0)
-        clase = leer(e['scl'], 1, Resampling.nearest, v)
-        # Nubes, sombras de nube, cirros y píxeles defectuosos no cuentan.
-        color[:, np.isin(clase, (0, 1, 3, 8, 9, 10))] = 0
-        (carpeta / f"{e['id']}.json").write_text(json.dumps([int(v.col_off), int(v.row_off), int(v.width), int(v.height)]))
-        np.save(destino, color)
-        print(e['id'], flush=True)
-
-    lista = escenas()
-    with ThreadPoolExecutor(6) as p: list(p.map(una, lista))
-    # Se leen del disco por partes: todas juntas no caben en la memoria.
-    partes = [(np.load(a, mmap_mode='r'), *json.loads(a.with_suffix('.json').read_text())) for a in (carpeta / f"{e['id']}.npy" for e in lista) if a.exists()]
-    final, B = np.zeros((ALTO, ANCHO, 3), 'uint8'), 1024
+    """Color natural a 10 metros. Por cada punto se junta lo que se vio en varias fechas y se toma un valor algo menor que el del medio: así no quedan nubes ni bruma."""
+    paso, alto, ancho = PASO / 2, ALTO * 2, ANCHO * 2; B, M = BLOQUE, BORDE
+    carpeta = T / 'fino'; carpeta.mkdir(exist_ok=True); lista = escenas(); print(len(lista), 'escenas', flush=True)
+    cajas = [gpd.GeoSeries([shape(e['geometria'])], crs=4326).to_crs(3857).iloc[0] for e in lista]
     dentro = mascara_pais()
 
-    def bloque(yx):
-        y, x = yx
-        if not dentro[y:y + B, x:x + B].any(): return
-        pila = []
-        for c, cx, cy, w, h in partes:
-            a, b, d, e = max(x, cx), max(y, cy), min(x + B, cx + w), min(y + B, cy + h)
-            if a >= d or b >= e: continue
-            t = np.zeros((3, B, B), 'uint8'); t[:, b - y:e - y, a - x:d - x] = c[:, b - cy:e - cy, a - cx:d - cx]
-            pila.append(t)
-        if not pila: return
-        m = np.stack(pila).astype('float32'); m = np.where(m.max(1, keepdims=True) == 0, np.nan, m)
-        with np.errstate(all='ignore'): r = np.nanmedian(m, 0)
-        final[y:y + B, x:x + B] = np.nan_to_num(r).transpose(1, 2, 0)[:ALTO - y, :ANCHO - x]
+    def leer_bloque(e, malla, lado):
+        def abrir(ruta, bandas, modo):
+            with rasterio.open(ruta) as f, WarpedVRT(f, crs='EPSG:3857', transform=malla, width=lado, height=lado, resampling=modo, src_nodata=0, nodata=0) as v: return v.read(bandas)
+        clase = abrir(e['scl'], 1, Resampling.nearest)
+        if not np.isin(clase, (2, 4, 5, 6, 7)).any(): return None
+        color = abrir(e['visual'], [1, 2, 3], Resampling.cubic)
+        # Nubes, sus sombras y cirros no cuentan, ni unos 50 metros a su alrededor: el borde de una nube engaña al programa que las marca.
+        malo = cv2.dilate(np.isin(clase, (3, 8, 9, 10)).astype('uint8'), np.ones((11, 11), 'uint8')) | np.isin(clase, (0, 1)) | (color.min(0) == 0)
+        return color, malo.astype(bool)
 
-    warnings.simplefilter('ignore')
-    with ThreadPoolExecutor(2) as p: list(p.map(bloque, [(y, x) for y in range(0, ALTO, B) for x in range(0, ANCHO, B)]))
-    # La imagen original es oscura: se aclaran los tonos medios por igual en todo el país.
-    tabla = (255 * (np.arange(256) / 255) ** 0.64).clip(0, 255).astype('uint8')
-    final = tabla[final]
-    alfa = np.where((dentro == 1) & (final.max(2) > 0), 255, 0).astype('uint8')
-    np.save(T / 'imagen.npy', np.dstack([final, alfa]))
-    teselas('imagen', np.dstack([final, alfa]), Z_MAX, calidad=62)
+    def bloque(yx):
+        y, x = yx; archivo = carpeta / f'{y}-{x}.npy'
+        if archivo.exists() or not dentro[y // 2:(y + B) // 2, x // 2:(x + B) // 2].any(): return
+        malla, lado = from_origin(MALLA.c + (x - M) * paso, MALLA.f - (y - M) * paso, paso, paso), B + 2 * M
+        a, d = malla.c, malla.f; cuadro = s_caja(a, d - lado * paso, a + lado * paso, d)
+        tomas = [t for e, g in zip(lista, cajas) if g.intersects(cuadro) for t in [leer_bloque(e, malla, lado)] if t]
+        if not tomas: return
+        color = np.stack([c for c, _ in tomas]); malo = np.stack([m for _, m in tomas])
+        # Donde todas las fechas tienen nube se usan todas, para no dejar un hueco.
+        malo[:, malo.all(0)] = (color.min(1) == 0)[:, malo.all(0)]
+        n = (~malo).sum(0); color = np.where(malo[:, None], 255, color); color.sort(0)
+        r = np.take_along_axis(color, np.maximum(0, (n - 1) * 2 // 5)[None, None].repeat(3, 1), 0)[0]; r[:, n == 0] = 0
+        np.save(archivo, r.transpose(1, 2, 0)); print(y, x, len(tomas), 'tomas', int((n == 0).sum()), 'sin dato', flush=True)
+
+    todos = [(y, x) for y in range(0, alto, B) for x in range(0, ancho, B)]
+    with ThreadPoolExecutor(5) as p: list(p.map(bloque, todos))
+    acabar(carpeta, dentro)
+
+
+def acabar(carpeta, dentro):
+    """Contraste parejo en todo el país, un poco de nitidez y las teselas. Va aparte para poder ajustarlo sin volver a descargar."""
+    B, M, archivos = BLOQUE, BORDE, sorted(carpeta.glob('*.npy'))
+    muestra = np.concatenate([a[::16, ::16].reshape(-1, 3) for a in map(np.load, archivos)]); muestra = muestra[muestra.min(1) > 0]
+    # Mismo ajuste para todo el país y para los tres colores a la vez: comparar dos lugares sigue teniendo sentido.
+    bajo, medio, tope = np.percentile(muestra, 0.5), np.percentile(muestra, 50), np.percentile(muestra, 99.95)
+    gama = math.log(0.38) / math.log((medio - bajo) / (tope - bajo)); print('ajuste', bajo, medio, tope, round(gama, 2))
+    tabla = (255 * np.clip((np.arange(256) - bajo) / (tope - bajo), 0, 1) ** gama).astype('uint8')
+    mosaico = np.zeros((ALTO, ANCHO, 4), 'uint8'); total = n = 0
+    for f in archivos:
+        y, x = map(int, f.stem.split('-')); c = tabla[np.load(f)].astype('float32')
+        # Enfoque suave: compensa lo que el sensor y el cambio de proyección difuminan. No agrega nada que la imagen no tenga.
+        c = np.clip(c + 0.65 * (c - cv2.GaussianBlur(c, (0, 0), 1.1)), 0, 255).astype('uint8')[M:-M, M:-M]
+        a = cv2.resize(dentro[y // 2:(y + B) // 2, x // 2:(x + B) // 2], (B, B), interpolation=cv2.INTER_NEAREST) * 255; a[np.load(f)[M:-M, M:-M].max(2) == 0] = 0
+        t = np.dstack([c, a]); chico = cv2.resize(t, (B // 2, B // 2), interpolation=cv2.INTER_AREA); chico[:, :, 3] = np.where(chico[:, :, 3] > 127, 255, 0); mosaico[y // 2:(y + B) // 2, x // 2:(x + B) // 2] = chico
+        for j in range(0, B, LADO):
+            for i in range(0, B, LADO):
+                q = t[j:j + LADO, i:i + LADO]
+                if not q[:, :, 3].any(): continue
+                d = SALIDA / 'imagen' / str(Z_FINO) / str(X0 * 2 + (x + i) // LADO) / f'{Y0 * 2 + (y + j) // LADO}.webp'; d.parent.mkdir(parents=True, exist_ok=True)
+                Image.fromarray(q, 'RGBA').save(d, 'WEBP', quality=68, method=6, alpha_quality=60); total += d.stat().st_size; n += 1
+    print('imagen, nivel', Z_FINO, n, 'teselas', round(total / 1e6, 1), 'MB')
+    teselas('imagen', mosaico, Z_MAX, calidad=66)
 
 
 SUELO = {10: '#2f6b3a', 20: '#9aa65a', 30: '#d3dc9b', 40: '#e8c468', 50: '#b5483a', 60: '#cfc8bd', 80: '#3f86c4', 90: '#56b0a6', 95: '#0f5a56'}

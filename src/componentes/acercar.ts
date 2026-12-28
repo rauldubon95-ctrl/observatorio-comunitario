@@ -20,14 +20,16 @@ export const hacia = (v: Vista, por: number, px: number, py: number, tope = TOPE
 
 /** Cuánto mide el dibujo dentro de su cuadro. Si el cuadro es más ancho o más alto, el dibujo queda al centro y a los lados se ve más territorio. */
 export const medida = (ancho: number, alto: number) => { const s = Math.min(ancho / ANCHO, alto / ALTO) || 1; return { s, dx: (ancho - ANCHO * s) / 2, dy: (alto - ALTO * s) / 2 } }
+/** La vista que pone un punto en el centro, con esos metros de ancho. */
+export const alrededor = (mundo: number, [x, y]: [number, number], ancho: number): Vista => { const k = metros(mundo, 1) / ancho; return ajustar(k, x - ANCHO / k / 2, y - ALTO / k / 2) }
 /** La vista que muestra un territorio completo, con un poco de lo que tiene alrededor. */
 export const encuadre = ([[a, b], [c, d]]: Caja, aire = 1.25): Vista => { const k = entre(Math.min(ANCHO / ((c - a) * aire), ALTO / ((d - b) * aire)), 1, TOPE); return ajustar(k, (a + c) / 2 - ANCHO / k / 2, (b + d) / 2 - ALTO / k / 2) }
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 let avisado = false
 
 /** Acercar con botones, con dos dedos o con Ctrl y la rueda; mover arrastrando. Con un dedo y sin acercar, la página se desplaza como siempre. */
-export function useAcercar(reinicio: string, tope = TOPE) {
-  const [vista, setVista] = useState(TODO), svg = useRef<SVGSVGElement | null>(null), dedos = useRef(new Map<number, [number, number]>()), movido = useRef(false), viaje = useRef(0), actual = useRef(TODO), [pista, setPista] = useState(false)
+export function useAcercar(reinicio: string, tope = TOPE, /** Con qué vista empieza. */ inicio = TODO) {
+  const [vista, setVista] = useState(inicio), svg = useRef<SVGSVGElement | null>(null), dedos = useRef(new Map<number, [number, number]>()), movido = useRef(false), viaje = useRef(0), actual = useRef(inicio), [pista, setPista] = useState(false)
   useEffect(() => { actual.current = vista }, [vista])
   const parar = useCallback(() => cancelAnimationFrame(viaje.current), [])
   /** Lleva el mapa hasta esa vista, de forma continua para que la persona no pierda de vista dónde está. */
@@ -45,7 +47,8 @@ export function useAcercar(reinicio: string, tope = TOPE) {
     }
     viaje.current = requestAnimationFrame(cuadro)
   }, [parar])
-  useEffect(() => { parar(); setVista(TODO); return parar }, [reinicio, parar])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { parar(); setVista(inicio); return parar }, [reinicio, parar])
   /** De la pantalla al mapa. */
   const lugar = (v: Vista, px: number, py: number): [number, number] => { const c = svg.current!.getBoundingClientRect(), { s, dx, dy } = medida(c.width, c.height); return [v.x + (px - c.left - dx) / s / v.k, v.y + (py - c.top - dy) / s / v.k] }
   const montar = useCallback((e: SVGSVGElement | null) => { svg.current = e }, [])

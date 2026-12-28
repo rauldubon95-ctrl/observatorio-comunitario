@@ -23,7 +23,7 @@ export const CREDITOS: Record<Exclude<Fondo, 'nada'> | Encima, { texto: string; 
   plano: { texto: 'Plano: calles, casas, ríos y lugares públicos de © colaboradores de OpenStreetMap, diciembre de 2026 (ODbL). Árboles y cultivos: ESA WorldCover 2021. Faltan casas: la comunidad ha dibujado unas 620 mil en todo el país.', enlace: 'https://www.openstreetmap.org/copyright' },
   terreno: { texto: 'Terreno: relieve de Copernicus GLO-30 (© DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, cedido por la Unión Europea y la ESA), tipo de suelo de ESA WorldCover 2021, y ríos de © colaboradores de OpenStreetMap. Verde: árboles. Crema: cultivos. Gris: zona construida.', enlace: 'https://registry.opendata.aws/copernicus-dem/' },
   calles: { texto: 'Calles, caminos y nombres de lugares: © colaboradores de OpenStreetMap, diciembre de 2026 (ODbL). Los dibuja y escribe la comunidad: pueden faltar caminos, cantones y caseríos.', enlace: 'https://www.openstreetmap.org/copyright' },
-  imagen: { texto: 'Imagen: datos Copernicus Sentinel-2 modificados, de diciembre de 2025 a marzo de 2026, a 19 metros por punto. Es época seca: el paisaje se ve menos verde que en invierno.', enlace: 'https://registry.opendata.aws/sentinel-2-l2a-cogs/' },
+  imagen: { texto: 'Imagen: datos Copernicus Sentinel-2 modificados, de noviembre y diciembre de 2026, a 10 metros por punto, que es todo lo que ve ese satélite. Se juntan varias fechas para quitar las nubes.', enlace: 'https://registry.opendata.aws/sentinel-2-l2a-cogs/' },
   suelo: { texto: 'Tipo de suelo: © ESA WorldCover 2021, con datos Copernicus Sentinel modificados, CC BY 4.0. Lo clasifica un programa y puede equivocarse. «Árboles» incluye cafetales con sombra y frutales.', enlace: 'https://esa-worldcover.org/en' },
   bosque: { texto: 'Árboles perdidos: Hansen/UMD/Google/USGS/NASA, versión 1.13, CC BY 4.0. No dice la causa ni resta lo que volvió a crecer.', enlace: 'https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html' },
   rutas: { texto: 'Recorridos: Viceministerio de Transporte, capa de septiembre de 2026 con 1,198 rutas. El color cuenta rutas distintas por calle. No indica cada cuánto pasan.', enlace: 'https://services9.arcgis.com/4ZwMO9wShTnUDuWy/arcgis/rest/services/Transporte_Colectivo_SV/FeatureServer' },
@@ -33,7 +33,7 @@ export const CREDITOS: Record<Exclude<Fondo, 'nada'> | Encima, { texto: string; 
 export const DE_CERCA = {
   limites: 'De cerca, los límites entre distritos son aproximados: el dibujo puede apartarse hasta 140 metros del trazo del censo, y más en algunos puntos.',
   sinLugar: 'Lo que solo se sabe por distrito, cantón o colonia no se marca a esta distancia, porque parecería señalar una casa.',
-  imagen: 'La imagen de satélite no tiene más detalle que este: se ve borrosa. Las calles sí son nítidas.',
+  imagen: 'La imagen de satélite no tiene más detalle que este: cada punto mide 10 metros, y una casa no se distingue. Las calles sí son nítidas.',
 }
 export const avisosDe = (b: { aviso: boolean; aPie: boolean; fondo: Fondo }, hayPorDistrito: boolean) => [...(b.aviso ? [DE_CERCA.limites, ...(b.fondo === 'imagen' ? [DE_CERCA.imagen] : [])] : []), ...(b.aPie && hayPorDistrito ? [DE_CERCA.sinLugar] : [])]
 
@@ -42,7 +42,7 @@ export type Contorno = { features: { properties: { t: 'ramsar' | 'anp'; n: strin
 /** Para cada capa y acercamiento, qué cuadros existen: así no se piden los que no hay. */
 export type Indice = Record<string, Record<string, Record<string, [number, number][]>>>
 export type Cuadro = { archivo: string; x: number; y: number; lado: number }
-const DETALLE: Record<string, number> = { suelo: 11, calles: 13, vias: 13, casas: 14 }
+const DETALLE: Record<string, number> = { imagen: 13, suelo: 11, calles: 13, vias: 13, casas: 14 }
 /** Los cuadros que caen dentro de lo que se ve. «mundo» es el ancho del planeta en la escala del mapa. */
 export function cuadros(indice: Indice, capa: string, mundo: number, acercado: number, vista: [number, number, number, number], tesela: (z: number, x: number, y: number) => [number, number, number], nitidez = 1.25): Cuadro[] {
   // Las calles y las casas de cerca son trazos, no imágenes: existen en un solo nivel y sirven para todos.
@@ -53,8 +53,6 @@ export function cuadros(indice: Indice, capa: string, mundo: number, acercado: n
   }))).filter((c) => c.x < vx + vw && c.x + c.lado > vx && c.y < vy + vh && c.y + c.lado > vy)
 }
 
-/** Si existe ese cuadro. */
-export const hayCuadro = (indice: Indice, capa: string, z: number, x: number, y: number) => !!indice[capa]?.[z]?.[y]?.some(([a, b]) => x >= a && x <= b)
 /** Nombre, longitud, latitud y clase: 1 ciudad, 2 cabecera, 3 cantón, 4 caserío, 5 colonia, «v» volcán, «c» cerro, «a» laguna. */
 export type Lugar = [string, number, number, 1 | 2 | 3 | 4 | 5 | 'v' | 'c' | 'a']
 type Trazo = { desde: number; tamano: number; clase: string; orden: number }

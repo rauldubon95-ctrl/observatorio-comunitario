@@ -124,7 +124,7 @@ export function entornoEnPantalla(celdas: { cuadro: Cuadro; casas: Casas }[], [v
 }
 
 /** Dibuja las calles y sus nombres en un lienzo transparente del tamaño del cuadro. «vista» es la parte que se ve: ahí se busca primero dónde cabe cada nombre, para que no salga cortado. «ocupado» son las cajas, en píxeles, que ya tienen otro rótulo. */
-export function dibujarVias(vias: Via[], ancho: number, alto: number, z: number, densidad: number, vista: Ventana, ocupado: Ventana[] = [], entorno?: Entorno): HTMLCanvasElement {
+export function dibujarVias(vias: Via[], ancho: number, alto: number, z: number, densidad: number, vista: Ventana, ocupado: Ventana[] = [], entorno?: Entorno, sobreFoto = false): HTMLCanvasElement {
   const lienzo = Object.assign(document.createElement('canvas'), { width: Math.round(ancho * densidad), height: Math.round(alto * densidad) }), c = lienzo.getContext('2d')!
   c.scale(lienzo.width / ancho, lienzo.height / alto); c.lineJoin = 'round'; c.lineCap = 'round'
   if (entorno) {
@@ -144,9 +144,10 @@ export function dibujarVias(vias: Via[], ancho: number, alto: number, z: number,
     c.setLineDash(raya && !borde ? raya.map((n) => n * Math.max(1, w * 0.7)) : [])
     c.strokeStyle = borde ? (raya ? 'rgba(255,255,255,0.75)' : 'rgba(58,62,92,0.72)') : color
     c.lineWidth = w + (borde ? (raya ? 2 : z > 15.5 ? 2.4 : 1.8) : 0)
+    if (sobreFoto) { c.globalAlpha = borde ? 0.45 : 0.8; c.lineWidth = Math.min(w * 0.4, 5) + (borde ? 1.6 : 0) }
     c.stroke(d)
   }
-  c.setLineDash([]); c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.globalAlpha = 1; c.setLineDash([]); c.textAlign = 'center'; c.textBaseline = 'middle'
   const cajas = [...ocupado], puestos = new Map<string, Recta[]>(), medidos = new Map<string, number>()
   for (const clase of ORDEN.toReversed()) {
     if (z < TRAZOS[clase].nombre) continue

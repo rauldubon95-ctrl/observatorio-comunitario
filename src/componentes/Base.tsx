@@ -28,8 +28,16 @@ const SIN_ORILLA: Orilla = { x: 0, y: 0 }
 const seVe = ({ k, x, y }: Vista, o: Orilla, margen = 0): Caja => { const w = ANCHO / k, h = ALTO / k, a = o.x + margen, b = o.y + margen; return [x - w * a, y - h * b, w * (1 + 2 * a), h * (1 + 2 * b)] }
 
 type Trazado = { archivo: string; mundo: number; x: number; y: number; ancho: number; alto: number }
+/** Los nombres del país con su lugar en el dibujo. Los mapitas comparten el mismo dibujo: se calculan una vez. */
+const yaPuestos = new WeakMap<Dibujo, { nombres: Lugar[]; letreros: Letrero[] }>()
+const letrerosDe = (dibujo: Dibujo, nombres: Lugar[]) => {
+  let x = yaPuestos.get(dibujo)
+  if (x?.nombres !== nombres) yaPuestos.set(dibujo, (x = { nombres, letreros: nombres.map(([nombre, lon, lat, clase]) => { const [a, b] = dibujo.punto(lon, lat); return { nombre, x: a, y: b, clase } }).sort((a, b) => LETREROS[a.clase]!.orden - LETREROS[b.clase]!.orden) }))
+  return x!.letreros
+}
+
 /** Las calles de cerca, dibujadas para lo que se está viendo y un poco más. Mientras se mueve el mapa sigue el dibujo anterior. */
-function useVias(pedir: boolean, dibujo: Dibujo | null, indice: Indice | undefined, vista: Vista, orilla: Orilla, pantalla: number, ocupado: (ventana: Caja) => Caja[], /** Con el plano se dibujan también las casas, los ríos y los lugares públicos. */ conCasas: boolean) {
+function useVias(pedir: boolean, dibujo: Dibujo | null, indice: Indice | undefined, vista: Vista, orilla: Orilla, pantalla: number, ocupado: (ventana: Caja) => Caja[], /** Con el plano se dibujan también las casas, los ríos y los lugares públicos. */ conCasas: boolean, /** Sobre la foto de satélite las calles van finas, para no taparla. */ sobreFoto: boolean) {
   const [trazados, setTrazados] = useState<Trazado[]>([]), vigentes = useRef<Trazado[]>([])
   const poner = useCallback((t: Trazado[]) => { for (const v of vigentes.current) if (!t.includes(v)) URL.revokeObjectURL(v.archivo); vigentes.current = t; setTrazados(t) }, [])
   useEffect(() => () => { for (const v of vigentes.current) URL.revokeObjectURL(v.archivo); vigentes.current = [] }, [])
@@ -45,11 +53,11 @@ function useVias(pedir: boolean, dibujo: Dibujo | null, indice: Indice | undefin
       const a = ancho / unidad, b = alto / unidad
       // Al doble de la pantalla, para que se lea nítido y sirva para descargar, sin pasar de 5 millones de puntos.
       const densidad = Math.min(Math.max(2, devicePixelRatio, 1400 / pantalla), Math.sqrt(5e6 / (a * b)))
-      const lienzo = dibujarVias(enPantalla(celdas, ventana, unidad), a, b, z, densidad, [(vx - x) / unidad, (vy - y) / unidad, vw / unidad, vh / unidad], ocupado(ventana).map(([m, n, o, p]) => [(m - x) / unidad, (n - y) / unidad, (o - m) / unidad, (p - n) / unidad]), casas && entornoEnPantalla(casas, ventana, unidad))
+      const lienzo = dibujarVias(enPantalla(celdas, ventana, unidad), a, b, z, densidad, [(vx - x) / unidad, (vy - y) / unidad, vw / unidad, vh / unidad], ocupado(ventana).map(([m, n, o, p]) => [(m - x) / unidad, (n - y) / unidad, (o - m) / unidad, (p - n) / unidad]), casas && entornoEnPantalla(casas, ventana, unidad), sobreFoto)
       lienzo.toBlob((blob) => { if (sigue && blob) poner([...vigentes.current.slice(-1), { archivo: URL.createObjectURL(blob), mundo: dibujo.mundo, x, y, ancho, alto }]) })
     })()
     return () => { sigue = false }
-  }, [pedir, dibujo, indice, vista, orilla, pantalla, ocupado, poner, conCasas])
+  }, [pedir, dibujo, indice, vista, orilla, pantalla, ocupado, poner, conCasas, sobreFoto])
   // El dibujo anterior se quita cuando el nuevo ya se ve, para que no parpadee.
   return pedir ? trazados.filter((t) => t.mundo === dibujo?.mundo).map((t, n) => <image key={t.archivo} href={t.archivo} x={t.x} y={t.y} width={t.ancho} height={t.alto} preserveAspectRatio="none" data-vias onLoad={() => { if (n && vigentes.current.at(-1) === t) poner([t]) }} />) : []
 }
@@ -76,10 +84,10 @@ export function useBase(dibujo: Dibujo | null, vista: Vista, { inicial = {}, enc
   const indice = useArchivo<Indice>(fondo !== 'nada' || calles || encima.length ? INDICE : null), nombres = useArchivo<Lugar[]>(lugares ? '/geo/lugares.json' : null)
 
   const { k } = quieta, unidad = ANCHO / k / pantalla
-  const puntos = useMemo<Letrero[]>(() => (dibujo && nombres ? nombres.map(([nombre, lon, lat, clase]) => { const [x, y] = dibujo.punto(lon, lat); return { nombre, x, y, clase } }).sort((a, b) => LETREROS[a.clase]!.orden - LETREROS[b.clase]!.orden) : []), [dibujo, nombres])
+  const puntos = useMemo<Letrero[]>(() => (dibujo && nombres ? letrerosDe(dibujo, nombres) : []), [dibujo, nombres])
   /** Donde van los nombres de lugares, para que el de una calle no los tape. */
   const ocupado = useCallback((v: Caja) => (lugares ? acomodar(puntos, z, v, unidad).map((l): Caja => { const t = LETREROS[l.clase]!; return [l.x - 8 * unidad, l.y - t.tamano * 0.7 * unidad, l.x + (l.nombre.length * t.tamano * 0.56 + 12) * unidad, l.y + t.tamano * 0.7 * unidad] }) : []), [lugares, puntos, z, unidad])
-  const vias = useVias(calles && deCalle, dibujo, indice, quieta, orilla, pantalla, ocupado, esPlano), hayVias = vias.length > 0
+  const vias = useVias(calles && deCalle, dibujo, indice, quieta, orilla, pantalla, ocupado, esPlano, fondo === 'imagen'), hayVias = vias.length > 0
   const imagenes = useMemo(() => {
     const ventana = seVe(quieta, orilla, 0.2)
     const de = (capa: string, nitidez?: number) => (indice && dibujo ? cuadros(indice, capa, dibujo.mundo, k, ventana, dibujo.tesela, nitidez) : [])

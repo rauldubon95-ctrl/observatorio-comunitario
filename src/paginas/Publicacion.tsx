@@ -1,8 +1,11 @@
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Compartir } from '../componentes/Compartir.tsx'
+import { MapaEnGrande, MapaLugar, PieMapa, usePais, type Sitio } from '../componentes/MapaLugar.tsx'
 import { TablaTerritorio } from '../componentes/Territorio.tsx'
 import { Aviso, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
 import { NIVELES } from '../lib/capas.ts'
+import { colorDeTema } from '../lib/fondos.ts'
 import { consultar } from '../lib/publico.ts'
 import { nombreZona, territorio } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Indicador, type Nivel, type Publicacion as Tipo } from '../lib/tipos.ts'
@@ -35,6 +38,20 @@ const Pie = ({ codigo, texto }: { codigo: string; texto: string }) => <>
   <p className="mt-8 text-sm text-suave">Código {codigo}. ¿Hay un error o algo que identifica a una persona? <Link to={`/solicitud?codigo=${codigo}`}>Pida que se corrija o se retire</Link>.</p>
 </>
 
+/** Dónde queda la noticia, para acercarse y ver la zona. */
+function EnElMapa({ c }: { c: CasoPrensa }) {
+  const pais = usePais(), [grande, setGrande] = useState(false)
+  const sitio = useMemo<Sitio>(() => ({ codigo: c.codigo, titulo: c.lugar || nombreZona(c.territorio), territorio: c.territorio, color: colorDeTema(c.categoria), ...(c.lon !== null && c.lat !== null && { punto: { lon: c.lon, lat: c.lat } }) }), [c])
+  return (
+    <section aria-labelledby="donde">
+      <h2 id="donde" className="mt-10 border-b-2 border-tinta pb-2">Dónde queda</h2>
+      <div className="mt-3 h-[min(60svh,26rem)] bg-anil-0">{pais && <MapaLugar pais={pais} sitio={sitio} ampliar={() => setGrande(true)} className="size-full" />}</div>
+      <div className="mt-3"><PieMapa sitio={sitio} /></div>
+      {pais && grande && <MapaEnGrande pais={pais} sitio={sitio} cerrar={() => setGrande(false)} />}
+    </section>
+  )
+}
+
 function DePrensa({ codigo }: { codigo: string }) {
   const { datos, error } = useCarga(async () => {
     const [casos, categorias] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias')])
@@ -52,6 +69,7 @@ function DePrensa({ codigo }: { codigo: string }) {
           <h1 className="mt-4">{datos.categoria}</h1>
           <p className="mt-2 text-suave">{c.lugar && `${c.lugar}. `}{nombreZona(c.territorio)}.{c.hogares !== 'no_se' && ` ${HOGARES[c.hogares]}.`}{c.gestion !== 'sin_gestion' && ` ${GESTION[c.gestion]}.`}</p>
           <p className="texto mt-5 text-lg">{c.resumen}</p>
+          <EnElMapa c={c} />
           <h2 className="mt-10 border-b-2 border-tinta pb-2">De dónde sale</h2>
           <p className="mt-3"><a href={c.enlace} rel="noreferrer" className="font-semibold">{c.titulo}</a></p>
           <p className="text-sm text-suave">{c.medio}, {fechaCorta(c.publicado)}. Consultado el {fechaCorta(c.consultado)}.</p>

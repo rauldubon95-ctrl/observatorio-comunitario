@@ -20,13 +20,13 @@ Obras de terceros
   VI de Vivienda 2024, simplificada.
 - Ríos, lagos y embalses (public/geo/agua.json y datos/cuerpos-agua.csv): © colaboradores de OpenStreetMap,
   bajo la Open Database License 1.0. https://www.openstreetmap.org/copyright
-- Imagen de satélite (public/teselas/imagen): contiene datos Copernicus Sentinel-2 modificados, 2025-2026.
+- Imagen de satélite (public/teselas/imagen): contiene datos Copernicus Sentinel-2 modificados, de noviembre y diciembre de 2026.
 - Tipo de suelo (public/teselas/suelo y datos/capas/satelite.csv): © Proyecto ESA WorldCover 2021, con datos Copernicus
   Sentinel modificados (2021), procesados por el consorcio ESA WorldCover. CC BY 4.0. https://esa-worldcover.org
 - Terreno (public/teselas/terreno): relieve calculado con el modelo de elevación Copernicus GLO-30,
   © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, cedido por la Unión Europea y la ESA dentro de
   Copernicus; tipo de suelo de ESA WorldCover 2021 (CC BY 4.0), y ríos © colaboradores de OpenStreetMap (ODbL 1.0).
-- Calles, caminos y nombres de lugares (public/teselas/calles, public/teselas/vias y public/geo/lugares.json): © colaboradores de
+- Calles, caminos, casas, lugares públicos y nombres (public/teselas/plano, llano, calles, vias y casas, y public/geo/lugares.json): © colaboradores de
   OpenStreetMap, diciembre de 2026, bajo la Open Database License 1.0. Calles y poblados, en la versión que publica
   Humanitarian OpenStreetMap Team en data.humdata.org. https://www.openstreetmap.org/copyright
 - Árboles perdidos (public/teselas/bosque y datos/capas/satelite.csv): Hansen, M. C. y otros (2013), «High-Resolution Global
