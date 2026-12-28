@@ -44,7 +44,7 @@ URL_BASE='postgresql://...' npm run capas
    | `LLAVE` | La misma orden, otra vez: debe ser distinta |
 
    Guarde `PIMIENTA` y `LLAVE` en un gestor de contraseñas. **Si se pierden, todo el personal deberá crear otra vez su contraseña y su segundo factor.**
-4. El responsable de los datos está escrito en `src/paginas/Textos.tsx`, en el aviso de privacidad. Si usted instala una copia, ponga ahí a quien responde en su caso.
+4. Quien responde por los datos sale de `sitio.json` y se ve en el aviso de privacidad. Si usted instala una copia, [cámbielo antes de publicar](replicar.md#2-ponga-sus-datos-en-sitiojson) y revise el texto del aviso, en `src/paginas/Textos.tsx`.
 5. Deje apagados los registros (*Workers Logs*): guardarían la dirección IP de cada visita.
 
 ## 3. Su cuenta de plataforma
@@ -78,9 +78,15 @@ Devuelve un código que dura un día y sirve una vez. En el sitio, abra **Organi
 - **Perdió el teléfono del segundo factor.** Compruebe primero quién es. Luego: `select privado.codigo_de_acceso('persona@correo.org', true);`
 - **Quien recolecta olvidó su clave.** Déle de baja y entréguele otra invitación. Lo ya enviado no se pierde.
 
-## 5. Proteger este repositorio
+## 5. Proteger el repositorio
 
-En **Settings → Rules → Rulesets**, cree una regla para `main`: exigir *pull request* y que pasen `calidad`, `base-y-recorrido` y `secretos`. En **Settings → Advanced Security**, active *Private vulnerability reporting*, *Secret scanning* y *Push protection*.
+Que el código sea público no lo pone en riesgo: cualquiera puede leerlo, pero solo cambia quien usted autorice. Lo que hay que cuidar es su cuenta y estas opciones, que se activan una vez en GitHub:
+
+- [ ] **Segundo factor** en su cuenta de GitHub, y también en las de Cloudflare y Neon. Quien entre a una de las tres controla el sitio.
+- [ ] **Settings → Rules → Rulesets → New branch ruleset**, para `main`: active *Require a pull request before merging*, *Require status checks to pass* (`calidad`, `base-y-recorrido` y `secretos`) y *Block force pushes*. Si el sitio se publica desde otra rama, agréguela también.
+- [ ] **Settings → Advanced Security**: *Private vulnerability reporting*, *Secret scanning* y *Push protection*.
+- [ ] **Settings → Collaborators**: solo quienes hacen falta.
+- [ ] En Cloudflare, publique solo desde la rama protegida y deje apagadas las vistas previas de otras ramas.
 
 ## Antes de recibir datos reales
 

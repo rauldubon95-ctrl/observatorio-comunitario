@@ -12,9 +12,10 @@ const TEMAS = {
   riesgos: 'EJEMPLO. El talud cede con las lluvias y hay viviendas cerca del borde.',
   educacion: 'EJEMPLO. Dos aulas tienen el techo dañado y se dan clases en el corredor.',
 }
-const territorios = JSON.parse(readFileSync('src/datos/territorio-sv.json', 'utf8')).filter((t) => t[2] === 3).map((t) => t[0])
+const territorios = JSON.parse(readFileSync('src/datos/territorio.json', 'utf8')).filter((t) => t[2] === 3).map((t) => t[0])
 const azar = (l) => l[Math.floor(Math.random() * l.length)]
-const focos = ['SV-SV', 'SV-SO', 'SV-SA', 'SV-CU', 'SV-US'].map((d) => territorios.filter((t) => t.startsWith(`${d}-`)))
+// Más en cinco departamentos que en el resto, para que el mapa muestre diferencias.
+const focos = [...new Set(territorios.map((t) => t.split('-').slice(0, 2).join('-')))].slice(0, 5).map((d) => territorios.filter((t) => t.startsWith(`${d}-`)))
 await db.query('begin')
 await db.query(`delete from privado.organizaciones where nombre = 'Organización de ejemplo'`)
 const o = (await db.query(`insert into privado.organizaciones (nombre, tipo, correo) values ('Organización de ejemplo', 'ong', 'ejemplo@ejemplo.org') returning id`)).rows[0].id

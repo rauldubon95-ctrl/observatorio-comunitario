@@ -10,6 +10,7 @@ import { ajustar, TOPE, topeDe, useAcercar } from './acercar.ts'
 import { anotar, Capas, useBase, type Eleccion } from './Base.tsx'
 import { Botones, Camino, lugarDe, Pista, useFoco } from './ControlesMapa.tsx'
 import { ResumenTerritorio } from './Territorio.tsx'
+import { PAIS } from '../sitio.ts'
 
 const CORTES = [0, 1, 3, 10, 30]
 export const RANGOS = ['0', '1 a 2', '3 a 9', '10 a 29', '30 o más']
@@ -38,7 +39,7 @@ const SIN_CASOS = new Map<string, number>()
 
 /** Mapa propio: no pide imágenes a terceros, así nadie más sabe qué zona se está mirando. */
 export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, elegido, elegir, escala, capa, datos, rios, escuelas, dibujado, inicial, sinColor = false, capas, encima = NADA, ramsar, protegidas, terminales, puntos: lugares, punto = '', elegirPunto, familias, vineta, amplio, llevar }: Props) {
-  const topo = useArchivo<Topo>('/geo/sv.json'), aguas = useArchivo<Agua>('/geo/agua.json'), contornos = useContornos(!!ramsar || !!protegidas)
+  const topo = useArchivo<Topo>('/geo/territorio.json'), aguas = useArchivo<Agua>('/geo/agua.json'), contornos = useContornos(!!ramsar || !!protegidas)
   const [sobre, setSobre] = useState<Sobre>()
   const marco = useRef<HTMLDivElement>(null)
   const conDedo = useRef(false)
@@ -80,7 +81,7 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
   const velo = useMemo(() => {
     if (!dibujo || fondo === 'nada' || !(departamento || (foco && fuerza === 'nada'))) return null
     const dentro = fuerza === 'nada' && foco ? foco : departamento
-    return <path d={`${dibujo.fondo || dibujo.silueta('SV')!.d}${dibujo.silueta(dentro)?.d ?? ''}`} fill="#ffffff" fillOpacity={fondo === 'plano' ? 0.3 : 0.55} fillRule="evenodd" />
+    return <path d={`${dibujo.fondo || dibujo.silueta(PAIS.codigo)!.d}${dibujo.silueta(dentro)?.d ?? ''}`} fill="#ffffff" fillOpacity={fondo === 'plano' ? 0.3 : 0.55} fillRule="evenodd" />
   }, [dibujo, fondo, fuerza, foco, departamento])
 
   const lineas = useMemo(() => {
@@ -154,7 +155,7 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
   const i = fuerza === 'nada' ? undefined : capa?.indicador
   const leyenda = capa && i ? rangos(capa.cortes, capa.maximo, i.decimales) : RANGOS
   const faltan = i && capa ? dibujo.zonas.some((z) => !capa.valores.has(z.codigo)) : false
-  const donde = departamento ? territorio(departamento)!.nombre : 'El Salvador'
+  const donde = departamento ? territorio(departamento)!.nombre : PAIS.nombre
   const creditos = [...(fondo === 'nada' ? [] : [fondo]), ...encima, ...(base.calles || base.lugares ? ['calles' as const] : [])]
 
   return (

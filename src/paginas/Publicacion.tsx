@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Compartir } from '../componentes/Compartir.tsx'
-import { MapaEnGrande, MapaLugar, PieMapa, usePais, type Sitio } from '../componentes/MapaLugar.tsx'
+import { MapaEnGrande, MapaLugar, PieMapa, usePais, type Sitio, type Viendo } from '../componentes/MapaLugar.tsx'
 import { TablaTerritorio } from '../componentes/Territorio.tsx'
 import { Aviso, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
 import { NIVELES } from '../lib/capas.ts'
@@ -9,6 +9,7 @@ import { colorDeTema } from '../lib/fondos.ts'
 import { consultar } from '../lib/publico.ts'
 import { nombreZona, territorio } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Indicador, type Nivel, type Publicacion as Tipo } from '../lib/tipos.ts'
+import { SITIO } from '../sitio.ts'
 
 type Gestion = { institucion: string; fecha: string; resultado: string; nota: string }
 
@@ -34,20 +35,20 @@ function Contexto({ codigo }: { codigo: string }) {
 }
 
 const Pie = ({ codigo, texto }: { codigo: string; texto: string }) => <>
-  <div className="mt-8"><Compartir que="este caso" texto={`${texto} En el Observatorio Comunitario.`} camino={`/publicacion/${codigo}`} /></div>
+  <div className="mt-8"><Compartir que="este caso" texto={`${texto} En el ${SITIO.nombre}.`} camino={`/publicacion/${codigo}`} /></div>
   <p className="mt-8 text-sm text-suave">Código {codigo}. ¿Hay un error o algo que identifica a una persona? <Link to={`/solicitud?codigo=${codigo}`}>Pida que se corrija o se retire</Link>.</p>
 </>
 
 /** Dónde queda la noticia, para acercarse y ver la zona. */
 function EnElMapa({ c }: { c: CasoPrensa }) {
-  const pais = usePais(), [grande, setGrande] = useState(false)
+  const pais = usePais(), [grande, setGrande] = useState<Viendo>()
   const sitio = useMemo<Sitio>(() => ({ codigo: c.codigo, titulo: c.lugar || nombreZona(c.territorio), territorio: c.territorio, color: colorDeTema(c.categoria), ...(c.lon !== null && c.lat !== null && { punto: { lon: c.lon, lat: c.lat } }) }), [c])
   return (
     <section aria-labelledby="donde">
       <h2 id="donde" className="mt-10 border-b-2 border-tinta pb-2">Dónde queda</h2>
-      <div className="mt-3 h-[min(60svh,26rem)] bg-anil-0">{pais && <MapaLugar pais={pais} sitio={sitio} ampliar={() => setGrande(true)} className="size-full" />}</div>
+      <div className="mt-3 h-[min(60svh,26rem)] bg-anil-0">{pais && <MapaLugar pais={pais} sitio={sitio} ampliar={setGrande} className="size-full" />}</div>
       <div className="mt-3"><PieMapa sitio={sitio} /></div>
-      {pais && grande && <MapaEnGrande pais={pais} sitio={sitio} cerrar={() => setGrande(false)} />}
+      {pais && grande && <MapaEnGrande pais={pais} sitio={sitio} viendo={grande} cerrar={() => setGrande(undefined)} />}
     </section>
   )
 }

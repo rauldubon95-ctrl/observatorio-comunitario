@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ALTO, ANCHO, type Caja } from '../lib/dibujo.ts'
+import { PAIS } from '../sitio.ts'
 
 export type Vista = { k: number; x: number; y: number }
 export const TODO: Vista = { k: 1, x: 0, y: 0 }
 /** Cuántos metros mide de ancho el país entero dibujado en el cuadro, y cuántos se ven al acercarse todo lo posible: unas tres cuadras. */
-const METROS_DEL_MUNDO = 40_075_017 * Math.cos((13.7 * Math.PI) / 180), LO_MAS_CERCA = 300
+const METROS_DEL_MUNDO = 40_075_017 * Math.cos((PAIS.latitud * Math.PI) / 180), LO_MAS_CERCA = 300
 /** El ancho de lo que se ve, en metros. «mundo» es el ancho del planeta en la escala del mapa. */
 export const metros = (mundo: number, k: number) => (ANCHO / k / mundo) * METROS_DEL_MUNDO
 /** Hasta dónde acerca el mapa. Un departamento ya empieza más cerca que el país, así que su tope es menor: los dos llegan a la misma calle. */

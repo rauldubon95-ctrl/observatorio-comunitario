@@ -4,9 +4,10 @@ import { hijos, ruta, TERRITORIOS } from '../lib/territorio.ts'
 import type { Muestra } from '../lib/fondos.ts'
 import type { Nivel } from '../lib/tipos.ts'
 import { Campo, Opciones } from './ui.tsx'
+import { PAIS } from '../sitio.ts'
 
 export const ElegirDepartamento = ({ valor, cambiar, etiqueta = 'Departamento' }: { valor: string; cambiar: (d: string) => void; etiqueta?: string }) => (
-  <Campo etiqueta={etiqueta}>{(p) => <select {...p} value={valor} onChange={(e) => cambiar(e.target.value)}><option value="">Todo El Salvador</option>{hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select>}</Campo>
+  <Campo etiqueta={etiqueta}>{(p) => <select {...p} value={valor} onChange={(e) => cambiar(e.target.value)}><option value="">Todo {PAIS.nombre}</option>{hijos(PAIS.codigo).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select>}</Campo>
 )
 /** Con qué división se mira el país. */
 export const ElegirNivel = ({ nombre, valor, cambiar }: { nombre: string; valor: Nivel; cambiar: (n: Nivel) => void }) => (

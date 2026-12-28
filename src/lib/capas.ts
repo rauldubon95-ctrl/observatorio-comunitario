@@ -1,6 +1,7 @@
 import { consultar } from './publico.ts'
 import { territorio } from './territorio.ts'
 import type { Indicador, Nivel } from './tipos.ts'
+import { PAIS } from '../sitio.ts'
 
 export type Valores = Map<string, number>
 /** Los valores son de todo el país. Los cortes y el máximo, de lo que se ve: al acercarse a un departamento, los colores comparan solo sus distritos. */
@@ -20,7 +21,7 @@ export const grupo = (n: number, desde: number[]) => Math.max(0, desde.findLastI
 
 const formatos = new Map<number, Intl.NumberFormat>()
 export function numero(n: number, decimales = 0): string {
-  if (!formatos.has(decimales)) formatos.set(decimales, new Intl.NumberFormat('es-SV', { minimumFractionDigits: 0, maximumFractionDigits: decimales }))
+  if (!formatos.has(decimales)) formatos.set(decimales, new Intl.NumberFormat(PAIS.idioma, { minimumFractionDigits: 0, maximumFractionDigits: decimales }))
   return formatos.get(decimales)!.format(n)
 }
 export const conUnidad = (n: number, i: Pick<Indicador, 'unidad' | 'decimales'>) => `${numero(n, i.decimales)}${i.unidad.startsWith('%') ? '' : ' '}${i.unidad}`

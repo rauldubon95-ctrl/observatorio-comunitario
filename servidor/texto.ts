@@ -7,11 +7,11 @@ import { donde, fechaHecho, loQueDice, ocurrioEn, RESPALDO, victimas } from '../
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../src/lib/territorio.ts'
 import { leerHechos, leerInternet, leerTransporte } from '../src/lib/resumen.ts'
 import { HOGARES, type Ambiental, type CasoPrensa, type Categoria, type Estudio, type FuenteHistorica, type Hecho, type Indicador, type Publicacion } from '../src/lib/tipos.ts'
+import { PAIS, SITIO } from '../src/sitio.ts'
 import { CABECERAS_PAGINA } from './cabeceras.ts'
 
 type Mapa = { indicadores: string[]; valores: Record<string, (number | null)[]> }
 export type Lector = <T>(funcion: string) => Promise<T>
-const CODIGO = 'https://github.com/rauldubon95-ctrl/observatorio-comunitario'
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 /** Escribe un texto cualquiera sin que pueda convertirse en código de la página. */
@@ -23,11 +23,11 @@ const tabla = (titulos: string[], filas: string[][]) => `<table><thead><tr>${tit
 const NIVEL = ['País', 'Departamento', 'Municipio', 'Distrito']
 
 function pagina(origen: string, camino: string, titulo: string, resumen: string, cuerpo: string): string {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(titulo)} | Observatorio Comunitario</title>
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(titulo)} | ${e(SITIO.nombre)}</title>
 <meta name="description" content="${e(resumen)}"><link rel="canonical" href="${e(origen + camino)}"><link rel="stylesheet" href="/texto.css"><link rel="icon" href="/icono.svg" type="image/svg+xml"></head><body>
-<header><p><a href="/texto">Observatorio Comunitario</a>. Versión en texto. <a href="/">Ir al mapa</a></p><nav aria-label="Principal"><a href="/texto/datos">Datos y fuentes</a> <a href="/texto/casos">Casos</a> <a href="/texto/ambiente">Ambiente</a> <a href="/texto/internet">Internet</a> <a href="/texto/transporte">Transporte</a> <a href="/texto/historia">Historia</a></nav></header>
+<header><p><a href="/texto">${e(SITIO.nombre)}</a>. Versión en texto. <a href="/">Ir al mapa</a></p><nav aria-label="Principal"><a href="/texto/datos">Datos y fuentes</a> <a href="/texto/casos">Casos</a> <a href="/texto/ambiente">Ambiente</a> <a href="/texto/internet">Internet</a> <a href="/texto/transporte">Transporte</a> <a href="/texto/historia">Historia</a></nav></header>
 <main><h1>${e(titulo)}</h1><p>${e(resumen)}</p>${cuerpo}</main>
-<footer><p>Al citar, nombre la fuente de cada dato y al Observatorio Comunitario, de José Raúl Dubón Huezo, con la dirección de esta página. Programa libre, AGPL-3.0: ${enlace(CODIGO, 'ver el código')}.</p></footer></body></html>`
+<footer><p>Al citar, nombre la fuente de cada dato y al ${e(SITIO.nombre)}, de ${e(SITIO.dirige.nombre)}, con la dirección de esta página. Programa libre, AGPL-3.0: ${enlace(SITIO.codigo, 'ver el código')}.</p></footer></body></html>`
 }
 
 const caso = (c: CasoPrensa, temas: Map<string, string>) => `${e(c.publicado)}. <strong>${e(temas.get(c.categoria) ?? c.categoria)}</strong>. ${e([c.lugar, nombreZona(c.territorio)].filter(Boolean).join('. '))}. ${e(c.resumen)} Fuente: ${enlace(c.enlace, `${c.medio}, «${c.titulo}»`)}.`
@@ -41,16 +41,16 @@ const enZona = (zona: string) => (c: { territorio: string }) => c.territorio ===
 const INTERNET = ['internet', 'uso_internet', 'computadora', 'sin_conexion']
 function cuadro(datos: DatosMapa, nivel: 1 | 2 | 3, codigos: string[]): string {
   const columnas = codigos.flatMap((c) => datos.indicadores.filter((i) => i.codigo === c))
-  return tabla([NIVEL[nivel]!, ...columnas.map((i) => `${i.nombre} (${i.periodo})`)], TERRITORIOS.filter((t) => t.nivel === nivel).map((t) => [enlace(`/texto/${t.codigo}`, nivel === 1 ? t.nombre : nombreZona(t.codigo)), ...columnas.map((i) => { const v = datos.en(i.codigo, t.codigo); return v === undefined ? 'Sin dato' : e(v.toLocaleString('es-SV', { maximumFractionDigits: i.decimales })) })]))
+  return tabla([NIVEL[nivel]!, ...columnas.map((i) => `${i.nombre} (${i.periodo})`)], TERRITORIOS.filter((t) => t.nivel === nivel).map((t) => [enlace(`/texto/${t.codigo}`, nivel === 1 ? t.nombre : nombreZona(t.codigo)), ...columnas.map((i) => { const v = datos.en(i.codigo, t.codigo); return v === undefined ? 'Sin dato' : e(v.toLocaleString(PAIS.idioma, { maximumFractionDigits: i.decimales })) })]))
 }
 /** Devuelve la página pedida o null si no existe. */
 export async function escribir(origen: string, camino: string, leer: Lector): Promise<string | null> {
   if (camino === '/texto') {
     const [mapa, casos, historia, ambientales] = await Promise.all([leer<Mapa>('datos_mapa'), leer<CasoPrensa[]>('casos_prensa'), leer<{ hechos: Hecho[] }>('historia'), leer<Ambiental[]>('ambiente')])
-    return pagina(origen, camino, 'Datos y problemas comunitarios de El Salvador', 'Registro de problemas comunitarios, datos oficiales e historia por distrito, municipio y departamento.',
+    return pagina(origen, camino, `Datos y problemas comunitarios de ${PAIS.nombre}`, 'Registro de problemas comunitarios, datos oficiales e historia por distrito, municipio y departamento.',
       `<p>Hay ${mapa.indicadores.length} datos por territorio, ${casos.length} casos tomados de la prensa, ${ambientales.length} casos ambientales y ${historia.hechos.length} hechos del conflicto armado. No se publica quién reporta ni el lugar exacto de los reportes.</p>
 <h2>Páginas</h2>${lista([`${enlace('/texto/datos', 'Datos y fuentes')}: qué mide cada dato, de qué año es y de dónde sale.`, `${enlace('/texto/casos', 'Casos')}: problemas comunitarios publicados, con su fuente.`, `${enlace('/texto/ambiente', 'Ambiente')}: casos ambientales registrados, con su fuente y los estudios que los tratan.`, `${enlace('/texto/internet', 'Internet')}: qué tan parejo es el acceso, por departamento y distrito.`, `${enlace('/texto/transporte', 'Transporte')}: rutas, flota de autobuses y siniestros viales.`, `${enlace('/texto/historia', 'Historia')}: masacres del conflicto armado, con lo que dice cada fuente.`])}
-<h2>Territorios</h2>${hijos('SV').map((d) => `<h3>${enlace(`/texto/${d.codigo}`, d.nombre)}</h3>${lista(hijos(d.codigo).map((m) => `${enlace(`/texto/${m.codigo}`, m.nombre)}: ${hijos(m.codigo).map((x) => enlace(`/texto/${x.codigo}`, x.nombre)).join(', ')}.`))}`).join('')}`)
+<h2>Territorios</h2>${hijos(PAIS.codigo).map((d) => `<h3>${enlace(`/texto/${d.codigo}`, d.nombre)}</h3>${lista(hijos(d.codigo).map((m) => `${enlace(`/texto/${m.codigo}`, m.nombre)}: ${hijos(m.codigo).map((x) => enlace(`/texto/${x.codigo}`, x.nombre)).join(', ')}.`))}`).join('')}`)
   }
   if (camino === '/texto/datos') {
     const indicadores = await leer<Indicador[]>('indicadores'), fuentes = [...new Map(indicadores.map((i) => [i.fuente, i])).values()]
@@ -65,17 +65,17 @@ export async function escribir(origen: string, camino: string, leer: Lector): Pr
   }
   if (camino === '/texto/ambiente') {
     const [casos, estudios] = await Promise.all([leer<Ambiental[]>('ambiente'), leer<Estudio[]>('estudios')]), generales = estudios.filter((x) => !x.casos.length)
-    return pagina(origen, camino, 'Casos ambientales', 'Problemas ambientales de El Salvador que registran organizaciones, prensa e instituciones, con lo que dice cada fuente.',
+    return pagina(origen, camino, 'Casos ambientales', `Problemas ambientales de ${PAIS.nombre} que registran organizaciones, prensa e instituciones, con lo que dice cada fuente.`,
       `<p>El registro no está completo. Que un lugar tenga más casos significa que hay más denuncias publicadas, no que tenga más daño. Los resúmenes dicen lo que afirma cada fuente.</p><h2>Casos: ${casos.length}</h2>${lista(casos.map((c) => ambiental(c, estudios)))}<h2>Estudios sobre todo el país: ${generales.length}</h2>${lista(generales.map(estudio))}<p>Los estudios se buscaron en OpenAlex y se resumieron con palabras propias. No siempre coinciden entre sí ni con las denuncias.</p>`)
   }
   if (camino === '/texto/internet') {
     const [indicadores, todo] = await Promise.all([leer<Indicador[]>('indicadores'), leer<Mapa>('datos_mapa')]), datos = armarDatos(indicadores, todo), brecha = leerInternet(datos)
-    return pagina(origen, camino, 'Acceso a internet', 'Qué tan parejo es el internet en los hogares de El Salvador, por departamento y distrito, según el censo de 2024.',
+    return pagina(origen, camino, 'Acceso a internet', `Qué tan parejo es el internet en los hogares de ${PAIS.nombre}, por departamento y distrito, según el censo de 2024.`,
       `${brecha ? lista(brecha.frases.map(e)) : '<p>Sin dato.</p>'}<p>El censo no preguntó la velocidad, el precio ni si alcanza el saldo.</p><h2>Por departamento</h2>${cuadro(datos, 1, INTERNET)}<h2>Por distrito</h2>${cuadro(datos, 3, INTERNET)}`)
   }
   if (camino === '/texto/transporte') {
     const [indicadores, todo] = await Promise.all([leer<Indicador[]>('indicadores'), leer<Mapa>('datos_mapa')]), datos = armarDatos(indicadores, todo)
-    return pagina(origen, camino, 'Transporte colectivo', 'Rutas, flota de autobuses y microbuses, y siniestros viales de El Salvador, con datos del Viceministerio de Transporte.',
+    return pagina(origen, camino, 'Transporte colectivo', `Rutas, flota de autobuses y microbuses, y siniestros viales de ${PAIS.nombre}, con datos del Viceministerio de Transporte.`,
       `${lista(leerTransporte(datos, '').map(e))}<p>La flota solo se publica por departamento (2020) y, por distrito, en 14 del área metropolitana de San Salvador (2019). Donde falta dice «sin dato»: no se estima.</p>
 <h2>Por departamento</h2>${cuadro(datos, 1, ['flota_autobuses', 'flota_microbuses', 'flota', 'flota_tasa', 'rutas_bus', 'viales_fallecidos'])}<h2>Por municipio</h2>${cuadro(datos, 2, ['rutas_autobus', 'rutas_microbus', 'rutas_bus', 'viales_fallecidos'])}<h2>Por distrito</h2>${cuadro(datos, 3, ['rutas_autobus', 'rutas_microbus', 'rutas_bus', 'flota_local', 'viales_fallecidos'])}`)
   }
@@ -92,15 +92,15 @@ export async function escribir(origen: string, camino: string, leer: Lector): Pr
   const temas = temasDe(categorias), aqui = enZona(t.codigo), propios = [...casos.filter(aqui).map((c) => caso(c, temas)), ...reportes.filter(aqui).map((p) => reporte(p, temas))], ocurridos = hechos.filter((h) => ocurrioEn(h, t.codigo))
   const valores = mapa.valores[t.codigo] ?? [], columna = new Map(mapa.indicadores.map((c, n) => [c, n]))
   const filas = indicadores.filter((i) => (i.niveles as number[]).includes(t.nivel)).map((i) => { const v = valores[columna.get(i.codigo) ?? -1]; return [e(i.tema), e(i.nombre), typeof v === 'number' ? e(conUnidad(v, i)) : 'Sin dato', e(i.periodo), e(i.fuente)] })
-  return pagina(origen, camino, t.nombre, `${NIVEL[t.nivel]} de El Salvador${t.nivel > 1 ? `, en ${ruta(t.codigo).slice(1, -1).reverse().map((x) => x.nombre).join(', ')}` : ''}: datos oficiales, casos e historia.`,
+  return pagina(origen, camino, t.nombre, `${NIVEL[t.nivel]} de ${PAIS.nombre}${t.nivel > 1 ? `, en ${ruta(t.codigo).slice(1, -1).reverse().map((x) => x.nombre).join(', ')}` : ''}: datos oficiales, casos e historia.`,
     `${t.nivel > 1 ? `<p>Pertenece a ${enlace(`/texto/${t.padre}`, territorio(t.padre!)!.nombre)}.</p>` : ''}${hijos(t.codigo).length ? `<h2>${t.nivel === 1 ? 'Municipios' : 'Distritos'}</h2>${lista(hijos(t.codigo).map((h) => enlace(`/texto/${h.codigo}`, h.nombre)))}` : ''}
 <h2>Datos</h2>${tabla(['Tema', 'Dato', 'Valor', 'Año', 'Fuente'], filas)}<p>${enlace('/texto/datos', 'Qué mide cada dato y sus límites')}.</p>
 <h2>Casos: ${propios.length}</h2>${lista(propios)}<h2>Casos ambientales: ${ambientales.length}</h2>${lista(ambientales.map((c) => ambiental(c, estudios)))}<h2>Hechos del conflicto armado: ${ocurridos.length}</h2>${lista(ocurridos.map((h) => hecho(h, fuentes)))}`)
 }
 
-export const presentacion = (origen: string) => `# Observatorio Comunitario
+export const presentacion = (origen: string) => `# ${SITIO.nombre}
 
-> Problemas comunitarios, datos oficiales e historia de El Salvador por distrito, municipio y departamento. En español. Dirige José Raúl Dubón Huezo, sociólogo.
+> Problemas comunitarios, datos oficiales e historia de ${PAIS.nombre} por distrito, municipio y departamento. En español. Dirige ${SITIO.dirige.nombre}, ${SITIO.dirige.oficio}.
 
 Los programas de IA pueden leer y citar este contenido. Al citar, nombre la fuente de cada dato y la dirección de la página. No publica quién reporta ni lugares exactos.
 
@@ -118,7 +118,7 @@ Los programas de IA pueden leer y citar este contenido. Al citar, nombre la fuen
 
 Cada territorio tiene una página: \`${origen}/texto/CODIGO\`. Ejemplos:
 
-${['SV-MO', 'SV-MO-NORTE', 'SV-MO-NORTE-PERQUIN'].map((c) => `- [${NIVEL[territorio(c)!.nivel]} ${territorio(c)!.nombre}](${origen}/texto/${c})`).join('\n')}
+${PAIS.ejemplos.map((c) => `- [${NIVEL[territorio(c)!.nivel]} ${territorio(c)!.nombre}](${origen}/texto/${c})`).join('\n')}
 
 ## Cómo leerlo
 

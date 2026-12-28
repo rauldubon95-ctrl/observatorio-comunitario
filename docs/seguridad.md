@@ -28,7 +28,7 @@
 | Abuso interno | Bitácora que no se puede editar; dos personas para temas sensibles | `bitacora`, `aprobar_reporte` |
 | Leer datos de otra organización | Cada función comprueba la pertenencia | `permisos.test.ts` |
 | Inyección SQL | Todo valor viaja como parámetro. La puerta arma llamadas solo con nombres del catálogo | `puerta.llamar` |
-| Código ajeno en la página | Política de contenido estricta; React escapa el texto; `dangerouslySetInnerHTML` está prohibido | `vite.config.ts` |
+| Código ajeno en la página | Política de contenido estricta; React escapa el texto; `dangerouslySetInnerHTML` está prohibido | `cabeceras.ts`, `eslint.config.js` |
 | Envíos masivos | Límite por dirección (600 peticiones por minuto) y por cuenta: 30 reportes por hora, 10 códigos por hora, 100 invitaciones por día. El formulario público admite 40 solicitudes y 100 ofrecimientos de ayuda por día, por separado | `wrangler.jsonc`, `limitar` |
 | Adivinar invitaciones | Códigos de 100 bits, un solo uso, vencen, y solo se guarda su huella | `crear_invitacion` |
 | Sacar el correo del personal | Lo pone cada persona al crear su cuenta. Ninguna función del sitio lo devuelve, ni a la plataforma: solo a su dueño, al activar el segundo factor. Quien administra la base sí puede verlo | `permisos.test.ts` |
@@ -37,6 +37,9 @@
 | Llenar o falsear las métricas | Lista cerrada de lo que se cuenta, tope por dirección y por envío. Un número inflado no afecta nada más | `se_cuenta`, `visitas.ts` |
 | Ataques disfrazados de IA | Las IA solo reciben páginas en texto con lo que ya es público. Tienen el mismo límite que cualquiera y nunca una sesión | `texto.ts` |
 | Dejar la sesión abierta y que otra persona cambie la contraseña | Pide la actual y un código nuevo del teléfono; cierra las demás sesiones | `cambiar_clave` |
+| Que otro sitio incruste o use los archivos de este | Las cabeceras lo niegan: ni marcos, ni archivos pedidos desde otra página | `cabeceras.ts` |
+| Una clave que se escapa al repositorio | No hay ninguna en el código. gitleaks revisa toda la historia y una prueba busca claves en cada archivo | `pruebas.yml`, `repositorio.test.ts` |
+| Un cambio malicioso o apurado | *Pull request*, controles automáticos y aprobación de quien dirige. Exige activar las reglas de la rama en GitHub | [Proteger el repositorio](despliegue.md#5-proteger-el-repositorio) |
 | Dependencias con fallas | `npm audit`, CodeQL y Dependabot; versiones fijas | `.github` |
 | Perder la base | Respaldo cifrado que se prueba restaurando | `respaldo.mjs` |
 

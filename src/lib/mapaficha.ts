@@ -5,6 +5,7 @@ import { cargar, INDICE, plano, type Caja, type Topo } from './dibujo.ts'
 import { acomodar, CREDITOS, cuadros, FONDOS, leyendaDe, LETREROS, type Fondo, type Indice, type Letrero, type Lugar, type Muestra } from './fondos.ts'
 import type { Lienzo } from './lienzo.ts'
 import { ruta, territorio } from './territorio.ts'
+import { PAIS } from '../sitio.ts'
 
 const TINTA = '#151c40', MAIZ = '#f4b73f', NITIDEZ = 1.7
 /** Un dato en colores, o el territorio visto desde arriba. */
@@ -99,7 +100,7 @@ export async function mapasDe(topo: Topo, datos: DatosMapa, codigo: string) {
 
   /** El país en pequeño, con el lugar marcado. */
   function ubicacion(ancho: number, alto: number) {
-    const q = plano(topo, '', 6, ancho, alto), [lienzo, c] = hoja(ancho, alto, [0, 0, ancho, alto]), departamento = ruta(codigo)[1]!.codigo, aca = q.silueta(codigo)!, [[a, b], [e, f]] = aca.caja, pais = new Path2D(q.silueta('SV')!.d)
+    const q = plano(topo, '', 6, ancho, alto), [lienzo, c] = hoja(ancho, alto, [0, 0, ancho, alto]), departamento = ruta(codigo)[1]!.codigo, aca = q.silueta(codigo)!, [[a, b], [e, f]] = aca.caja, pais = new Path2D(q.silueta(PAIS.codigo)!.d)
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, ancho, alto)
     c.fillStyle = '#e3e8f7'; c.fill(pais)
     if (nivel > 1) { c.fillStyle = '#a9b6e8'; c.fill(new Path2D(q.silueta(departamento)!.d)) }

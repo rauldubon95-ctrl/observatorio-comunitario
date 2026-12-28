@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { colorDeTema } from '../lib/fondos.ts'
 import { nombreZona } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Publicacion } from '../lib/tipos.ts'
-import { AlVerse, MapaEnGrande, MapaLugar, usePais, type Pais, type Sitio } from './MapaLugar.tsx'
+import { AlVerse, MapaEnGrande, MapaLugar, usePais, type Pais, type Sitio, type Viendo } from './MapaLugar.tsx'
 import { fechaCorta, mes } from './ui.tsx'
 
 /** Un reporte de comunidad o un caso de prensa, con lo que ambos tienen en común. */
@@ -25,13 +25,13 @@ type Forma = 'grande' | 'ancha' | 'alta' | 'chica'
 const ESPACIO: Record<Forma, string> = { grande: 'sm:col-span-2 lg:row-span-2', ancha: 'sm:col-span-2', alta: 'lg:row-span-2', chica: '' }
 const LINEAS: Record<Forma, string> = { grande: 'line-clamp-6 sm:text-lg', ancha: 'line-clamp-5', alta: 'line-clamp-8', chica: 'line-clamp-5' }
 
-function Pieza({ p, tema, forma, pais, ampliar, silueta, ver }: { p: Entrada; tema: string; forma: Forma; pais?: Pais; ampliar: (s: Sitio) => void; silueta: ReturnType<Pais['silueta']>; ver?: () => void }) {
+function Pieza({ p, tema, forma, pais, ampliar, silueta, ver }: { p: Entrada; tema: string; forma: Forma; pais?: Pais; ampliar: (s: Sitio, v: Viendo) => void; silueta: ReturnType<Pais['silueta']>; ver?: () => void }) {
   const color = colorDeTema(p.categoria), nota = p.prensa, titulo = nota?.lugar || nombreZona(p.territorio), punto = nota && nota.lon !== null && nota.lat !== null
   const sitio = useMemo<Sitio>(() => ({ codigo: p.codigo, titulo, territorio: p.territorio, color, ...(punto && { punto: { lon: nota.lon!, lat: nota.lat! } }) }), [p, titulo, color, punto, nota])
   const situacion = [p.hogares !== 'no_se' && HOGARES[p.hogares], p.gestion !== 'sin_gestion' && GESTION[p.gestion]].filter(Boolean).join('. ')
   return (
     <article className={`relative flex h-full flex-col ${forma === 'ancha' ? 'sm:flex-row' : ''}`} style={{ backgroundColor: `${color}14` }}>
-      {punto ? <AlVerse className={`relative flex shrink-0 bg-anil-0 ${forma === 'ancha' ? 'h-56 sm:h-auto sm:min-h-60 sm:w-1/2' : forma === 'grande' ? 'h-64 lg:h-auto lg:min-h-72 lg:flex-1' : 'h-56 lg:h-auto lg:min-h-56 lg:flex-1'}`}>{pais && <MapaLugar pais={pais} sitio={sitio} ampliar={() => ampliar(sitio)} className="min-w-0 flex-1" />}</AlVerse>
+      {punto ? <AlVerse className={`relative flex shrink-0 bg-anil-0 ${forma === 'ancha' ? 'h-56 sm:h-auto sm:min-h-60 sm:w-1/2' : forma === 'grande' ? 'h-64 lg:h-auto lg:min-h-72 lg:flex-1' : 'h-56 lg:h-auto lg:min-h-56 lg:flex-1'}`}>{pais && <MapaLugar pais={pais} sitio={sitio} ampliar={(v) => ampliar(sitio, v)} className="min-w-0 flex-1" />}</AlVerse>
         : <Silueta de={silueta} color={color} />}
       <div className={`relative flex min-w-0 flex-1 flex-col p-4 ${punto && forma !== 'ancha' ? 'lg:flex-none' : ''}`}>
         <p className="flex items-center gap-1.5 text-sm font-semibold"><span aria-hidden className="size-3 shrink-0 rounded-xs" style={{ backgroundColor: color }} />{tema}</p>
@@ -50,7 +50,7 @@ function Pieza({ p, tema, forma, pais, ampliar, silueta, ver }: { p: Entrada; te
 
 /** Las publicaciones como un mosaico: se ve de un vistazo de qué trata cada una y dónde queda. */
 export function Collage({ lista, temas, ver }: { lista: Entrada[]; temas: Map<string, string>; /** Lleva el mapa hasta esa noticia. */ ver: (p: Entrada) => void }) {
-  const pais = usePais(), piezas = useRef<HTMLUListElement>(null), [cuantas, setCuantas] = useState(TANDA), [enGrande, setEnGrande] = useState<Sitio>()
+  const pais = usePais(), piezas = useRef<HTMLUListElement>(null), [cuantas, setCuantas] = useState(TANDA), [enGrande, setEnGrande] = useState<{ sitio: Sitio; viendo: Viendo }>()
   const visibles = useMemo(() => {
     let conPlano = 0
     return lista.slice(0, cuantas).map((p) => {
@@ -69,9 +69,9 @@ export function Collage({ lista, temas, ver }: { lista: Entrada[]; temas: Map<st
   }
   return <>
     <ul ref={piezas} className="mt-5 grid grid-flow-dense auto-rows-[minmax(13rem,auto)] gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
-      {visibles.map(({ p, forma, silueta }): ReactNode => <li key={p.codigo} className={ESPACIO[forma]}><Pieza p={p} tema={temas.get(p.categoria) ?? ''} forma={forma} pais={pais} ampliar={setEnGrande} silueta={silueta} ver={conMarca(p) ? () => ver(p) : undefined} /></li>)}
+      {visibles.map(({ p, forma, silueta }): ReactNode => <li key={p.codigo} className={ESPACIO[forma]}><Pieza p={p} tema={temas.get(p.categoria) ?? ''} forma={forma} pais={pais} ampliar={(sitio, viendo) => setEnGrande({ sitio, viendo })} silueta={silueta} ver={conMarca(p) ? () => ver(p) : undefined} /></li>)}
       {faltan > 0 && <li className={cierre}><button type="button" onClick={mas} className="flex size-full min-h-24 flex-col items-start justify-end bg-anil-5 p-4 text-left text-white hover:bg-anil-4"><span className="text-xl font-bold underline decoration-maiz decoration-3 underline-offset-4">Ver {Math.min(TANDA, faltan)} más</span><span className="mt-1 text-sm">{faltan === 1 ? 'Falta 1' : `Faltan ${faltan}`} de {lista.length}</span></button></li>}
     </ul>
-    {pais && enGrande && <MapaEnGrande pais={pais} sitio={enGrande} cerrar={() => setEnGrande(undefined)} />}
+    {pais && enGrande && <MapaEnGrande pais={pais} {...enGrande} cerrar={() => setEnGrande(undefined)} />}
   </>
 }

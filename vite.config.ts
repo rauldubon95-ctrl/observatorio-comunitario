@@ -3,13 +3,15 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { CABECERAS_PAGINA } from './servidor/cabeceras.ts'
+import { PAIS, SITIO } from './src/sitio.ts'
 
-/** Escribe las cabeceras de seguridad y el trabajador que permite usar la aplicación sin señal. */
+/** Pone el nombre y el país en la página, y escribe las cabeceras de seguridad y el trabajador que permite usar la aplicación sin señal. */
 function publicacion(): Plugin {
   return {
     name: 'observatorio-publicacion',
+    transformIndexHtml: (pagina) => pagina.replaceAll('{SITIO}', SITIO.nombre).replaceAll('{PAIS}', PAIS.nombre),
     generateBundle(_o, paquete) {
-      const archivos = ['/', '/icono.svg', '/manifiesto.webmanifest', '/geo/sv.json', ...Object.keys(paquete).filter((n) => /\.(js|css|woff2)$/.test(n)).map((n) => `/${n}`)]
+      const archivos = ['/', '/icono.svg', '/manifiesto.webmanifest', '/geo/territorio.json', ...Object.keys(paquete).filter((n) => /\.(js|css|woff2)$/.test(n)).map((n) => `/${n}`)]
       const version = createHash('sha256').update(JSON.stringify(archivos)).update(String(Date.now())).digest('hex').slice(0, 12)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: trabajador(version, archivos) })
       const lineas = Object.entries(CABECERAS_PAGINA).map(([k, v]) => `  ${k}: ${v}`)

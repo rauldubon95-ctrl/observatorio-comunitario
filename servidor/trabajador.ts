@@ -5,6 +5,7 @@ import { recordador, type Entorno, type Puerta } from './nucleo.ts'
 import { atenderTexto, e, equivalente, lector } from './texto.ts'
 import { compartido } from './portadas.ts'
 import { contador, programa } from './visitas.ts'
+import { PAIS, SITIO } from '../src/sitio.ts'
 
 // Solo en pruebas locales: un puente hace de Neon frente a una base en la misma computadora.
 const puente = (env: Env): string | undefined => {
@@ -39,7 +40,7 @@ let sumar: ReturnType<typeof contador> | undefined
 let leer: ReturnType<typeof lector> | undefined
 
 function conPortada(r: Response, url: URL): Response {
-  const { titulo, resumen, camino } = compartido(url), propiedades = { 'og:type': 'website', 'og:site_name': 'Observatorio Comunitario', 'og:locale': 'es_SV', 'og:title': titulo, 'og:description': resumen, 'og:url': url.origin + camino, 'og:image': `${url.origin}/portada.png`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Mapa de El Salvador por distrito' }
+  const { titulo, resumen, camino } = compartido(url), propiedades = { 'og:type': 'website', 'og:site_name': SITIO.nombre, 'og:locale': PAIS.idioma.replace('-', '_'), 'og:title': titulo, 'og:description': resumen, 'og:url': url.origin + camino, 'og:image': `${url.origin}/portada.png`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': `Mapa de ${PAIS.nombre} por distrito` }
   return new HTMLRewriter()
     .on('title', { element: (x) => { x.setInnerContent(titulo) } })
     .on('meta[name="description"]', { element: (x) => { x.setAttribute('content', resumen) } })
@@ -66,7 +67,12 @@ export default {
 
     // Una IA no ejecuta la aplicación: recibe lo mismo escrito en una página sencilla.
     const quien = programa(p), destino = (quien?.tipo === 'ia' && equivalente(url.pathname)) || url.pathname
-    if (destino === '/robots.txt' || !/^\/(?:texto(?:\/|$)|llms\.txt$|sitemap\.xml$)/.test(destino)) {
+    // La dirección del mapa del sitio tiene que ir completa: se escribe con la de quien publica, sin dejarla fija en un archivo.
+    if (destino === '/robots.txt') {
+      if (quien) contar([[quien.tipo, quien.nombre]])
+      return new Response(p.method === 'HEAD' ? null : (await (await env.ASSETS.fetch(p)).text()).replace('{ORIGEN}', url.origin), { headers: { ...CABECERAS_PAGINA, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
+    }
+    if (!/^\/(?:texto(?:\/|$)|llms\.txt$|sitemap\.xml$)/.test(destino)) {
       if (quien) contar([[quien.tipo, quien.nombre]])
       return archivo(p, env)
     }

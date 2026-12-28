@@ -13,6 +13,7 @@ import { fondoDe, leyendaDe, LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { leerTransporte } from '../lib/resumen.ts'
 import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
+import { PAIS, SITIO } from '../sitio.ts'
 
 const PROPIOS = ['rutas_bus', 'rutas_autobus', 'rutas_microbus', 'flota_tasa', 'flota_local', 'vehiculos_tasa', 'viales_tasa', 'via_pavimentada']
 const COMPARAR = ['densidad', 'rural', 'carencias', 'fuera_escuela', 'habitantes_salud', 'desempleo', 'pobreza', 'riesgo']
@@ -39,7 +40,7 @@ export default function Transporte() {
   const capa = useMemo(() => capaDe(datos, dato, escala, departamento), [datos, dato, escala, departamento])
   const frases = useMemo(() => (datos ? leerTransporte(datos, departamento) : []), [datos, departamento])
   const filas = useMemo(() => (datos ? filasDe(datos, escala, departamento) : []), [datos, escala, departamento])
-  const encima = recorridos ? RUTAS : NADA, zona = departamento ? nombreZona(departamento) : 'El Salvador', { uno, varios } = NIVELES[escala], columnas = COLUMNAS[escala]
+  const encima = recorridos ? RUTAS : NADA, zona = departamento ? nombreZona(departamento) : PAIS.nombre, { uno, varios } = NIVELES[escala], columnas = COLUMNAS[escala]
   const opciones = (c: string[]) => c.flatMap((x) => (datos?.indicadores ?? []).filter((i) => i.codigo === x)).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)
   const cambiar = (d: string) => { setElegido(''); setTodas(false); setParametros(d ? { departamento: d } : {}, { replace: true }) }
   const valor = (v: number | undefined, d: number) => (v === undefined ? 'Sin dato' : numero(v, d))
@@ -89,7 +90,7 @@ export default function Transporte() {
           <div className="mt-1 mb-2 flex flex-wrap gap-x-5"><Marcar texto="Recorridos de las rutas" valor={recorridos} cambiar={setRecorridos} /><Marcar texto="Terminales" valor={verTerminales} cambiar={setVerTerminales} /></div>
           <Mapa departamento={departamento} elegido={elegido} elegir={(c) => setElegido(c === elegido ? '' : c)} escala={escala} capa={capa} datos={datos} vineta={VINETA} encima={encima} terminales={verTerminales ? terminales : undefined} dibujado={(x) => { svg.current = x }} />
           <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
-          <div className="mt-4"><Compartir que={elegido || departamento ? `la información de ${territorio(elegido || departamento)!.nombre}` : 'esta página'} texto={`${elegido ? nombreZona(elegido) : zona}: rutas de bus y transporte, en el Observatorio Comunitario.`} camino={enlaceLugar('/transporte', elegido, departamento)} /></div>
+          <div className="mt-4"><Compartir que={elegido || departamento ? `la información de ${territorio(elegido || departamento)!.nombre}` : 'esta página'} texto={`${elegido ? nombreZona(elegido) : zona}: rutas de bus y transporte, en el ${SITIO.nombre}.`} camino={enlaceLugar('/transporte', elegido, departamento)} /></div>
           {datos && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y cuadros por territorio" crear={documento} /></div>}
         </section>
         <section aria-label="Análisis" className="mt-10 lg:mt-0">

@@ -16,6 +16,7 @@ import { colorDeTema, FAMILIAS, FONDOS, fondoDe, leyendaDe, TEMAS_NOTICIA, type 
 import { consultar } from '../lib/publico.ts'
 import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Nivel, type Publicacion } from '../lib/tipos.ts'
+import { PAIS, RAIZ, SITIO } from '../sitio.ts'
 
 const RUTAS: Encima[] = ['rutas'], NADA: Encima[] = []
 const NOTICIAS = TEMAS_NOTICIA.map((m) => ({ ...m, texto: `Noticia: ${m.texto.toLowerCase()}` })), AMBIENTALES = FAMILIAS.map((m) => ({ ...m, texto: `Caso ambiental: ${m.texto.toLowerCase()}` }))
@@ -76,7 +77,7 @@ export function Inicio() {
   const resumen = useMemo(() => {
     const suma = (i: string) => [...(capas?.de(i) ?? [])].filter(([t]) => !departamento || t.startsWith(`${departamento}-`)).reduce((n, [, v]) => n + v, 0)
     const [personas, km2] = [suma('poblacion'), suma('area_km2')]
-    return personas && km2 ? { personas, densidad: personas / km2, municipios: TERRITORIOS.filter((t) => t.nivel === 2 && t.codigo.startsWith(departamento || 'SV-')).length, distritos: TERRITORIOS.filter((t) => t.nivel === 3 && t.codigo.startsWith(departamento || 'SV-')).length } : null
+    return personas && km2 ? { personas, densidad: personas / km2, municipios: TERRITORIOS.filter((t) => t.nivel === 2 && t.codigo.startsWith(departamento || RAIZ)).length, distritos: TERRITORIOS.filter((t) => t.nivel === 3 && t.codigo.startsWith(departamento || RAIZ)).length } : null
   }, [departamento, capas])
   const { datos: escuelas } = useCarga(async () => (verEscuelas && departamento ? escuelasDe(departamento) : undefined), [verEscuelas, departamento])
   const acercar = (c: string) => { setDepartamento(c); if (c && elegido && ruta(elegido)[1]?.codigo !== c) setElegido('') }
@@ -84,7 +85,7 @@ export function Inicio() {
   const sinMarca = lista.filter((p) => p.prensa && !conMarca(p)).length
   const soloDepartamento = departamento ? lista.filter((p) => p.nivel === 1 && !p.prensa).length : 0
 
-  const zona = departamento ? nombreZona(departamento) : 'El Salvador'
+  const zona = departamento ? nombreZona(departamento) : PAIS.nombre
   const casos = [categoria && nombres.get(categoria), fuente === 'prensa' ? 'casos de prensa' : fuente ? 'reportes de comunidades' : 'casos registrados'].filter(Boolean).join(', ')
   const titulo = `${capa ? `${capa.indicador.nombre} y casos` : 'Casos'} por territorio. ${zona} (${casos})`
 
@@ -117,7 +118,7 @@ export function Inicio() {
     <div className="mx-auto max-w-7xl px-4 py-6 print:p-0">
       <section aria-labelledby="titulo" className="mapa-primero lg:grid lg:grid-cols-12 lg:gap-x-4 print:block">
         <h1 id="titulo" className="lg:col-span-7 print:hidden">Qué está pasando en cada territorio</h1>
-        <p className="order-2 mt-3 text-sm lg:order-none lg:col-span-5 lg:mt-0 lg:self-end lg:text-right print:hidden">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : 'El Salvador'}</strong>: {numero(resumen.personas)} habitantes en {resumen.municipios} municipios y {resumen.distritos} distritos, {numero(resumen.densidad)} por km²</>}{verEscuelas && !departamento && <span className="block font-semibold">Para ver las escuelas, elija a qué departamento acercar el mapa.</span>}</p>
+        <p className="order-2 mt-3 text-sm lg:order-none lg:col-span-5 lg:mt-0 lg:self-end lg:text-right print:hidden">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : PAIS.nombre}</strong>: {numero(resumen.personas)} habitantes en {resumen.municipios} municipios y {resumen.distritos} distritos, {numero(resumen.densidad)} por km²</>}{verEscuelas && !departamento && <span className="block font-semibold">Para ver las escuelas, elija a qué departamento acercar el mapa.</span>}</p>
         <div className="antes mt-4 mb-3 lg:col-span-3 print:hidden">
             <Campo etiqueta="Dato en el mapa">{(p) => (
               <select {...p} value={elegida} onChange={(e) => setElegida(e.target.value)}>
@@ -168,10 +169,10 @@ export function Inicio() {
           <div>
         <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.{verNoticias && ' Toque una marca para leer la noticia. El cuadro está en el centro del cantón, caserío o colonia que nombra la nota, o en su escuela; no es el lugar exacto. El número dice cuántas hay ahí.'}{verNoticias && sinMarca > 0 && ` ${sinMarca === 1 ? '1 noticia no lleva marca' : `${sinMarca} noticias no llevan marca`} porque solo se sabe el municipio o el departamento, o porque el tema es delicado: ${sinMarca === 1 ? 'está' : 'están'} más abajo, entre las publicaciones.`}</p>
         {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
-            <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
+            <p className="mt-2 hidden text-xs print:block">{SITIO.nombre}, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
           </div>
           <div className="mt-4 lg:mt-0"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
-          {!elegido && <div className="mt-4 lg:mt-0"><Compartir que={departamento ? `la información de ${ruta(departamento)[1]!.nombre}` : 'este mapa'} texto={`${zona}: población, agua, escuelas y casos registrados, en el Observatorio Comunitario.`} camino={enlaceLugar('/', '', departamento)} /></div>}
+          {!elegido && <div className="mt-4 lg:mt-0"><Compartir que={departamento ? `la información de ${ruta(departamento)[1]!.nombre}` : 'este mapa'} texto={`${zona}: población, agua, escuelas y casos registrados, en el ${SITIO.nombre}.`} camino={enlaceLugar('/', '', departamento)} /></div>}
         </div>
       </section>
 

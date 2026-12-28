@@ -8,6 +8,7 @@ import { NIVELES } from '../lib/capas.ts'
 import { respaldoDe } from '../lib/historia.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
 import type { FuenteHistorica, Hecho, Nivel } from '../lib/tipos.ts'
+import { PAIS } from '../sitio.ts'
 
 export const COLOR_RESPALDO = { 3: '#7f0d26', 2: '#cf5a3c', 1: '#f2c9a5' } as const
 /** Los hechos que caen en el mismo punto se juntan en una sola marca. */
@@ -19,7 +20,7 @@ type Props = {
   /** El departamento, municipio o distrito que se eligió, y con qué división se toca el mapa. */ escala: Nivel; lugar: string; elegirLugar: (codigo: string) => void
 }
 export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, escala, lugar, elegirLugar, dibujado }: Props) {
-  const topo = useArchivo<Topo>('/geo/sv.json'), aguas = useArchivo<Agua>('/geo/agua.json')
+  const topo = useArchivo<Topo>('/geo/territorio.json'), aguas = useArchivo<Agua>('/geo/agua.json')
   const base = useMemo(() => {
     if (!topo) return null
     const p = plano(topo, departamento), distritos = new Map(p.zonas(3).map((z) => [z.codigo, { ...z, nombre: territorio(z.codigo)!.nombre }]))
@@ -39,14 +40,14 @@ export function MapaHechos({ hechos, fuentes, departamento, elegido, elegir, esc
     <figure>
       <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda={`Toque un ${NIVELES[escala].uno} para acercarse.`}><Capas base={debajo} hayColor={false} /></Camino>
       <div className="relative">
-      <svg ref={(x) => { montar(x); debajo.medir(x); dibujado?.(x) }} {...anotar(debajo, [], avisos)} data-lugar={lugarDe(foco || departamento)} viewBox={[vista.x, vista.y, ANCHO / k, ALTO / k].join(' ')} className={`w-full ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : 'El Salvador'} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}
+      <svg ref={(x) => { montar(x); debajo.medir(x); dibujado?.(x) }} {...anotar(debajo, [], avisos)} data-lugar={lugarDe(foco || departamento)} viewBox={[vista.x, vista.y, ANCHO / k, ALTO / k].join(' ')} className={`w-full ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${departamento ? territorio(departamento)!.nombre : PAIS.nombre} con ${marcas.length} lugares. Los mismos hechos están en la lista.`}
         onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={soltar}
         onClick={(e) => { const { c } = (e.target as SVGElement).dataset; if (c && !seMovio()) { elegirLugar(c === lugar ? '' : c); if (c === lugar && !foco) enfocar(c) } }}>
         <g data-debajo className="pointer-events-none">
           {base.fondo && fondo === 'nada' && <path d={base.fondo} className="fill-stone-100 stroke-stone-300" strokeWidth={0.6} />}
           {base.mayores.map((z) => <path key={z.codigo} d={z.d} fill="#eef1f8" />)}
           {debajo.abajo}
-          {fondo !== 'nada' && (foco || departamento) && <path d={`${base.fondo || base.silueta('SV')!.d}${contorno ?? base.silueta(departamento)!.d}`} fill="#ffffff" fillOpacity={0.45} fillRule="evenodd" />}
+          {fondo !== 'nada' && (foco || departamento) && <path d={`${base.fondo || base.silueta(PAIS.codigo)!.d}${contorno ?? base.silueta(departamento)!.d}`} fill="#ffffff" fillOpacity={0.45} fillRule="evenodd" />}
           {debajo.arriba}
         </g>
         <path d={base.finas} className={`fill-none ${foto ? 'stroke-white/80' : cerca ? 'stroke-anil-3' : 'stroke-anil-2/50'}`} strokeWidth={cerca ? 0.9 : 0.5} {...fijo} />

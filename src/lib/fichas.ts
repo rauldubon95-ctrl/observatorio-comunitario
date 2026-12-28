@@ -7,11 +7,12 @@ import { mapasDe, type MapaLugar, type Vistazo } from './mapaficha.ts'
 import { ruta, territorio } from './territorio.ts'
 import { CREDITOS, ESTADOS, TIPOS, type Muestra } from './fondos.ts'
 import type { Ambiental, Hecho, Indicador, Nivel } from './tipos.ts'
+import { PAIS, SITIO } from '../sitio.ts'
 
 export type Formato = 'pdf' | 'png' | 'jpg'
 const TINTA = '#151c40', SUAVE = '#505a86', LINEA = '#cdd4ea', ANIL = '#1b2559', MAIZ = '#f4b73f'
 const CARTA = [1275, 1650] as const, M = 70, PIE = 74
-const hoy = () => new Date().toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' })
+const hoy = () => new Date().toLocaleDateString(PAIS.idioma, { day: 'numeric', month: 'long', year: 'numeric' })
 
 export type Celda = { ancho: number; titulo: string; derecha?: boolean }
 export type Fila = { celdas: string[]; nota?: string; fuerte?: number }
@@ -49,7 +50,7 @@ class Documento {
   cabecera(titulo: string, sub: string) {
     const lineas = this.partir(titulo, this.util, 46, true), alto = 66 + lineas.length * 52 + (sub ? 36 : 8)
     this.l.rect(0, 0, this.ancho, alto, { relleno: ANIL }); this.l.rect(0, alto, this.ancho, 7, { relleno: MAIZ })
-    this.l.texto('Observatorio Comunitario', M, 44, 20, '#c9d2f3', true)
+    this.l.texto(SITIO.nombre, M, 44, 20, '#c9d2f3', true)
     lineas.forEach((t, i) => this.l.texto(t, M, 94 + i * 52, 46, '#ffffff', true))
     if (sub) this.l.texto(sub, M, 94 + lineas.length * 52 - 14, 22, '#c9d2f3')
     this.y = alto + 30
@@ -113,7 +114,7 @@ export const archivoDe = (t: string) => t.normalize('NFD').replace(/[\u0300-\u03
 
 /** Dibuja lo mismo en cualquiera de los tres formatos. La imagen es una sola hoja: si el contenido es largo y «crece», la hoja se estira; si no, trae solo la primera. */
 async function descargar(formato: Formato, nombre: string, titulo: string, dibujar: (d: Documento) => void, { ancho = CARTA[0] as number, alto = CARTA[1] as number, crece = false } = {}) {
-  const pie = `Observatorio Comunitario, ${location.host}. ${hoy()}`
+  const pie = `${SITIO.nombre}, ${location.host}. ${hoy()}`
   if (formato === 'pdf') {
     const l = new LienzoPdf(ancho, alto, titulo), d = new Documento(l, ancho, alto, pie)
     dibujar(d); d.cerrarHoja()
@@ -150,7 +151,7 @@ export async function fichaTerritorio(formato: Formato, { codigo, datos, casos, 
   const filas = filasDe(datos, codigo), v = (i: string) => datos.en(i, codigo)
   const columnas: Celda[] = [{ titulo: 'Dato', ancho: 0.46 }, { titulo: `Este ${uno}`, ancho: 0.18, derecha: true }, ...(nivel > 1 ? [{ titulo: `${departamento.nombre} (departamento)`, ancho: 0.18, derecha: true }] : []), { titulo: `${uno[0]!.toUpperCase()}${uno.slice(1)} a la mitad`, ancho: 0.18, derecha: true }]
   const fila = (f: FilaDato, nota?: boolean): Fila => ({ celdas: [f.i.nombre, corto(f.valor, f.i), ...(nivel > 1 ? [corto(f.arriba, f.i)] : []), corto(f.mediana, f.i)], fuerte: 1, nota: nota ? `${f.i.unidad}, ${f.i.periodo}` : undefined })
-  const ubicacion = nivel === 1 ? 'Departamento de El Salvador' : nivel === 2 ? `Municipio de ${departamento.nombre}` : `Distrito de ${camino[2]!.nombre}, ${departamento.nombre}`
+  const ubicacion = nivel === 1 ? `Departamento de ${PAIS.nombre}` : nivel === 2 ? `Municipio de ${departamento.nombre}` : `Distrito de ${camino[2]!.nombre}, ${departamento.nombre}`
   const mitad = `«${uno[0]!.toUpperCase()}${uno.slice(1)} a la mitad»: la mitad de los ${NIVELES[nivel].varios} del país tiene un valor menor y la otra mitad, uno mayor.`
   const fuentes = (x: FilaDato[]) => `Fuentes: ${[...new Set(x.map((f) => `${f.i.fuente}, ${f.i.institucion}`))].join('; ')}.`
 

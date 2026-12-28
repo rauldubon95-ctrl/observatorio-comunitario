@@ -14,6 +14,7 @@ import { useContornos } from '../lib/dibujo.ts'
 import { contar, desglose, leerAmbiente, ramsarDe, zonaEn } from '../lib/resumen.ts'
 import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { Ambiental, Estudio, Nivel } from '../lib/tipos.ts'
+import { PAIS, SITIO } from '../sitio.ts'
 
 const DATOS = ['perdida_pct', 'arboles_pct', 'construido_pct', 'ramsar_pct', 'protegida_pct', 'incendios_tasa', 'riesgo', 'inundacion', 'deslizamiento', 'sequia', 'agua_chorro', 'sin_sanitario', 'recoleccion_basura', 'cana_area', 'densidad']
 const VINETA = [['arboles_pct', 'Territorio con árboles'], ['perdida_pct', 'Árboles perdidos desde 2001'], ['construido_pct', 'Territorio construido'], ['ramsar_pct', 'En sitio Ramsar'], ['protegida_pct', 'En área protegida'], ['cana_area', 'Sembrado de caña'], ['riesgo', 'Riesgo de desastres, 0 a 10']] as const
@@ -42,7 +43,7 @@ export default function Ambiente() {
   const quitar = () => { setPunto(''); setElegido('') }
   const cambiar = (d: string) => { quitar(); setParametros(d ? { departamento: d } : {}, { replace: true }) }
   const bajar = (si: boolean) => { if (si && !matchMedia('(min-width: 1024px)').matches) lado.current?.scrollIntoView() }
-  const zona = departamento ? nombreZona(departamento) : 'El Salvador', encima = bosque ? PERDIDA : NADA
+  const zona = departamento ? nombreZona(departamento) : PAIS.nombre, encima = bosque ? PERDIDA : NADA
 
   const csv = () => { contarDescarga('ambiente_csv'); descargar('observatorio-ambiente.csv', aCsv(filtrados.map((c) => ({
     codigo: c.codigo, nombre: c.nombre, tipo: TIPOS[c.tipo].nombre, estado: ESTADOS[c.estado], desde: c.desde ?? '', departamento: ruta(c.territorio)[1]?.nombre, municipio: ruta(c.territorio)[2]?.nombre ?? '', distrito: ruta(c.territorio)[3]?.nombre ?? '',
@@ -98,7 +99,7 @@ export default function Ambiente() {
           </fieldset>
           <Mapa departamento={departamento} elegido={elegido} elegir={(c) => { elegir(c === elegido ? '' : c); bajar(c !== elegido) }} escala={escala} capa={capa} sinColor={!dato} inicial={SATELITE} datos={capas} vineta={VINETA} encima={encima} ramsar={ramsar} protegidas={protegidas} puntos={ver ? puntos : undefined} punto={punto} elegirPunto={(p) => { setElegido(''); setPunto(p); bajar(!!p) }} familias={ver ? FAMILIAS : undefined} dibujado={(x) => { svg.current = x }} />
           <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
-          <div className="mt-4"><Compartir que={elegido || departamento ? `la información de ${territorio(elegido || departamento)!.nombre}` : 'esta página'} texto={`${elegido ? nombreZona(elegido) : zona}: casos ambientales y humedales, en el Observatorio Comunitario.`} camino={enlaceLugar('/ambiente', elegido, departamento)} /></div>
+          <div className="mt-4"><Compartir que={elegido || departamento ? `la información de ${territorio(elegido || departamento)!.nombre}` : 'esta página'} texto={`${elegido ? nombreZona(elegido) : zona}: casos ambientales y humedales, en el ${SITIO.nombre}.`} camino={enlaceLugar('/ambiente', elegido, departamento)} /></div>
           {filtrados.length > 0 && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y detalle por territorio" crear={documento} /></div>}
         </section>
 
@@ -178,7 +179,7 @@ const Uno = ({ c, estudios, abierto, ancla }: { c: Ambiental; estudios?: Estudio
       {estudios && <><h4 className="mt-3 text-sm font-bold">Estudios</h4><ul className="mt-1 space-y-2">{estudios.map((e) => <li key={e.codigo} className="border-l-4 border-anil-2 pl-3"><a href={e.enlace} rel="noreferrer">{e.titulo}</a><span className="block text-sm text-suave">{e.autores}. {referencia(e)}</span><span className="block text-sm">{e.resumen}</span></li>)}</ul></>}
       {c.nota && <p className="mt-3 text-sm">{c.nota}</p>}
       <p className="mt-2 text-sm text-suave">{EXACTITUD[c.precision]}</p>
-      <div className="mt-3 mb-2"><Compartir que="este caso" texto={`${c.nombre}. ${nombreZona(c.territorio)}. Caso ambiental, con sus fuentes, en el Observatorio Comunitario.`} camino={`/ambiente?caso=${c.codigo}`} /></div>
+      <div className="mt-3 mb-2"><Compartir que="este caso" texto={`${c.nombre}. ${nombreZona(c.territorio)}. Caso ambiental, con sus fuentes, en el ${SITIO.nombre}.`} camino={`/ambiente?caso=${c.codigo}`} /></div>
     </details>
   </li>
 )

@@ -102,7 +102,7 @@ def agro():
     leer('Café', '04', {'cafe_mz': [1]})
     return r
 
-T = [t[:3] for t in json.loads((RAIZ / 'src/datos/territorio-sv.json').read_text(encoding='utf8'))]
+T = [t[:3] for t in json.loads((RAIZ / 'src/datos/territorio.json').read_text(encoding='utf8'))]
 DEPARTAMENTOS = {simple(n): c for c, n, nivel in T if nivel == 1}
 
 def texto(v):

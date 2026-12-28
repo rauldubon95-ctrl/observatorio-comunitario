@@ -29,7 +29,7 @@ export const CREDITOS: Record<Exclude<Fondo, 'nada'> | Encima, { texto: string; 
   rutas: { texto: 'Recorridos: Viceministerio de Transporte, capa de septiembre de 2026 con 1,198 rutas. El color cuenta rutas distintas por calle. No indica cada cuánto pasan.', enlace: 'https://services9.arcgis.com/4ZwMO9wShTnUDuWy/arcgis/rest/services/Transporte_Colectivo_SV/FeatureServer' },
 }
 
-/** Lo que hay que saber cuando el mapa ya está a la altura de las calles. «hasta 140 metros» sale de comparar public/geo/sv.json con los límites del censo cada 60 metros: así queda el 99 % del trazo. */
+/** Lo que hay que saber cuando el mapa ya está a la altura de las calles. «hasta 140 metros» sale de comparar public/geo/territorio.json con los límites del censo cada 60 metros: así queda el 99 % del trazo. */
 export const DE_CERCA = {
   limites: 'De cerca, los límites entre distritos son aproximados: el dibujo puede apartarse hasta 140 metros del trazo del censo, y más en algunos puntos.',
   sinLugar: 'Lo que solo se sabe por distrito, cantón o colonia no se marca a esta distancia, porque parecería señalar una casa.',

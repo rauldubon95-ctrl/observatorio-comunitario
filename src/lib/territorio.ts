@@ -1,4 +1,4 @@
-import datos from '../datos/territorio-sv.json'
+import datos from '../datos/territorio.json'
 
 export type Territorio = { codigo: string; nombre: string; nivel: number; padre: string | null }
 

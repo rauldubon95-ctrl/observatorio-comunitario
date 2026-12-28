@@ -24,7 +24,9 @@ flowchart TB
 
 | Carpeta | Contenido |
 | --- | --- |
+| `sitio.json` | Nombre, quién dirige, país y dirección del código. Lo leen la aplicación (`src/sitio.ts`), el servidor, la compilación y los programas de `scripts` |
 | `src/lib` | Reglas sin pantalla: cifrado, cola de envío, limpieza de fotos, territorio |
+| `src/componentes` | Piezas que se repiten: el mapa y sus capas, los mapitas, el collage, los botones para compartir |
 | `src/paginas/recolectar` | Lo que usa quien recolecta. Todo lo que guarda pasa por la bóveda |
 | `src/paginas/panel` | Lo que usa el personal de las organizaciones y la plataforma |
 | `servidor/nucleo.ts` | El backend, sin depender de Cloudflare: así se prueba entero |
@@ -32,10 +34,13 @@ flowchart TB
 | `servidor/portadas.ts` | Título, resumen y dirección que se ven al pegar un enlace del sitio |
 | `servidor/texto.ts` | Las mismas páginas públicas, en texto: para IA, buscadores y conexiones lentas |
 | `servidor/visitas.ts` | Cuenta visitas y descargas sin saber de quién son |
+| `servidor/cabeceras.ts` | Lo que se le permite cargar al navegador |
 | `base/migraciones` | La base completa: cuentas, estructura, reglas, funciones, territorio y puerta |
-| `datos/capas`, `datos/cuerpos-agua.csv` | Estadística pública por territorio, que se carga con `npm run capas` |
+| `datos/capas`, `datos/cuerpos-agua.csv` | Estadística pública por territorio, que se carga con `npm run capas`. `periodos.json` dice el año de cada una |
+| `datos/territorio` | Lista de departamentos, municipios y distritos, y sus límites |
+| `public/teselas`, `public/geo` | Imágenes, trazos y contornos de los mapas |
 | `scripts` | Migraciones, capas, territorio, respaldo, entorno local y datos de ejemplo |
-| `pruebas` | `unidad`, `base` y `recorrido` |
+| `pruebas` | `unidad` (reglas y orden del repositorio), `base` y `recorrido` |
 
 ## El servidor
 
@@ -119,7 +124,7 @@ El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada t
 
 ### Satélite, terreno y calles
 
-Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proyección del mapa: de 0.7 a 21 MB por capa, 90 MB en total. Se sirven desde el propio sitio para que nadie más sepa qué lugar se mira. `src/lib/fondos.ts` calcula qué cuadros caen dentro de lo que se ve y pide solo esos.
+Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proyección del mapa: unos 130 MB en total, de los que 56 son la imagen de satélite. Se sirven desde el propio sitio para que nadie más sepa qué lugar se mira. `src/lib/fondos.ts` calcula qué cuadros caen dentro de lo que se ve y pide solo esos.
 
 - `satelite.py`: imagen sin nubes de Sentinel-2 a sus 10 metros originales (un nivel más que las otras capas, hasta el 13), hecha con escenas de noviembre y diciembre de 2026, tipo de suelo de ESA WorldCover y árboles perdidos de Hansen/UMD. También suma las hectáreas por distrito.
 - `terreno.py`: relieve con el tipo de suelo en tonos claros, calles y caminos, y los nombres de lugares (`public/geo/lugares.json`). Arriba del archivo están las descargas que necesita.
@@ -138,7 +143,7 @@ Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proye
 
 **De cerca.** El mapa se acerca hasta ver unos 300 metros de ancho, lo mismo desde el país que desde un departamento (`topeDe`, en `acercar.ts`). Cuando los cuadros de calles ya se verían borrosos, `src/lib/vias.ts` dibuja los trazos en un lienzo y lo pone como una sola imagen, así que moverse no cuesta más y las descargas lo copian igual. A menos de 2.5 km de ancho no se marca nada que solo se sepa por distrito: el centro del distrito parecería señalar una casa. El terreno no tiene más detalle que 19 metros por punto ni el satélite más que 10: a nivel de calle solo sirven de fondo.
 
-El sitio publicado admite 20,000 archivos y 25 MB por archivo en el plan gratuito de Cloudflare. Hoy usa cerca de 10,500.
+El sitio publicado admite 20,000 archivos y 25 MB por archivo en el plan gratuito de Cloudflare. Hoy usa cerca de 11,600.
 
 Para agregar una capa: una fila en `indicadores` con su fuente, por migración, y una columna en `datos/capas`. Para corregir un dato suelto, la pantalla **Datos del mapa**.
 
@@ -150,6 +155,6 @@ Se hacen en el navegador y no salen de él. `src/lib/fichas.ts` arma el contenid
 
 `privado.territorios` guarda país, nivel y territorio superior. El Salvador usa departamento, municipio y distrito (14, 44 y 262).
 
-Para agregar un país: preparar su lista y su mapa como en `scripts/territorio/construir.mjs`, crear una migración y permitir elegir país en la aplicación. Esto último todavía no existe.
+Una instalación es de un solo país, el que dice `sitio.json`. Para llevarlo a otro, siga [Replicarlo en otro lugar](replicar.md). Tener varios países en el mismo sitio todavía no existe.
 
 Los límites son los del censo 2024. `scripts/territorio/limites.py` los descarga, cierra los huecos de pocos metros que hay entre distritos vecinos y los simplifica; ningún distrito cambia más de 0.3 % de superficie. Sirven para ubicarse, no como límite legal.

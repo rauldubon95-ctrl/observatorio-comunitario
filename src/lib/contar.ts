@@ -1,10 +1,12 @@
+import { SITIO } from '../sitio.ts'
+
 /** Suma una visita o una descarga a los totales del día. No envía quién es, ni qué territorio mira, ni deja nada guardado en el equipo.
  *  No cuenta a quien recolecta, al personal con sesión abierta ni a quien pide en su navegador que no lo rastreen. */
 const PAGINAS: [RegExp, string][] = [[/^\/$/, 'mapa'], [/^\/publicacion\//, 'publicacion'], [/^\/(analisis|ambiente|transporte|historia|acerca|privacidad|solicitud|colaborar)$/, '']]
 const LLEGADAS: [RegExp, string][] = [
   [/(^|\.)google\./, 'google'], [/(^|\.)(bing|duckduckgo|yahoo|ecosia|brave)\./, 'buscador'], [/(^|\.)(facebook\.com|fb\.me|messenger\.com)$/, 'facebook'], [/(^|\.)instagram\.com$/, 'instagram'],
   [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'], [/(^|\.)(x\.com|twitter\.com|t\.co)$/, 'x'],
-  [/(^|\.)(chatgpt\.com|openai\.com|claude\.ai|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|mistral\.ai)$/, 'ia'], [/(^|\.)rauldubon\.org$/, 'rauldubon'],
+  [/(^|\.)(chatgpt\.com|openai\.com|claude\.ai|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|mistral\.ai)$/, 'ia'],
 ]
 /** De qué sitio llegó, en grupos. El enlace exacto no se envía. */
 export function llegada(referencia: string, propio: string): string {
@@ -12,6 +14,8 @@ export function llegada(referencia: string, propio: string): string {
   try { sitio = new URL(referencia).hostname } catch { return 'directo' }
   if (sitio === propio) return 'directo'
   if (/(^|\.)gemini\.google\.com$/.test(sitio)) return 'ia'
+  // La clave es la que ya usa la base; el sitio al que corresponde está en la configuración.
+  if (sitio === SITIO.sitioPropio || sitio.endsWith(`.${SITIO.sitioPropio}`)) return 'rauldubon'
   return LLEGADAS.find(([forma]) => forma.test(sitio))?.[1] ?? 'otro'
 }
 export function pagina(camino: string): string | undefined {

@@ -102,7 +102,7 @@ def tramos(lineas):
 
 if __name__ == '__main__':
     limites = s.LIMITES.rename(columns={s.CLAVE: 'codigo'})[['codigo', 'geometry']]
-    territorios = {c: n for c, n, nivel, _ in json.loads((s.RAIZ / 'src/datos/territorio-sv.json').read_text(encoding='utf8')) if nivel}
+    territorios = {c: n for c, n, nivel, _ in json.loads((s.RAIZ / 'src/datos/territorio.json').read_text(encoding='utf8')) if nivel}
     nombres = {(simple(territorios['-'.join(c.split('-')[:2])]), simple(n)): c for c, n in territorios.items() if c.count('-') >= 3}
     lineas = rutas(); print(len(lineas), 'rutas con recorrido')
     pasan, muertes = que_pasan(lineas, limites), fallecidos(limites, nombres)

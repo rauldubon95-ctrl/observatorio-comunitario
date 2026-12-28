@@ -1,6 +1,7 @@
 import { consultar } from './publico.ts'
 import { nombreZona } from './territorio.ts'
 import type { Cita, FuenteHistorica, Hecho } from './tipos.ts'
+import { PAIS } from '../sitio.ts'
 
 export type Historia = { fuentes: FuenteHistorica[]; hechos: Hecho[] }
 let pedida: Promise<Historia> | undefined
@@ -19,7 +20,7 @@ export function fechaHecho({ desde, hasta }: Pick<Hecho, 'desde' | 'hasta'>): st
   if (a === a2 && m === m2) return `${d} al ${d2} de ${MESES[m - 1]} de ${a}`
   return `${d} de ${MESES[m - 1]}${a === a2 ? '' : ` de ${a}`} al ${d2} de ${MESES[m2 - 1]} de ${a2}`
 }
-const numero = new Intl.NumberFormat('es-SV')
+const numero = new Intl.NumberFormat(PAIS.idioma)
 /** Lo que dice cada fuente, tal como lo dice. Sin cifra no se inventa una. */
 export function victimas(h: Hecho): string {
   const v = h.fuentes.flatMap((c: Cita) => [c.minimo, c.maximo]).filter((n): n is number => n !== null)

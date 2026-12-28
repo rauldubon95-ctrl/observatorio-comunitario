@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.jpg binary
+# Archivos que producen los programas de «scripts»: no se revisan línea por línea.
+public/teselas/** linguist-generated -diff
+public/geo/** linguist-generated
+src/datos/territorio.json linguist-generated
+servidor/entorno.d.ts linguist-generated
+base/migraciones/05_territorio_sv.sql linguist-generated
+base/migraciones/*.sql linguist-detectable linguist-language=PLpgSQL

@@ -133,12 +133,12 @@ describe('territorio de El Salvador', () => {
     for (const t of TERRITORIOS.filter((t) => t.nivel === 2)) expect(hijos(t.codigo).length).toBeGreaterThan(0)
   })
   it('todos los distritos aparecen en el mapa', () => {
-    const mapa = JSON.parse(readFileSync('public/geo/sv.json', 'utf8'))
+    const mapa = JSON.parse(readFileSync('public/geo/territorio.json', 'utf8'))
     const enMapa = new Set(mapa.objects.distritos.geometries.map((g: { properties: { c: string } }) => g.properties.c))
     expect(TERRITORIOS.filter((t) => t.nivel === 3 && !enMapa.has(t.codigo))).toEqual([])
   })
   it('cada forma se dibuja por dentro y no al revés', () => {
-    const mapa = JSON.parse(readFileSync('public/geo/sv.json', 'utf8'))
+    const mapa = JSON.parse(readFileSync('public/geo/territorio.json', 'utf8'))
     const areas = (feature(mapa, mapa.objects.distritos) as unknown as GeoJSON.FeatureCollection).features.map((f) => geoArea(f) * 6371 ** 2)
     expect(Math.max(...areas)).toBeLessThan(1000)
     expect(areas.reduce((a, b) => a + b)).toBeGreaterThan(19_000)
@@ -268,7 +268,7 @@ describe('mapa con satélite', () => {
     expect(ajustar(2, 9999, -5)).toEqual({ k: 2, x: 400, y: 0 })
   })
   it('cada departamento, municipio y distrito se puede ver completo y más de cerca que su nivel de arriba', () => {
-    const { silueta } = plano(JSON.parse(readFileSync('public/geo/sv.json', 'utf8')) as Topo, '')
+    const { silueta } = plano(JSON.parse(readFileSync('public/geo/territorio.json', 'utf8')) as Topo, '')
     expect(silueta('SV-NO-EXISTE')).toBeNull()
     for (const t of TERRITORIOS.filter((x) => x.nivel > 0)) {
       const [[a, b], [c, d]] = silueta(t.codigo)!.caja, v = encuadre([[a, b], [c, d]])
@@ -278,12 +278,12 @@ describe('mapa con satélite', () => {
     }
   })
   it('el país y cualquier departamento se acercan hasta ver unas tres cuadras', () => {
-    const topo = JSON.parse(readFileSync('public/geo/sv.json', 'utf8')) as Topo
+    const topo = JSON.parse(readFileSync('public/geo/territorio.json', 'utf8')) as Topo
     expect(topeDe(plano(topo, '').mundo)).toBe(TOPE)
     for (const d of ['', ...TERRITORIOS.filter((t) => t.nivel === 1).map((t) => t.codigo)]) { const { mundo } = plano(topo, d), m = metros(mundo, topeDe(mundo)); expect(m > 290 && m < 310, `${d} ${m}`).toBe(true) }
   })
   it('lo que solo se sabe por distrito se marca al ver el distrito completo, nunca entre las casas', () => {
-    const { silueta, mundo } = plano(JSON.parse(readFileSync('public/geo/sv.json', 'utf8')) as Topo, '')
+    const { silueta, mundo } = plano(JSON.parse(readFileSync('public/geo/territorio.json', 'utf8')) as Topo, '')
     for (const t of TERRITORIOS.filter((x) => x.nivel === 3)) expect(metros(mundo, encuadre(silueta(t.codigo)!.caja).k), t.codigo).toBeGreaterThan(A_PIE)
     expect(avisosDe({ aviso: true, aPie: true, fondo: 'terreno' }, true)).toEqual([DE_CERCA.limites, DE_CERCA.sinLugar])
     expect(avisosDe({ aviso: true, aPie: false, fondo: 'imagen' }, true)).toEqual([DE_CERCA.limites, DE_CERCA.imagen])

@@ -1,0 +1,14 @@
+AH|Ahuachapán
+SA|Santa Ana
+SO|Sonsonate
+CH|Chalatenango
+LI|La Libertad
+SS|San Salvador
+CU|Cuscatlán
+PA|La Paz
+CA|Cabañas
+SV|San Vicente
+US|Usulután
+SM|San Miguel
+MO|Morazán
+UN|La Unión

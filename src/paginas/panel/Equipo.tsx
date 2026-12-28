@@ -5,6 +5,7 @@ import { Qr } from '../../componentes/Qr.tsx'
 import { Aviso, Campo, fechaCorta, fechaLarga, useAccion, useCarga } from '../../componentes/ui.tsx'
 import { llamar, type Cliente } from '../../lib/clientes.ts'
 import type { Rol } from '../../lib/tipos.ts'
+import { PAIS, SITIO } from '../../sitio.ts'
 
 const ROLES: Record<Rol, string> = { administrador: 'Administra', moderador: 'Revisa reportes', recolector: 'Recolecta' }
 type Datos = {
@@ -78,7 +79,7 @@ export function Invitar({ c, organizacion, roles, listo }: { c: Cliente; organiz
 
 /** Lo que se manda a la persona. Va escrito aquí para que quien invita no tenga que explicar los pasos. */
 const mensajeDeInvitacion = (vence: string) => [
-  `Le escribo para invitarle a entrar al Observatorio Comunitario, un sitio con mapas, datos y casos de los territorios de El Salvador.\n\nDesde su teléfono:\n1. Abra este enlace: `,
+  `Le escribo para invitarle a entrar al ${SITIO.nombre}, un sitio con mapas, datos y casos de los territorios de ${PAIS.nombre}.\n\nDesde su teléfono:\n1. Abra este enlace: `,
   `\n2. Escriba su nombre, el correo que prefiera y una contraseña que solo usted sepa.\n3. Instale Google Authenticator, que es gratis, y siga los pasos de la página para proteger su cuenta.\n\nEl enlace es solo para usted: sirve una sola vez y vence el ${fechaLarga(vence)}. Nadie del Observatorio le pedirá su contraseña ni los 6 números. Si se traba en algún paso, escríbame.`,
 ] as const
 
@@ -114,7 +115,7 @@ export function InvitacionLista({ rol, etiqueta, espacio, codigo, vence, otra }:
         {!recolecta && <>
           {/* Abre la aplicación del teléfono sin pasar por ninguna página: el código no viaja en una dirección web. */}
           {tactil && <a className="boton-normal" href={`whatsapp://send?text=${encodeURIComponent(mensaje)}`}><Burbuja />WhatsApp</a>}
-          <a className="boton-normal" href={`mailto:?subject=${encodeURIComponent('Invitación al Observatorio Comunitario')}&body=${encodeURIComponent(mensaje.replaceAll('\n', '\r\n'))}`}>Por correo</a>
+          <a className="boton-normal" href={`mailto:?subject=${encodeURIComponent(`Invitación al ${SITIO.nombre}`)}&body=${encodeURIComponent(mensaje.replaceAll('\n', '\r\n'))}`}>Por correo</a>
         </>}
       </div>
       {!recolecta && enPersona}
@@ -130,7 +131,7 @@ export function InvitacionLista({ rol, etiqueta, espacio, codigo, vence, otra }:
 /** Solo existe en papel. No dice de qué organización es: si se pierde, no señala a nadie. */
 const Tarjeta = ({ enlace, codigo, etiqueta, vence }: { enlace: string; codigo: string; etiqueta: string; vence: string }) => (
   <div className="tarjeta hidden w-[150mm] border-2 border-dashed border-suave p-6 print:block" data-testid="tarjeta">
-    <p className="text-sm font-semibold text-suave">Observatorio Comunitario</p>
+    <p className="text-sm font-semibold text-suave">{SITIO.nombre}</p>
     <p className="text-xl font-bold">Invitación para {etiqueta}</p>
     <div className="mt-3 flex items-center gap-5">
       <Qr texto={enlace} alt="Código QR de la invitación" className="w-[56mm] shrink-0" />
@@ -156,7 +157,7 @@ export function Bitacora({ c, organizacion }: { c: Cliente; organizacion: string
       {error && <Aviso tipo="error">{error}</Aviso>}
       <ul className="mt-3">{datos?.map((b, i) => (
         <li key={i} className="border-b border-linea py-2"><strong>{b.persona}</strong> {ACCIONES[b.accion] ?? b.accion}{b.objeto?.startsWith('OBS-') && ` ${b.objeto}`}
-          <span className="block text-sm text-suave">{new Date(b.fecha).toLocaleString('es-SV', { dateStyle: 'medium', timeStyle: 'short' })}</span></li>))}</ul>
+          <span className="block text-sm text-suave">{new Date(b.fecha).toLocaleString(PAIS.idioma, { dateStyle: 'medium', timeStyle: 'short' })}</span></li>))}</ul>
     </section>
   )
 }

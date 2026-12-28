@@ -1,0 +1,11 @@
+name: Una idea o una réplica
+description: Algo que ayudaría, o dudas al instalarlo en otro lugar.
+labels: [idea]
+body:
+  - type: textarea
+    id: que
+    attributes: { label: "Qué quiere lograr y a quién le serviría" }
+    validations: { required: true }
+  - type: textarea
+    id: como
+    attributes: { label: "Cómo lo imagina, o en qué paso de la guía se trabó" }

@@ -6,4 +6,4 @@ Disallow: /recolectar
 Disallow: /unirse
 Disallow: /organizaciones
 
-Sitemap: https://observatorio-comunitario.raul-dubon95.workers.dev/sitemap.xml
+Sitemap: {ORIGEN}/sitemap.xml

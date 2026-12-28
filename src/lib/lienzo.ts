@@ -1,4 +1,5 @@
 // Dónde se dibuja una ficha: en una imagen o en un PDF. Todo ocurre en el navegador de quien la descarga; nada se envía a ningún servidor.
+import { PAIS, SITIO } from '../sitio.ts'
 export type Pinta = { relleno?: string; trazo?: string; grosor?: number }
 export interface Lienzo {
   medir: (t: string, tam: number, negrita?: boolean) => number
@@ -104,10 +105,10 @@ export class LienzoPdf implements Lienzo {
     const objeto = (n: number, cuerpo: string, datos?: Uint8Array) => { donde[n] = largo; poner(`${n} 0 obj\n${cuerpo}\n`); if (datos) { poner('stream\n'); poner(datos); poner('\nendstream\n') } poner('endobj\n') }
     const utf16 = `<feff${[...this.titulo].map((l) => l.codePointAt(0)!.toString(16).padStart(4, '0')).join('')}>`
     poner('%PDF-1.7\n')
-    objeto(1, '<< /Type /Catalog /Pages 2 0 R /Lang (es-SV) /ViewerPreferences << /DisplayDocTitle true >> >>')
+    objeto(1, `<< /Type /Catalog /Pages 2 0 R /Lang (${PAIS.idioma}) /ViewerPreferences << /DisplayDocTitle true >> >>`)
     objeto(2, `<< /Type /Pages /Count ${this.hojas.length} /Kids [${this.hojas.map((_, i) => `${6 + i * 2} 0 R`).join(' ')}] >>`)
     for (const [i, f] of ['Helvetica', 'Helvetica-Bold'].entries()) objeto(3 + i, `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`)
-    objeto(5, `<< /Title ${utf16} /Creator (Observatorio Comunitario) >>`)
+    objeto(5, `<< /Title ${utf16} /Creator (${SITIO.nombre}) >>`)
     const primera = 6 + this.hojas.length * 2, dibujos = this.imagenes.length ? ` /XObject << ${this.imagenes.map((_, i) => `/I${i + 1} ${primera + i} 0 R`).join(' ')} >>` : ''
     for (const [i, h] of this.hojas.entries()) {
       const crudo = new TextEncoder().encode(`${n2(k)} 0 0 ${n2(-k)} 0 ${n2(this.alto * k)} cm 1 j\n${h.join('\n')}`)

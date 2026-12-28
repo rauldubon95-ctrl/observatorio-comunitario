@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { SITIO } from '../sitio.ts'
 
 const Hoja = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => (
   <div className="mx-auto max-w-3xl space-y-4 px-4 py-8 [&_h2]:mt-8 [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5"><h1>{titulo}</h1>{children}</div>
@@ -30,8 +31,8 @@ export const Acerca = () => (
     <h2>Para participar</h2>
     <p>Para recolectar hace falta una invitación de una organización. Si ya la tiene, vaya a <Link to="/recolectar">Recolectar</Link>. Hay otras formas de ayudar: véalas en <Link to="/colaborar">Cómo colaborar</Link>.</p>
     <h2>Datos y código</h2>
-    <p>El programa es libre, con licencia AGPL-3.0: <a href="https://github.com/rauldubon95-ctrl/observatorio-comunitario" rel="noreferrer">ver el código</a>.</p>
-    <p>Observatorio Comunitario, de José Raúl Dubón Huezo.</p>
+    <p>El programa es libre, con licencia AGPL-3.0: <a href={SITIO.codigo} rel="noreferrer">ver el código</a>.</p>
+    <p>{SITIO.nombre}, de {SITIO.dirige.nombre}.</p>
     <p className="text-sm text-suave">Límites territoriales: los del censo 2024, simplificados para que el mapa cargue rápido. Son una referencia visual, no límites legales. Ríos y lagos: <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© colaboradores de OpenStreetMap</a>.</p>
   </Hoja>
 )
@@ -40,7 +41,7 @@ export const Privacidad = () => (
   <Hoja titulo="Aviso de privacidad">
     <p className="text-sm text-suave">Versión 2026-12.</p>
     <h2>Quién responde por los datos</h2>
-    <p>José Raúl Dubón Huezo, director del Observatorio Comunitario. Los asuntos sobre datos se atienden por el <Link to="/solicitud">formulario de solicitudes</Link>. De los reportes responde también la organización que los recoge y los publica.</p>
+    <p>{SITIO.dirige.nombre}, director del {SITIO.nombre}. Los asuntos sobre datos se atienden por el <Link to="/solicitud">formulario de solicitudes</Link>. De los reportes responde también la organización que los recoge y los publica.</p>
     <h2>Visitas al sitio</h2>
     <p>Contamos cuántas visitas, páginas y descargas hay cada día, y en qué grupo de países. Solo guardamos totales: no la dirección IP, ni el dispositivo, ni qué lugar miró usted. No usamos <em>cookies</em> ni servicios de otras empresas para contar. Si su navegador pide que no lo rastreen, no lo contamos.</p>
     <p>Los botones de WhatsApp y Facebook son enlaces: no cargan nada de esas empresas aquí. Si los toca, se abre su aplicación o su sitio, y desde ahí rigen sus reglas.</p>

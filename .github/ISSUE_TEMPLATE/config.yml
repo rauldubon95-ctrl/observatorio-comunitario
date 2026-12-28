@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falla de seguridad
+    url: https://github.com/rauldubon95-ctrl/observatorio-comunitario/security/advisories/new
+    about: Avísela en privado. No la escriba aquí.
+  - name: Reportar un problema de su comunidad
+    url: https://observatorio-comunitario.raul-dubon95.workers.dev/colaborar
+    about: Este espacio es solo para el programa. En el sitio se explica cómo participar.

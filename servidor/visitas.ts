@@ -1,3 +1,4 @@
+import { PAIS } from '../src/sitio.ts'
 // Cuenta visitas y descargas sin saber de quién son. De cada petición solo se toma a qué grupo pertenece
 // (un país agrupado, una empresa de IA) y se suma uno. Nada de esto se guarda junto ni se puede relacionar.
 
@@ -26,8 +27,8 @@ export function programa(p: Request): Programa | undefined {
   return hallado && { tipo: hallado[1], nombre: hallado[2] }
 }
 
-const CENTROAMERICA = new Set(['GT', 'BZ', 'HN', 'NI', 'CR', 'PA'])
-export const region = (pais: unknown) => (pais === 'SV' ? 'sv' : CENTROAMERICA.has(String(pais)) ? 'centroamerica' : 'otro')
+const VECINOS = new Set<string>(PAIS.vecinos)
+export const region = (pais: unknown) => (pais === PAIS.codigo ? 'sv' : VECINOS.has(String(pais)) ? 'centroamerica' : 'otro')
 
 export type Suceso = [tipo: string, detalle: string]
 /** Lo que puede avisar una página. La lista exacta de lo que se cuenta está en la base. */

@@ -1,5 +1,6 @@
 import { contarDescarga, type Descargado } from '../lib/contar.ts'
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
+import { PAIS } from '../sitio.ts'
 
 export function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: ReactNode; children: (p: { id: string; 'aria-describedby'?: string; className: string }) => ReactNode }) {
   const id = useId()
@@ -86,6 +87,6 @@ export function useCarga<T>(f: () => Promise<T>, dependencias: unknown[]) {
   return { ...estado, recargar: useCallback(() => setVuelta((v) => v + 1), []) }
 }
 
-export const fechaCorta = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV', { day: 'numeric', month: 'short', year: 'numeric' })
-export const fechaLarga = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' })
-export const mes = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('es-SV', { month: 'long', year: 'numeric' })
+export const fechaCorta = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(PAIS.idioma, { day: 'numeric', month: 'short', year: 'numeric' })
+export const fechaLarga = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(PAIS.idioma, { day: 'numeric', month: 'long', year: 'numeric' })
+export const mes = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(PAIS.idioma, { month: 'long', year: 'numeric' })

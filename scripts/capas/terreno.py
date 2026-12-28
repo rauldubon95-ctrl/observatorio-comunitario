@@ -43,7 +43,7 @@ def altura(y, alto):
 
 def sombra(h):
     """Relieve con luz de cuatro lados y más fuerte la del noroeste, para que ninguna ladera quede negra."""
-    paso = s.PASO * math.cos(math.radians(13.7))
+    paso = s.PASO * math.cos(math.radians(s.CONFIG['latitud']))
     h = cv2.GaussianBlur(h, (0, 0), 0.8)
     dx, dy = cv2.Sobel(h, cv2.CV_32F, 1, 0, scale=1 / 8) / paso * 1.35, cv2.Sobel(h, cv2.CV_32F, 0, 1, scale=1 / 8) / paso * 1.35
     n = 1 / np.sqrt(dx * dx + dy * dy + 1)

@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ALTO, ANCHO, plano, type Topo, useArchivo } from '../lib/dibujo.ts'
-import { CREDITOS } from '../lib/fondos.ts'
+import { CREDITOS, type Fondo } from '../lib/fondos.ts'
 import { nombreZona, territorio } from '../lib/territorio.ts'
 import { A_PIE, alrededor, encuadre, medida, metros, topeDe, useAcercar, type Vista } from './acercar.ts'
 import { useBase } from './Base.tsx'
+import { PAIS } from '../sitio.ts'
 
 export type Pais = ReturnType<typeof plano>
 /** El país dibujado una sola vez para todos los mapitas de la página. */
-export const usePais = () => { const topo = useArchivo<Topo>('/geo/sv.json'); return useMemo(() => (topo ? paisDe(topo) : undefined), [topo]) }
+export const usePais = () => { const topo = useArchivo<Topo>('/geo/territorio.json'); return useMemo(() => (topo ? paisDe(topo) : undefined), [topo]) }
 const dibujados = new WeakMap<Topo, Pais>()
 const paisDe = (t: Topo) => { let p = dibujados.get(t); if (!p) dibujados.set(t, (p = plano(t, ''))); return p }
 
 export type Sitio = { /** Para reconocerlo. */ codigo: string; titulo: string; territorio: string; color: string; punto?: { lon: number; lat: number } }
+/** Lo que se veía en el mapita: al abrirlo en grande sigue igual. */
+export type Viendo = { fondo: Fondo; vista: Vista }
 /** Con cuántos metros de ancho empieza, y cuántos se ven al acercarse todo. Más cerca, el punto parecería señalar una casa. */
 const AL_LLEGAR = 9000, LO_MAS_CERCA = 900
 /** El círculo que reemplaza a la marca de cerca, en metros. Es una referencia: nadie midió la zona. */
@@ -30,18 +33,18 @@ function Escala({ porPixel, cabe }: { porPixel: number; cabe: number }) {
 }
 /** En qué parte del país queda lo que se está viendo. */
 const Donde = ({ pais, vista }: { pais: Pais; vista: Vista }) => {
-  const contorno = useMemo(() => pais.silueta('SV')!.d, [pais]), x = vista.x + ANCHO / vista.k / 2, y = vista.y + ALTO / vista.k / 2, w = Math.max(26, ANCHO / vista.k), h = Math.max(20, ALTO / vista.k)
+  const contorno = useMemo(() => pais.silueta(PAIS.codigo)!.d, [pais]), x = vista.x + ANCHO / vista.k / 2, y = vista.y + ALTO / vista.k / 2, w = Math.max(26, ANCHO / vista.k), h = Math.max(20, ALTO / vista.k)
   return <svg aria-hidden viewBox="0 0 800 460" className="w-24 rounded-sm border border-suave bg-white/90 sm:w-32"><path d={contorno} className="fill-anil-1 stroke-tinta" strokeWidth={5} /><rect x={x - w / 2} y={y - h / 2} width={w} height={h} className="fill-alerta/40 stroke-alerta" strokeWidth={9} /></svg>
 }
 
 const BOTON = 'flex size-10 items-center justify-center rounded-md border border-suave bg-white text-xl font-bold text-tinta shadow-sm hover:bg-anil-0 disabled:text-suave/50 sm:size-8'
 
 /** Un mapa pequeño que funciona: se mueve, se acerca y cambia entre calles y satélite. Todo sale de los archivos de este sitio. */
-export function MapaLugar({ pais, sitio, grande = false, ampliar, className = '' }: { pais: Pais; sitio: Sitio; /** Ocupa casi toda la pantalla: lleva más ayudas para orientarse. */ grande?: boolean; /** Lo abre en grande. */ ampliar?: () => void; className?: string }) {
+export function MapaLugar({ pais, sitio, grande = false, viendo, ampliar, className = '' }: { pais: Pais; sitio: Sitio; /** Ocupa casi toda la pantalla: lleva más ayudas para orientarse. */ grande?: boolean; viendo?: Viendo; /** Lo abre en grande. */ ampliar?: (v: Viendo) => void; className?: string }) {
   const zona = useMemo(() => pais.silueta(sitio.territorio), [pais, sitio.territorio]), punto = useMemo(() => (sitio.punto ? pais.punto(sitio.punto.lon, sitio.punto.lat) : undefined), [pais, sitio.punto])
   const inicio = useMemo(() => (punto ? alrededor(pais.mundo, punto, AL_LLEGAR) : encuadre(zona!.caja, 1.3)), [pais, punto, zona]), tope = Math.round((topeDe(pais.mundo) * 300) / LO_MAS_CERCA)
-  const { vista, viajar, montar, bajar, mover, soltar, paso } = useAcercar(sitio.codigo, tope, inicio), { k } = vista
-  const base = useBase(pais, vista, { inicial: { fondo: 'plano', calles: true, lugares: true }, hayColor: false, dentro: true }), foto = base.fondo === 'imagen', cerca = metros(pais.mundo, k) < A_PIE
+  const { vista, viajar, montar, bajar, mover, soltar, paso } = useAcercar(sitio.codigo, tope, viendo?.vista ?? inicio), { k } = vista
+  const base = useBase(pais, vista, { inicial: { fondo: viendo?.fondo ?? 'plano', calles: true, lugares: true }, hayColor: false, dentro: true }), foto = base.fondo === 'imagen', cerca = metros(pais.mundo, k) < A_PIE
   const [caja, setCaja] = useState({ ancho: 300, s: 0.375 }), marco = useRef<HTMLDivElement>(null)
   useEffect(() => { const o = new ResizeObserver(([e]) => { const { width, height } = e!.contentRect; if (width) setCaja({ ancho: width, s: medida(width, height).s }) }); o.observe(marco.current!); return () => o.disconnect() }, [])
   const px = 1 / (k * caja.s), lado = (grande ? 9 : 7) * px, radio = CIRCULO / (metros(pais.mundo, k) / (ANCHO / k)), nombre = `Mapa de ${sitio.titulo}, ${nombreZona(sitio.territorio)}`
@@ -65,7 +68,7 @@ export function MapaLugar({ pais, sitio, grande = false, ampliar, className = ''
         {grande && <button type="button" className={BOTON} aria-label="Volver al lugar de la noticia" onClick={() => viajar(inicio)}><svg viewBox="0 0 16 16" width="16" height="16" className="fill-none stroke-current" strokeWidth={2} aria-hidden><circle cx="8" cy="8" r="4" /><path d="M8 1v4M8 11v4M1 8h4M11 8h4" /></svg></button>}
       </div>
       <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
-        {ampliar && <button type="button" className={BOTON} aria-label="Ver el mapa en grande" onClick={ampliar}><svg viewBox="0 0 16 16" width="16" height="16" className="fill-none stroke-current" strokeWidth={2} aria-hidden><path d="M10 2h4v4M14 2 9 7M6 14H2v-4M2 14l5-5" /></svg></button>}
+        {ampliar && <button type="button" className={BOTON} aria-label="Ver el mapa en grande" onClick={() => ampliar({ fondo: base.fondo, vista })}><svg viewBox="0 0 16 16" width="16" height="16" className="fill-none stroke-current" strokeWidth={2} aria-hidden><path d="M10 2h4v4M14 2 9 7M6 14H2v-4M2 14l5-5" /></svg></button>}
         {grande && <Donde pais={pais} vista={vista} />}
       </div>
       <div className="pointer-events-none absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
@@ -100,7 +103,7 @@ export function PieMapa({ sitio }: { sitio: Sitio }) {
 }
 
 /** El mismo mapita, a casi toda la pantalla. */
-export function MapaEnGrande({ pais, sitio, cerrar }: { pais: Pais; sitio: Sitio; cerrar: () => void }) {
+export function MapaEnGrande({ pais, sitio, viendo, cerrar }: { pais: Pais; sitio: Sitio; viendo: Viendo; cerrar: () => void }) {
   const dialogo = useRef<HTMLDialogElement>(null)
   useEffect(() => { const d = dialogo.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
   return (
@@ -110,7 +113,7 @@ export function MapaEnGrande({ pais, sitio, cerrar }: { pais: Pais; sitio: Sitio
           <div><h2 id="en-grande">{sitio.titulo}</h2><p className="text-sm text-suave">{nombreZona(sitio.territorio)}</p></div>
           <button type="button" className="boton-normal shrink-0" onClick={() => dialogo.current!.close()}>Cerrar</button>
         </div>
-        <MapaLugar pais={pais} sitio={sitio} grande className="min-h-0 flex-1" />
+        <MapaLugar pais={pais} sitio={sitio} viendo={viendo} grande className="min-h-0 flex-1" />
         <details className="max-h-[40%] shrink-0 overflow-y-auto px-4 py-2 text-sm"><summary className="min-h-11 cursor-pointer content-center font-semibold">Qué tan exacto es el punto y de dónde sale el mapa</summary><div className="pb-3"><PieMapa sitio={sitio} /></div></details>
       </div>
     </dialog>

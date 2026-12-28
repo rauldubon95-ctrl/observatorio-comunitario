@@ -1,0 +1,18 @@
+name: Algo no funciona
+description: Una pantalla, un botón o una descarga que falla.
+labels: [falla]
+body:
+  - type: markdown
+    attributes:
+      value: "Lo que escriba aquí es público. No incluya nombres, teléfonos, documentos ni claves. Si es una falla de seguridad, avísela en privado."
+  - type: textarea
+    id: que
+    attributes: { label: "Qué pasó y qué esperaba que pasara" }
+    validations: { required: true }
+  - type: textarea
+    id: pasos
+    attributes: { label: "Cómo repetirlo", placeholder: "1. Entré a…\n2. Toqué…" }
+    validations: { required: true }
+  - type: input
+    id: equipo
+    attributes: { label: "Teléfono o computadora, y navegador", placeholder: "Android, Chrome" }

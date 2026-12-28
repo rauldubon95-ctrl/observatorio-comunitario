@@ -3,6 +3,7 @@ import { Aviso, fechaCorta, Opciones, useCarga } from '../../componentes/ui.tsx'
 import { numero } from '../../lib/capas.ts'
 import { llamar, type Cliente } from '../../lib/clientes.ts'
 import { aCsv, descargar } from '../../lib/csv.ts'
+import { PAIS, SITIO } from '../../sitio.ts'
 
 type Medida = 'visitas' | 'paginas' | 'descargas' | 'ia'
 type Dia = { dia: string } & Record<Medida, number>
@@ -19,8 +20,8 @@ const MEDIDAS: Record<Medida, { nombre: string; tipo: string; ayuda: string }> =
 }
 const NOMBRES: Record<string, Record<string, string>> = {
   pagina: { mapa: 'Mapa', publicacion: 'Detalle de un caso', analisis: 'Análisis', ambiente: 'Ambiente', transporte: 'Transporte', historia: 'Historia', acerca: 'Acerca', privacidad: 'Aviso de privacidad', solicitud: 'Solicitudes', colaborar: 'Cómo colaborar' },
-  origen: { directo: 'Directo o sin dato', google: 'Google', buscador: 'Otro buscador', facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube', whatsapp: 'WhatsApp', x: 'X', ia: 'Una IA', rauldubon: 'rauldubon.org', otro: 'Otro sitio' },
-  visita: { sv: 'El Salvador', centroamerica: 'Resto de Centroamérica', otro: 'Otros países' },
+  origen: { directo: 'Directo o sin dato', google: 'Google', buscador: 'Otro buscador', facebook: 'Facebook', instagram: 'Instagram', youtube: 'YouTube', whatsapp: 'WhatsApp', x: 'X', ia: 'Una IA', rauldubon: SITIO.sitioPropio, otro: 'Otro sitio' },
+  visita: { sv: PAIS.nombre, centroamerica: `Resto de ${PAIS.region}`, otro: 'Otros países' },
   ia: { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini', perplexity: 'Perplexity', copilot: 'Copilot', meta: 'Meta', mistral: 'Mistral', apple: 'Apple', amazon: 'Amazon', commoncrawl: 'Common Crawl', otra: 'Otra' },
   buscador: { google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', yandex: 'Yandex', otro: 'Otro' },
 }

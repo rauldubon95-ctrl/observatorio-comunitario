@@ -34,4 +34,6 @@
 | Compartir con enlaces a WhatsApp y Facebook, sin sus programas | La gente ya comparte ahí. Un enlace no rastrea a nadie mientras no se toque | Al tocarlo, rigen las reglas de esas empresas |
 | Invitación con QR; tarjeta en papel solo para quien administra o revisa | Escanear en persona es más fácil y más seguro que mandar un enlace. Un papel podría mostrar quién recolecta | Quien recolecta tiene que escanear en el momento o recibir el enlace |
 | Internet en casa y uso de internet, por separado | Son dos preguntas distintas del censo y dan respuestas distintas: el teléfono conecta a quien no tiene servicio en casa | Hay que explicar la diferencia cada vez que se muestran |
+| Lo que cambia de una instalación a otra vive en `sitio.json`, y una prueba lo cuida | Quien haga una copia edita un archivo y no tiene que buscar en todo el programa | Los nombres de los niveles y los textos legales siguen en las páginas |
+| Un mapa pequeño en cada noticia, con las mismas piezas del grande | Se ve dónde es sin salir de la lectura, y no hay dos mapas que mantener | De cerca se muestra un círculo y no un punto: nadie midió el lugar exacto |
 | Los estudios se resumen con palabras propias y se muestran aunque se contradigan | El resumen original tiene dueño, y elegir solo los que coinciden sería opinar | Alguien tiene que leerlos y escribir el resumen |

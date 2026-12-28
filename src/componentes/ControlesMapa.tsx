@@ -5,6 +5,7 @@ import type { Nivel } from '../lib/tipos.ts'
 import type { Caja } from '../lib/dibujo.ts'
 import { ALTO, ANCHO } from '../lib/dibujo.ts'
 import { encuadre, TODO, type Vista } from './acercar.ts'
+import { PAIS } from '../sitio.ts'
 
 /** «distrito de San Fernando, Morazán»: hay lugares que se llaman igual en dos departamentos. */
 export const lugarDe = (codigo: string) => { const t = territorio(codigo); return t && t.nivel ? `${NIVELES[t.nivel as Nivel].uno} de ${t.nombre}${t.nivel > 1 ? `, ${ruta(codigo)[1]!.nombre}` : ''}` : undefined }
@@ -44,7 +45,7 @@ export function useFoco(silueta: ((codigo: string) => { d: string; caja: Caja } 
 
 /** El camino del país al lugar. Cada nombre acerca el mapa a ese nivel. */
 export function Camino({ departamento, foco, enfocar, ayuda, children }: { departamento: string; foco: string; enfocar: (codigo: string) => void; ayuda: string; children?: ReactNode }) {
-  const lista = ruta(foco || departamento || 'SV').slice(departamento ? 1 : 0), fila = useRef<HTMLOListElement>(null)
+  const lista = ruta(foco || departamento || PAIS.codigo).slice(departamento ? 1 : 0), fila = useRef<HTMLOListElement>(null)
   useEffect(() => { if (fila.current) fila.current.scrollLeft = fila.current.scrollWidth }, [foco, departamento])
   return (
     <div className="mb-2 flex items-center justify-between gap-3 print:hidden">

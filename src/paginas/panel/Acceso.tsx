@@ -4,6 +4,7 @@ import { Qr } from '../../componentes/Qr.tsx'
 import { Aviso, Campo, useAccion } from '../../componentes/ui.tsx'
 import { canjear, confirmarFactor, crearCuenta, entrar, iniciarFactor, revisarCodigo, type Cliente } from '../../lib/clientes.ts'
 import { leerCodigo } from '../../lib/folio.ts'
+import { SITIO } from '../../sitio.ts'
 
 type P = { c: Cliente; listo: () => void }
 const Caja = ({ titulo, antes, children }: { titulo: string; antes?: ReactNode; children: ReactNode }) => <div className="mx-auto max-w-md px-4 py-8">{antes}<h1>{titulo}</h1>{children}</div>
@@ -153,7 +154,7 @@ export function Factor({ c, listo, salir }: P & { salir: () => void }) {
     void hacer(async () => {
       const f = await iniciarFactor(c)
       if (f.activo) return setAlta({})
-      const enlace = `otpauth://totp/${encodeURIComponent(`Observatorio Comunitario:${f.correo}`)}?secret=${f.secreto}&issuer=${encodeURIComponent('Observatorio Comunitario')}`
+      const enlace = `otpauth://totp/${encodeURIComponent(`${SITIO.nombre}:${f.correo}`)}?secret=${f.secreto}&issuer=${encodeURIComponent(SITIO.nombre)}`
       setAlta({ enlace, secreto: f.secreto })
     })
   }, [c, hacer])
@@ -185,7 +186,7 @@ export function Factor({ c, listo, salir }: P & { salir: () => void }) {
           <p><strong>3.</strong> Escriba los 6 números que muestra la aplicación. Cambian cada 30 segundos.</p>
         </div>
       )}
-      {alta && !alta.enlace && <p className="mt-3">Su contraseña es correcta. Ahora abra en su teléfono la aplicación de códigos que usó al crear la cuenta, por ejemplo Google Authenticator o Aegis, y busque «Observatorio Comunitario». Escriba los 6 números que muestra: cambian cada 30 segundos.</p>}
+      {alta && !alta.enlace && <p className="mt-3">Su contraseña es correcta. Ahora abra en su teléfono la aplicación de códigos que usó al crear la cuenta, por ejemplo Google Authenticator o Aegis, y busque «{SITIO.nombre}». Escriba los 6 números que muestra: cambian cada 30 segundos.</p>}
       <form onSubmit={enviar} className="mt-6 space-y-5">
         <Campo etiqueta="Código de 6 números">{(p) => <input {...p} required inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={codigo} onChange={(e) => setCodigo(e.target.value)} />}</Campo>
         {error && <Aviso tipo="error">{error}</Aviso>}

@@ -70,7 +70,9 @@ export function useBase(dibujo: Dibujo | null, vista: Vista, { inicial = {}, enc
     if (!width) return
     const { s, dx, dy } = medida(width, height), pantalla = s * ANCHO, orilla = { x: dx / pantalla, y: dy / (s * ALTO) }
     // Un cuadro con la forma del dibujo da orillas de menos de un punto: se cuentan como ninguna.
-    setMide({ pantalla, orilla: orilla.x < 0.005 && orilla.y < 0.005 ? SIN_ORILLA : orilla })
+    const nueva = orilla.x < 0.005 && orilla.y < 0.005 ? SIN_ORILLA : orilla
+    // Si mide lo mismo se deja como estaba: un valor nuevo cada vez volvería a dibujar las calles sin parar.
+    setMide((m) => (m.pantalla === pantalla && m.orilla.x === nueva.x && m.orilla.y === nueva.y ? m : { pantalla, orilla: nueva }))
   }); ojo.current.observe(e) }, [])
   const mundo = dibujo?.mundo ?? 1, denso = Math.log2((mundo * vista.k) / 512) >= CERCA
   // Al acercarse, aunque sea a un departamento, aparece el territorio: un color liso no lo deja ver.

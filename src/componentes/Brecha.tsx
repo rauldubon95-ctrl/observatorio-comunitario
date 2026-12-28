@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { numero, type DatosMapa } from '../lib/capas.ts'
 import { leerInternet } from '../lib/resumen.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
+import { PAIS } from '../sitio.ts'
 
 const W = 460, H = 348, PISO = 306, X = (v: number) => 14 + (v / 100) * (W - 28)
 /** Se escriben solo unos cuantos, para reconocer la gráfica. Los demás salen al tocar su círculo. */
-const ROTULOS = ['SV-SS-CENTRO-SAN-SALVADOR', 'SV-SA-CENTRO-SANTA-ANA', 'SV-LI-ESTE-ANTIGUO-CUSCATLAN', 'SV-SM-CENTRO-SAN-MIGUEL', 'SV-SS-ESTE-SOYAPANGO']
+const ROTULOS = PAIS.ciudades
 const nombreDe = (c: string) => `${territorio(c)!.nombre} (${ruta(c)[1]!.nombre})`
 
 /** Un círculo por distrito: más a la derecha, más hogares con internet; más grande, más hogares. */

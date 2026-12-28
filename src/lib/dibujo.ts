@@ -21,7 +21,7 @@ export function cargar<T>(archivo: string): Promise<T> {
   if (!recordados.has(archivo)) recordados.set(archivo, fetch(archivo, { cache: archivo === INDICE ? 'no-cache' : 'default' }).then((r) => { if (!r.ok) throw new Error('No se pudo cargar el mapa. Recargue la página.'); return r.json() }).catch((e) => { recordados.delete(archivo); throw e }))
   return recordados.get(archivo) as Promise<T>
 }
-export const cargarTopo = () => cargar<Topo>('/geo/sv.json')
+export const cargarTopo = () => cargar<Topo>('/geo/territorio.json')
 export function useArchivo<T>(archivo: string | null): T | undefined {
   const [x, setX] = useState<{ archivo: string; datos: T }>()
   useEffect(() => {

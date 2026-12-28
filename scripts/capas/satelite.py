@@ -36,8 +36,9 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', GDAL_HTTP_MULTIRANGE='YES', GDAL_HTTP_MERGE_CONSECUTIVE_RANGES='YES', VSI_CACHE='TRUE', GDAL_HTTP_MAX_RETRY='5', GDAL_HTTP_RETRY_DELAY='2')
 T = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 SALIDA = RAIZ / 'public/teselas'
+CONFIG = json.loads((RAIZ / 'sitio.json').read_text(encoding='utf8'))['pais']
 LIMITES = gpd.read_file(RAIZ / 'datos/territorio/limites-censo2024.geojson')
-CLAVE = next(c for c in LIMITES.columns if LIMITES[c].astype(str).str.startswith('SV-').all())
+CLAVE = next(c for c in LIMITES.columns if LIMITES[c].astype(str).str.startswith(CONFIG['codigo'] + '-').all())
 MUNDO = 20037508.342789244
 LADO = 512          # píxeles de cada tesela
 Z_MAX, Z_MIN = 12, 8

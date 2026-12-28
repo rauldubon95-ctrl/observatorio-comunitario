@@ -1,21 +1,22 @@
 // Lo que muestran Facebook, WhatsApp y otros al pegar un enlace del sitio.
 // Los textos son fijos y el nombre del lugar sale de nuestra lista: nunca se escribe algo que venga en la dirección.
 import { territorio } from '../src/lib/territorio.ts'
+import { PAIS, SITIO } from '../src/sitio.ts'
 
 const PORTADAS: Record<string, [titulo: string, resumen: string]> = {
-  '/': ['Observatorio Comunitario de El Salvador', 'Busque su distrito: población, agua, escuelas, internet, ambiente e historia, con datos públicos y su fuente.'],
-  '/ambiente': ['Casos ambientales de El Salvador', 'Ríos, lagos, bosques y comunidades, en el mapa, con lo que dicen las fuentes y los estudios.'],
+  '/': [`${SITIO.nombre} de ${PAIS.nombre}`, 'Busque su distrito: población, agua, escuelas, internet, ambiente e historia, con datos públicos y su fuente.'],
+  '/ambiente': [`Casos ambientales de ${PAIS.nombre}`, 'Ríos, lagos, bosques y comunidades, en el mapa, con lo que dicen las fuentes y los estudios.'],
   '/analisis': ['Análisis por distrito, municipio y departamento', 'Internet, agua, escuelas, pobreza y producción: compare territorios y descargue los datos.'],
-  '/transporte': ['Transporte colectivo en El Salvador', 'Por dónde pasan los buses y a quiénes les quedan lejos.'],
-  '/historia': ['Masacres del conflicto armado en El Salvador', 'Dónde ocurrieron y qué dice cada fuente.'],
-  '/colaborar': ['Cómo colaborar con el Observatorio Comunitario', 'Comunidades, instituciones, estudiantes y personas que programan: qué puede aportar cada quien.'],
+  '/transporte': [`Transporte colectivo en ${PAIS.nombre}`, 'Por dónde pasan los buses y a quiénes les quedan lejos.'],
+  '/historia': [`Masacres del conflicto armado en ${PAIS.nombre}`, 'Dónde ocurrieron y qué dice cada fuente.'],
+  '/colaborar': [`Cómo colaborar con el ${SITIO.nombre}`, 'Comunidades, instituciones, estudiantes y personas que programan: qué puede aportar cada quien.'],
 }
 /** Un caso o un hecho se reconoce por su código. Se acepta solo la forma que tienen los de verdad. */
-const FICHAS: Record<string, [clave: string, titulo: string]> = { '/ambiente': ['caso', 'Un caso ambiental de El Salvador, con sus fuentes'], '/historia': ['hecho', 'Un hecho del conflicto armado y lo que dice cada fuente'] }
+const FICHAS: Record<string, [clave: string, titulo: string]> = { '/ambiente': ['caso', `Un caso ambiental de ${PAIS.nombre}, con sus fuentes`], '/historia': ['hecho', 'Un hecho del conflicto armado y lo que dice cada fuente'] }
 
 /** «camino» es la dirección que la red social guarda: lleva el lugar o el caso, para que el enlace abra ahí y no en la portada. */
 export function compartido(url: URL): { titulo: string; resumen: string; camino: string } {
-  if (/^\/publicacion\/(PRE|OBS)-[0-9A-Z]{8}$/.test(url.pathname)) return { titulo: 'Un caso registrado en el Observatorio Comunitario', resumen: 'Qué pasa, en qué territorio y de dónde sale la información.', camino: url.pathname }
+  if (/^\/publicacion\/(PRE|OBS)-[0-9A-Z]{8}$/.test(url.pathname)) return { titulo: `Un caso registrado en el ${SITIO.nombre}`, resumen: 'Qué pasa, en qué territorio y de dónde sale la información.', camino: url.pathname }
   const suya = PORTADAS[url.pathname], [titulo, resumen] = suya ?? PORTADAS['/']!
   if (!suya) return { titulo, resumen, camino: '/' }
   const ficha = FICHAS[url.pathname], codigo = ficha && url.searchParams.get(ficha[0])

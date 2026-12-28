@@ -21,13 +21,17 @@ Los pasos están en el [README](README.md#probarlo-en-su-computadora). Necesita 
 | Seguridad | Una revisión independiente. Lea [docs/seguridad.md](docs/seguridad.md) y avise en privado, como dice [SECURITY.md](SECURITY.md) |
 | Diseño y accesibilidad | Probar con lector de pantalla, letra grande, teléfonos sencillos y mala señal |
 | Ciencias sociales | Revisar qué mide cada dato, cómo se nombra y qué se podría malinterpretar |
-| Otros países de Centroamérica | Su división territorial y su censo, para llevar el observatorio allá |
+| Otros países de Centroamérica | Su división territorial y su censo, para llevar el observatorio allá. La guía está en [docs/replicar.md](docs/replicar.md) |
 
 ## Cómo enviar un cambio
 
-1. Haga una copia (*fork*) y una rama. Un cambio por propuesta.
+1. Haga una copia (*fork*) y una rama. Un cambio por propuesta. Antes, lea las [prácticas del código](docs/practicas.md): son pocas.
 2. Corra `npm run test:todo`. Si agrega una función de `api`, agregue su fila en la matriz de permisos.
 3. Abra un *pull request* y cuente qué cambia y por qué, en lenguaje sencillo.
+
+## Cómo nos tratamos
+
+Con respeto, aunque no estemos de acuerdo. Se discuten las ideas y los datos, no a las personas ni su partido. Quien acose o exponga a alguien no sigue participando.
 
 ## Lo que nunca va en este repositorio
 

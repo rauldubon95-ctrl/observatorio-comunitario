@@ -1,0 +1,16 @@
+name: Un dato está mal o falta
+description: Una cifra, un límite, un nombre de lugar o una fuente.
+labels: [datos]
+body:
+  - type: input
+    id: lugar
+    attributes: { label: "Lugar y dato", placeholder: "Distrito, y el nombre del dato como aparece en el mapa" }
+    validations: { required: true }
+  - type: textarea
+    id: error
+    attributes: { label: "Qué dice y qué debería decir" }
+    validations: { required: true }
+  - type: input
+    id: fuente
+    attributes: { label: "Fuente", description: "Un enlace a un documento o sitio oficial. Sin fuente no se puede cambiar.", placeholder: "https://" }
+    validations: { required: true }

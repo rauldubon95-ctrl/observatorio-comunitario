@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
+import { SITIO } from '../sitio.ts'
 
 // Mientras la primera versión no pase a la rama principal, el código y su guía están en esta rama.
-const CODIGO = 'https://github.com/rauldubon95-ctrl/observatorio-comunitario/blob/construccion/primera-version'
+const CODIGO = `${SITIO.codigo}/blob/${SITIO.rama}`
 /** Qué puede aportar cada quien. Lo que se pide aquí es lo que hoy de verdad hace falta. */
 export const FORMAS: { quien: string; que: string[] }[] = [
   { quien: 'Si vive o trabaja en una comunidad', que: ['Busque su distrito en el mapa y revise si lo que dice corresponde con lo que usted conoce.', 'Avísenos de un dato mal ubicado, un nombre equivocado o un caso que falta. Si es un caso, incluya el enlace de quien lo publicó.', 'Descargue la ficha de su distrito y úsela en su asamblea, su escuela o su gestión.'] },

@@ -13,6 +13,7 @@ import { corto, fichaCuadro } from '../lib/fichas.ts'
 import { consultar } from '../lib/publico.ts'
 import { hijos, nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { CasoPrensa, Categoria, Indicador, Nivel, Publicacion } from '../lib/tipos.ts'
+import { PAIS, SITIO } from '../sitio.ts'
 
 type Presion = { nombre: string; tipo: string; km2: number; distritos: string[]; personas: number | null; densidad: number | null; sin_sanitario: number | null; recoleccion_basura: number | null }
 /** Lo que falta se dice; nunca se muestra como cero. */
@@ -65,7 +66,7 @@ export default function Analisis() {
     <div className="mx-auto max-w-5xl px-4 py-8 [&_h2]:mt-12 [&_h2]:border-b-2 [&_h2]:border-tinta [&_h2]:pb-2 [&_td]:py-2 [&_td]:pr-3 [&_th]:py-2 [&_th]:pr-3 [&_tr]:border-b [&_tr]:border-linea [&_tr]:align-top">
       <h1>Análisis</h1>
       <p className="texto mt-2 text-suave">Se calcula al abrir esta página con los datos vigentes. Si se agrega una noticia o se corrige un dato, cambia solo. Cada cuadro se puede descargar.</p>
-      <div className="mt-4"><Compartir que="esta página" texto="Internet, agua, escuelas, pobreza y producción, por territorio, en el Observatorio Comunitario." camino="/analisis" /></div>
+      <div className="mt-4"><Compartir que="esta página" texto={`Internet, agua, escuelas, pobreza y producción, por territorio, en el ${SITIO.nombre}.`} camino="/analisis" /></div>
 
       {indicadores.length > 0 && <><Comparar capas={capas} /><Cruzar capas={capas} /></>}
 
@@ -174,7 +175,7 @@ function Comparar({ capas }: { capas: DatosMapa }) {
         <Opciones nombre="nivel" leyenda="Comparar por" valores={ESCALA} valor={String(nivel)} cambiar={(v) => { setNivel(Number(v) as Nivel); if (v === '1') setZona('') }} />
         <div className="grid gap-3 sm:grid-cols-3">
           <Elegir etiqueta="Dato a comparar" valor={i.codigo} cambiar={setElegido} lista={lista} />
-          <Campo etiqueta="Dentro de">{(p) => <select {...p} value={zona} disabled={nivel === 1} onChange={(e) => setZona(e.target.value)}><option value="">Todo El Salvador</option>{hijos('SV').map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select>}</Campo>
+          <Campo etiqueta="Dentro de">{(p) => <select {...p} value={zona} disabled={nivel === 1} onChange={(e) => setZona(e.target.value)}><option value="">Todo {PAIS.nombre}</option>{hijos(PAIS.codigo).map((t) => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}</select>}</Campo>
           <Campo etiqueta="Orden">{(p) => <select {...p} value={menor ? 'menor' : 'mayor'} onChange={(e) => setMenor(e.target.value === 'menor')}><option value="mayor">De mayor a menor</option><option value="menor">De menor a mayor</option></select>}</Campo>
         </div>
       </div>
