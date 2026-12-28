@@ -132,6 +132,8 @@ Las imágenes están en `public/teselas`, cortadas en cuadros con la misma proye
 
 `src/componentes/Base.tsx` decide qué se ve y dibuja el panel **Capas**. A nivel de país se colorea el dato. Al acercarse, o al elegir un territorio, aparecen el terreno y las calles; el color baja a la mitad y el lugar elegido queda sin color. Los nombres se escriben más de cerca, primero los más importantes, y se omiten los que se encimarían. Lo que la persona elige en el panel manda sobre todo eso.
 
+**La página Mapa.** El mapa ocupa todo el ancho (`amplio`) y sus pies van justo debajo. El cuadro puede ser más ancho o más alto que el dibujo: `medida`, en `acercar.ts`, dice cuánto sobra y ahí se ve más territorio. Lo que se elige abre al lado, con su propio desplazamiento, sin mover los pies del mapa. Las publicaciones van abajo como un collage (`src/componentes/Collage.tsx`): cada pieza lleva un recorte de nuestro plano si la nota tiene punto, o la silueta de su territorio si no. No usa fotos de los medios, que tienen dueño y habría que pedir a otro servidor.
+
 **De cerca.** El mapa se acerca hasta ver unos 300 metros de ancho, lo mismo desde el país que desde un departamento (`topeDe`, en `acercar.ts`). Cuando los cuadros de calles ya se verían borrosos, `src/lib/vias.ts` dibuja los trazos en un lienzo y lo pone como una sola imagen, así que moverse no cuesta más y las descargas lo copian igual. A menos de 2.5 km de ancho no se marca nada que solo se sepa por distrito: el centro del distrito parecería señalar una casa. El terreno y el satélite no tienen más detalle que 19 metros por punto; ahí solo sirven de fondo.
 
 El sitio publicado admite 20,000 archivos y 25 MB por archivo en el plan gratuito de Cloudflare. Hoy usa cerca de 10,500.

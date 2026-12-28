@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Ficha, type Caso } from '../componentes/Territorio.tsx'
+import { Collage, conMarca, type Entrada } from '../componentes/Collage.tsx'
 import { Compartir } from '../componentes/Compartir.tsx'
 import { claveDe, Mapa, RANGOS } from '../componentes/Mapa.tsx'
 import { AcercarA, ElegirNivel, Marcar } from '../componentes/Zona.tsx'
 import { cargarAmbientales, puntosDe } from '../lib/ambiente.ts'
-import { Aviso, Campo, Descarga, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
+import { Aviso, Campo, Descarga, fechaCorta, useCarga } from '../componentes/ui.tsx'
 import { capaDe, CASOS, cargarDatos, NIVELES, numero, PALETAS, rangos, SIN_DATO, rotulo } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
@@ -16,12 +17,8 @@ import { consultar } from '../lib/publico.ts'
 import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Nivel, type Publicacion } from '../lib/tipos.ts'
 
-/** Un reporte de comunidad o un caso de prensa, con lo que ambos tienen en común. */
-type Entrada = Omit<Publicacion, 'periodo'> & { fecha: string; prensa?: CasoPrensa }
 const RUTAS: Encima[] = ['rutas'], NADA: Encima[] = []
 const NOTICIAS = TEMAS_NOTICIA.map((m) => ({ ...m, texto: `Noticia: ${m.texto.toLowerCase()}` })), AMBIENTALES = FAMILIAS.map((m) => ({ ...m, texto: `Caso ambiental: ${m.texto.toLowerCase()}` }))
-/** Una noticia lleva marca si se sabe el cantón, la colonia o, al menos, el distrito. */
-const conMarca = (p: Entrada) => !!p.prensa && (p.prensa.lon !== null || p.nivel === 3)
 const reunir = (publicaciones: Publicacion[], casos: CasoPrensa[]): Entrada[] =>
   [...publicaciones.map((p) => ({ ...p, fecha: p.periodo })), ...casos.map((c) => ({ ...c, fecha: c.publicado, prensa: c }))].sort((a, b) => b.fecha.localeCompare(a.fecha))
 
@@ -42,13 +39,11 @@ export function Inicio() {
   const [verEscuelas, setVerEscuelas] = useState(false), [ambiente, setAmbiente] = useState(false), [ramsar, setRamsar] = useState(false)
   const ir = useNavigate()
   const svg = useRef<SVGSVGElement | null>(null)
-  const columna = useRef<HTMLElement>(null), detalle = useRef<HTMLElement>(null)
+  const lado = useRef<HTMLElement>(null), pideVer = useRef(false), [llevar, setLlevar] = useState<{ clave: string }>()
   const enMapa = useMemo(() => (capas?.indicadores ?? []).filter((i) => i.en_mapa), [capas])
   const temas = useMemo(() => [...new Set(enMapa.map((i) => i.tema))], [enMapa])
   const capa = useMemo(() => capaDe(capas, elegida, escala, departamento), [capas, elegida, departamento, escala])
   const { datos: ambientales } = useCarga(async () => (ambiente ? puntosDe(await cargarAmbientales()) : undefined), [ambiente])
-  // En pantallas anchas la ficha abre al lado del mapa: si la lista estaba más abajo, se sube para que se vea.
-  useEffect(() => { if (elegido && matchMedia('(min-width: 1024px)').matches && (columna.current?.getBoundingClientRect().top ?? 0) < 0) columna.current?.scrollIntoView() }, [elegido])
   const [categoria, setCategoria] = useState('')
   const [publicaciones = [], categorias = []] = datos ?? []
   const nombres = useMemo(() => new Map(categorias.map((c) => [c.codigo, c.nombre])), [categorias])
@@ -67,7 +62,15 @@ export function Inicio() {
     if (aqui.length && aqui.every((x) => !x.forma)) return void ir(`/ambiente?caso=${aqui[0]!.codigo}`)
     setPunto(p)
   }
-  useEffect(() => { if (punto) detalle.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [punto])
+  /** Desde el collage: el mapa va hasta la marca y la página sube hasta el mapa. */
+  const verEnMapa = (p: Entrada) => { const clave = claveDe({ lon: p.prensa!.lon, lat: p.prensa!.lat, territorio: p.territorio }); if (!clave) return; pideVer.current = true; setVerNoticias(true); setElegido(''); setPunto(clave); setLlevar({ clave }) }
+  // Lo elegido abre al lado del mapa. En el teléfono queda debajo, así que se baja hasta ahí; salvo que se haya pedido ver el mapa.
+  useEffect(() => {
+    lado.current?.scrollTo(0, 0)
+    const alMapa = pideVer.current; pideVer.current = false
+    if (alMapa) svg.current?.closest('figure')?.scrollIntoView({ block: 'start' })
+    else if (punto && !matchMedia('(min-width: 1024px)').matches) lado.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [punto, elegido, llevar])
   const lista = filtradas.filter((p) => !departamento || ruta(p.territorio)[1]?.codigo === departamento)
   const casosElegido = useMemo<Caso[]>(() => (elegido ? filtradas.filter((p) => ruta(p.territorio).some((t) => t.codigo === elegido)).map((p) => ({ codigo: p.codigo, categoria: nombres.get(p.categoria) ?? '', resumen: p.resumen })) : []), [filtradas, elegido, nombres])
   const resumen = useMemo(() => {
@@ -85,7 +88,7 @@ export function Inicio() {
   const casos = [categoria && nombres.get(categoria), fuente === 'prensa' ? 'casos de prensa' : fuente ? 'reportes de comunidades' : 'casos registrados'].filter(Boolean).join(', ')
   const titulo = `${capa ? `${capa.indicador.nombre} y casos` : 'Casos'} por territorio. ${zona} (${casos})`
 
-  const uno = NIVELES[escala].uno, lamina = (f: 'pdf' | 'png' | 'jpg') => {
+  const lamina = (f: 'pdf' | 'png' | 'jpg') => {
     const i = capa?.indicador, colores = i ? (PALETAS[i.tema] ?? CASOS) : CASOS, textos = capa ? rangos(capa.cortes, capa.maximo, i!.decimales) : RANGOS
     const hayMarcas = !!svg.current!.querySelector('[data-marca]') && puntos.some((p) => p.forma && (!departamento || p.territorio.startsWith(departamento))), encima = [...(hayMarcas ? NOTICIAS : []), ...(ambiente ? AMBIENTALES : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : [])]
     // Las capas que se están viendo quedan anotadas en el mapa.
@@ -109,44 +112,36 @@ export function Inicio() {
     }))))
   }
 
+  const abierto = enPunto.length > 0 || !!(elegido && capas)
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10 print:block print:p-0">
-      <section aria-labelledby="titulo" className="mapa-primero lg:sticky lg:top-4 lg:self-start">
-        <h1 id="titulo" className="print:hidden">Qué está pasando en cada territorio</h1>
-        <div className="antes mt-4 mb-3 print:hidden lg:mb-0">
+    <div className="mx-auto max-w-7xl px-4 py-6 print:p-0">
+      <section aria-labelledby="titulo" className="mapa-primero lg:grid lg:grid-cols-12 lg:gap-x-4 print:block">
+        <h1 id="titulo" className="lg:col-span-7 print:hidden">Qué está pasando en cada territorio</h1>
+        <p className="order-2 mt-3 text-sm lg:order-none lg:col-span-5 lg:mt-0 lg:self-end lg:text-right print:hidden">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : 'El Salvador'}</strong>: {numero(resumen.personas)} habitantes en {resumen.municipios} municipios y {resumen.distritos} distritos, {numero(resumen.densidad)} por km²</>}{verEscuelas && !departamento && <span className="block font-semibold">Para ver las escuelas, elija a qué departamento acercar el mapa.</span>}</p>
+        <div className="antes mt-4 mb-3 lg:col-span-3 print:hidden">
             <Campo etiqueta="Dato en el mapa">{(p) => (
               <select {...p} value={elegida} onChange={(e) => setElegida(e.target.value)}>
                 {temas.map((t) => <optgroup key={t} label={t}>{enMapa.filter((i) => i.tema === t).map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</optgroup>)}
                 <option value="">Cantidad de casos</option>
               </select>)}</Campo>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 print:hidden">
-          <div className="col-span-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
-            <ElegirNivel nombre="escala" valor={escala} cambiar={cambiarEscala} />
-          </div>
-          <AcercarA departamento={departamento} acercar={acercar} escala={escala} elegido={elegido} elegir={setElegido} />
-        </div>
-        <div className="mt-3 mb-3 print:hidden">
-          <p className="text-sm">{resumen && <><strong>{departamento ? nombreZona(departamento).replace('Departamento de ', '') : 'El Salvador'}</strong>: {numero(resumen.personas)} habitantes en {resumen.municipios} municipios y {resumen.distritos} distritos, {numero(resumen.densidad)} por km²</>}<span className="block text-suave">Pase el cursor por un {uno}, o tóquelo, para ver sus datos. Al elegirlo se abre su ficha.</span>{verEscuelas && !departamento && <span className="block font-semibold">Para ver las escuelas, elija a qué departamento acercar el mapa.</span>}</p>
-        </div>
+        <div className="mt-3 lg:col-span-5 lg:mt-4 xl:col-span-4 print:hidden"><ElegirNivel nombre="escala" valor={escala} cambiar={cambiarEscala} /></div>
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:col-span-4 lg:mt-4 lg:self-start xl:col-span-5 print:hidden"><AcercarA departamento={departamento} acercar={acercar} escala={escala} elegido={elegido} elegir={(c) => { setPunto(''); setElegido(c) }} /></div>
         <h2 className="mb-3 hidden print:block">{titulo}</h2>
-        {errorCapas && <Aviso tipo="error">No se pudieron cargar los datos por distrito. Recargue la página.</Aviso>}
-        <Mapa conteo={conteo} circulos={circulos} departamento={departamento} elegido={elegido} elegir={(c) => { setPunto(''); setElegido(c) }} escala={escala} capa={capa} datos={capas} rios={rios} escuelas={escuelas} encima={rutas ? RUTAS : NADA} ramsar={ramsar} puntos={puntos} familias={[...(verNoticias ? NOTICIAS : []), ...(ambientales ? AMBIENTALES : [])]} punto={punto} elegirPunto={elegirPunto} dibujado={(x) => { svg.current = x }}
+        {errorCapas && <div className="lg:col-span-12"><Aviso tipo="error">No se pudieron cargar los datos por distrito. Recargue la página.</Aviso></div>}
+        <div className={`mapa ${abierto ? 'lg:col-span-8' : 'lg:col-span-12'}`}>
+          <Mapa amplio llevar={llevar} conteo={conteo} circulos={circulos} departamento={departamento} elegido={elegido} elegir={(c) => { setPunto(''); setElegido(c) }} escala={escala} capa={capa} datos={capas} rios={rios} escuelas={escuelas} encima={rutas ? RUTAS : NADA} ramsar={ramsar} puntos={puntos} familias={[...(verNoticias ? NOTICIAS : []), ...(ambientales ? AMBIENTALES : [])]} punto={punto} elegirPunto={elegirPunto} dibujado={(x) => { svg.current = x }}
           capas={<>
             <Marcar texto="Noticias" valor={verNoticias} cambiar={(v) => { setVerNoticias(v); setPunto('') }} />
             <Marcar texto="Mostrar ríos" valor={rios} cambiar={setRios} /><Marcar texto="Mostrar escuelas" valor={verEscuelas} cambiar={setVerEscuelas} /><Marcar texto="Rutas de bus" valor={rutas} cambiar={setRutas} />
             <Marcar texto="Casos ambientales" valor={ambiente} cambiar={setAmbiente} /><Marcar texto="Sitios Ramsar" valor={ramsar} cambiar={setRamsar} />
           </>} />
-        <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.{verNoticias && ' Toque una marca para leer la noticia. El cuadro está en el centro del cantón, caserío o colonia que nombra la nota, o en su escuela; no es el lugar exacto. El número dice cuántas hay ahí.'}{verNoticias && sinMarca > 0 && ` ${sinMarca === 1 ? '1 noticia no lleva marca' : `${sinMarca} noticias no llevan marca`} porque solo se sabe el municipio o el departamento, o porque el tema es delicado: ${sinMarca === 1 ? 'está' : 'están'} en la lista.`}</p>
-        <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
-        <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
-        {!elegido && <div className="mt-4"><Compartir que={departamento ? `la información de ${ruta(departamento)[1]!.nombre}` : 'este mapa'} texto={`${zona}: población, agua, escuelas y casos registrados, en el Observatorio Comunitario.`} camino={enlaceLugar('/', '', departamento)} /></div>}
-        {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
-      </section>
-
-      <section ref={columna} aria-label="Datos y casos" className="mt-10 scroll-mt-4 lg:mt-0 print:hidden">
+        </div>
+        {abierto && (
+          <div className="mt-8 lg:col-span-4 lg:mt-0 print:hidden">
+          <section ref={lado} tabIndex={0} aria-label="Lo que eligió en el mapa" className="scroll-mt-4 lg:sticky lg:top-4 lg:max-h-[calc(100svh-2rem)] lg:overflow-y-auto lg:pr-3 lg:pl-2">
         {enPunto.length > 0 && (
-          <section ref={detalle} aria-labelledby="en-el-punto" className="mb-6 rounded-md border border-suave p-4">
+          <section aria-labelledby="en-el-punto" className="border-t-4 border-maiz pt-4 pb-6">
             <div className="flex items-start justify-between gap-3">
               <div><h2 id="en-el-punto">{noticiasEnPunto.length === 1 ? '1 noticia aquí' : `${noticiasEnPunto.length} noticias aquí`}</h2><p className="text-sm text-suave">{nombreZona(enPunto[0]!.territorio)}{enPunto[0]!.lon === null && '. De ' + (noticiasEnPunto.length === 1 ? 'esta' : 'estas') + ' solo se sabe el distrito'}</p></div>
               <button type="button" className="boton-normal" onClick={() => { setPunto(''); if (!matchMedia('(min-width: 1024px)').matches) svg.current?.scrollIntoView({ block: 'center' }) }}>Cerrar</button>
@@ -166,12 +161,27 @@ export function Inicio() {
           </section>
         )}
         {elegido && capas && <Ficha codigo={elegido} datos={capas} capa={capa} casos={casosElegido} cerrar={() => setElegido('')} viendo={() => ({ dato: svg.current?.dataset.fuerza === 'nada' ? undefined : capa?.indicador.codigo, fondo: fondoDe(svg.current?.dataset.fondo ?? '') })} acercar={departamento ? undefined : () => acercar(ruta(elegido)[1]!.codigo)} />}
-        <div className="flex items-baseline justify-between gap-4 border-b-2 border-tinta pb-2">
-          <h2 id="lista">{!datos ? 'Publicaciones' : lista.length === 1 ? '1 publicación' : `${lista.length} publicaciones`}</h2>
-          {lista.length > 0 && <button type="button" onClick={bajar} className="min-h-11 font-semibold text-anil-4 underline underline-offset-3">Descargar datos (CSV)</button>}
+          </section>
+          </div>
+        )}
+        <div className="mt-4 gap-10 lg:col-span-12 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_auto] print:block">
+          <div>
+        <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.{verNoticias && ' Toque una marca para leer la noticia. El cuadro está en el centro del cantón, caserío o colonia que nombra la nota, o en su escuela; no es el lugar exacto. El número dice cuántas hay ahí.'}{verNoticias && sinMarca > 0 && ` ${sinMarca === 1 ? '1 noticia no lleva marca' : `${sinMarca} noticias no llevan marca`} porque solo se sabe el municipio o el departamento, o porque el tema es delicado: ${sinMarca === 1 ? 'está' : 'están'} más abajo, entre las publicaciones.`}</p>
+        {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
+            <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
+          </div>
+          <div className="mt-4 lg:mt-0"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
+          {!elegido && <div className="mt-4 lg:mt-0"><Compartir que={departamento ? `la información de ${ruta(departamento)[1]!.nombre}` : 'este mapa'} texto={`${zona}: población, agua, escuelas y casos registrados, en el Observatorio Comunitario.`} camino={enlaceLugar('/', '', departamento)} /></div>}
         </div>
-        <p className="mt-3 text-suave">Reportes de comunidades, revisados por organizaciones, y casos publicados por la prensa. De quien reporta no se muestra ni la identidad ni el lugar exacto.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      </section>
+
+      <section aria-labelledby="lista" className="mt-10 border-t-2 border-tinta pt-5 print:hidden">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <div className="max-w-[60ch]">
+            <h2 id="lista">{!datos ? 'Publicaciones' : lista.length === 1 ? '1 publicación' : `${lista.length} publicaciones`}{departamento && ` en ${ruta(departamento)[1]!.nombre}`}</h2>
+            <p className="mt-1 text-suave">Reportes de comunidades, revisados por organizaciones, y casos publicados por la prensa. De quien reporta no se muestra ni la identidad ni el lugar exacto.</p>
+          </div>
+          <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[15rem_12rem]">
           <Campo etiqueta="Tema">{(p) => (
             <select {...p} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
               <option value="">Todos los temas</option>
@@ -181,30 +191,18 @@ export function Inicio() {
             <select {...p} value={fuente} onChange={(e) => setFuente(e.target.value)}>
               <option value="">Todas las fuentes</option><option value="comunidad">Comunidades</option><option value="prensa">Prensa</option>
             </select>)}</Campo>
+          </div>
         </div>
         {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
         {datos && lista.length === 0 && (
           <p className="py-8 text-suave">{publicaciones.length ? 'No hay publicaciones con ese filtro. Pruebe con otro tema o departamento.' : 'Todavía no hay publicaciones. Aparecerán aquí cuando una organización apruebe los primeros reportes.'}</p>
         )}
-        <p className="mt-3 text-sm">¿Falta algo de su territorio? Vea <Link to="/colaborar">cómo colaborar</Link>.</p>
-        <ul>
-          {lista.slice(0, 200).map((p) => (
-            <li key={p.codigo} className="border-b border-linea py-4">
-              <p className="text-sm text-suave">
-                {p.prensa && <span className="mr-2 rounded-sm bg-maiz/40 px-1.5 py-0.5 font-semibold text-tinta">Prensa</span>}
-                {p.prensa?.lugar && `${p.prensa.lugar}. `}{nombreZona(p.territorio)}, {p.prensa ? fechaCorta(p.fecha) : mes(p.fecha)}
-              </p>
-              <h3 className="mt-0.5"><Link to={`/publicacion/${p.codigo}`} className="text-tinta decoration-anil-2 hover:decoration-anil-5">{nombres.get(p.categoria)}</Link></h3>
-              <p className="mt-1">{p.resumen}</p>
-              {p.prensa ? (
-                <p className="mt-1.5 text-sm text-suave">
-                  {p.hogares !== 'no_se' && `${HOGARES[p.hogares]}. `}{p.gestion !== 'sin_gestion' && `${GESTION[p.gestion]}. `}
-                  Fuente: <a href={p.prensa.enlace} rel="noreferrer">{p.prensa.medio}</a>
-                </p>
-              ) : <p className="mt-1.5 text-sm text-suave">{HOGARES[p.hogares]}. {GESTION[p.gestion]}.</p>}
-            </li>
-          ))}
-        </ul>
+        {lista.length > 0 && <Collage key={`${categoria}${fuente}${departamento}`} lista={lista} temas={nombres} ver={verEnMapa} />}
+        <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 text-sm">
+          <p>¿Falta algo de su territorio? Vea <Link to="/colaborar">cómo colaborar</Link>.</p>
+          {lista.length > 0 && <button type="button" onClick={bajar} className="min-h-11 text-base font-semibold text-anil-4 underline underline-offset-3">Descargar datos (CSV)</button>}
+          <p className="w-full text-suave">Los recortes de mapa son de nuestro plano: © colaboradores de <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a> y ESA WorldCover 2021. La silueta es el distrito, municipio o departamento cuando la nota no permite saber más.</p>
+        </div>
       </section>
     </div>
   )

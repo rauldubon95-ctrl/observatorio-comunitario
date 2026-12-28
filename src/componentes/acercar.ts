@@ -18,6 +18,8 @@ export const ajustar = (k: number, x: number, y: number, tope = TOPE): Vista => 
 /** Acerca o aleja sin que se mueva el punto (px, py) del mapa. */
 export const hacia = (v: Vista, por: number, px: number, py: number, tope = TOPE): Vista => { const k = entre(v.k * por, 1, tope), r = v.k / k; return ajustar(k, px - (px - v.x) * r, py - (py - v.y) * r, tope) }
 
+/** Cuánto mide el dibujo dentro de su cuadro. Si el cuadro es más ancho o más alto, el dibujo queda al centro y a los lados se ve más territorio. */
+export const medida = (ancho: number, alto: number) => { const s = Math.min(ancho / ANCHO, alto / ALTO) || 1; return { s, dx: (ancho - ANCHO * s) / 2, dy: (alto - ALTO * s) / 2 } }
 /** La vista que muestra un territorio completo, con un poco de lo que tiene alrededor. */
 export const encuadre = ([[a, b], [c, d]]: Caja, aire = 1.25): Vista => { const k = entre(Math.min(ANCHO / ((c - a) * aire), ALTO / ((d - b) * aire)), 1, TOPE); return ajustar(k, (a + c) / 2 - ANCHO / k / 2, (b + d) / 2 - ALTO / k / 2) }
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -45,7 +47,7 @@ export function useAcercar(reinicio: string, tope = TOPE) {
   }, [parar])
   useEffect(() => { parar(); setVista(TODO); return parar }, [reinicio, parar])
   /** De la pantalla al mapa. */
-  const lugar = (v: Vista, px: number, py: number): [number, number] => { const c = svg.current!.getBoundingClientRect(); return [v.x + ((px - c.left) / c.width) * (ANCHO / v.k), v.y + ((py - c.top) / c.height) * (ALTO / v.k)] }
+  const lugar = (v: Vista, px: number, py: number): [number, number] => { const c = svg.current!.getBoundingClientRect(), { s, dx, dy } = medida(c.width, c.height); return [v.x + (px - c.left - dx) / s / v.k, v.y + (py - c.top - dy) / s / v.k] }
   const montar = useCallback((e: SVGSVGElement | null) => { svg.current = e }, [])
   useEffect(() => {
     const e = svg.current
@@ -70,8 +72,8 @@ export function useAcercar(reinicio: string, tope = TOPE) {
     } else if (movido.current || Math.hypot(ahora[0] - ax, ahora[1] - ay) > 4) {
       if (!movido.current) svg.current?.setPointerCapture(e.pointerId)
       movido.current = true
-      const c = svg.current!.getBoundingClientRect()
-      setVista((v) => ajustar(v.k, v.x - ((ahora[0] - ax) / c.width) * (ANCHO / v.k), v.y - ((ahora[1] - ay) / c.height) * (ALTO / v.k)))
+      const c = svg.current!.getBoundingClientRect(), { s } = medida(c.width, c.height)
+      setVista((v) => ajustar(v.k, v.x - (ahora[0] - ax) / s / v.k, v.y - (ahora[1] - ay) / s / v.k))
     } else return
     dedos.current.set(e.pointerId, ahora)
   }

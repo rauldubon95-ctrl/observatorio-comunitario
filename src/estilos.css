@@ -41,9 +41,11 @@
   .boton-peligro { @apply border border-alerta bg-white text-alerta hover:bg-red-50; }
   .texto { @apply max-w-[70ch]; }
   /* En el teléfono el mapa va antes que sus controles: es lo primero que se ve. */
-  .mapa-primero { @apply flex flex-col lg:block; }
+  .mapa-primero { @apply flex flex-col lg:block; /* Al acercarse, los pies del mapa crecen: sin esto el navegador corre la página y el mapa se sale de la vista. */ overflow-anchor: none; }
   .mapa-primero > * { @apply order-2 lg:order-none; }
-  .mapa-primero > :is(h1, h1 + p, .antes, figure) { @apply order-1 lg:order-none; }
+  .mapa-primero > :is(h1, h1 + p, .antes, .mapa, figure) { @apply order-1 lg:order-none; }
+  /* El mapa grande: casi todo lo alto de la pantalla, para que quepa entero con sus colores. Al abrir una ficha al lado no cambia de alto. */
+  @media screen and (width >= 64rem) { .alto-mapa { aspect-ratio: auto; height: clamp(26rem, min(50vw, 100svh - 5rem), 46rem); } }
 }
 /* Láminas: se imprime solo el mapa, apaisado y con sus colores. */
 @media print { @page { size: letter landscape; margin: 12mm; } * { print-color-adjust: exact; } a { text-decoration: none; }

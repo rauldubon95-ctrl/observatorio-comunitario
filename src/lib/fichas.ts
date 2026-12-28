@@ -278,6 +278,8 @@ function copiarSvg(l: Lienzo, svg: SVGSVGElement, x: number, y: number, k: numbe
     const todo = (que: string) => [...svg.querySelectorAll<SVGElement>(que)], enMarca = (e: SVGElement) => !!e.closest('[data-marca]')
     for (const e of [...todo('path, circle').filter((e) => !enMarca(e)), ...todo('text').filter((e) => !enMarca(e)), ...todo('path, circle, text').filter(enMarca)]) {
       if (e.closest('[data-c], [data-toque], [data-angosto]')) continue
+      // En la pantalla el cuadro puede enseñar más de lo que cabe en la hoja: un nombre cortado por el borde no se copia.
+      if (e.tagName === 'text') { const b = (e as SVGTextElement).getBBox(); if (b.y < v.y || b.y + b.height > v.y + (v.ancho * 460) / 800 || b.x < v.x || b.x + b.width > v.x + v.ancho) continue }
       // Lo que está debajo del satélite ya viene en la imagen.
       if (imagenes && primera && raizDe(primera).contains(e) && e.compareDocumentPosition(primera) & Node.DOCUMENT_POSITION_FOLLOWING) continue
       const s = getComputedStyle(e), num = (a: string) => Number(e.getAttribute(a)), fijo = s.vectorEffect === 'non-scaling-stroke' ? k : kk

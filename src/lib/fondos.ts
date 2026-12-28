@@ -53,6 +53,8 @@ export function cuadros(indice: Indice, capa: string, mundo: number, acercado: n
   }))).filter((c) => c.x < vx + vw && c.x + c.lado > vx && c.y < vy + vh && c.y + c.lado > vy)
 }
 
+/** Si existe ese cuadro. */
+export const hayCuadro = (indice: Indice, capa: string, z: number, x: number, y: number) => !!indice[capa]?.[z]?.[y]?.some(([a, b]) => x >= a && x <= b)
 /** Nombre, longitud, latitud y clase: 1 ciudad, 2 cabecera, 3 cantón, 4 caserío, 5 colonia, «v» volcán, «c» cerro, «a» laguna. */
 export type Lugar = [string, number, number, 1 | 2 | 3 | 4 | 5 | 'v' | 'c' | 'a']
 type Trazo = { desde: number; tamano: number; clase: string; orden: number }

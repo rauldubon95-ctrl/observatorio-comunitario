@@ -6,7 +6,7 @@ import { avisosDe, CREDITOS, leyendaDe, LEYENDAS, type Encima, type Muestra as C
 import { ruta, territorio } from '../lib/territorio.ts'
 import { COLORES_PUBLICOS } from '../lib/vias.ts'
 import type { Nivel } from '../lib/tipos.ts'
-import { TOPE, topeDe, useAcercar } from './acercar.ts'
+import { ajustar, TOPE, topeDe, useAcercar } from './acercar.ts'
 import { anotar, Capas, useBase, type Eleccion } from './Base.tsx'
 import { Botones, Camino, lugarDe, Pista, useFoco } from './ControlesMapa.tsx'
 import { ResumenTerritorio } from './Territorio.tsx'
@@ -30,12 +30,14 @@ type Props = {
   /** Qué datos resume la viñeta. */ vineta?: readonly (readonly [string, string])[]
   /** Qué casos llevan un círculo en su distrito, si no son todos: los que ya tienen su propia marca no se repiten. */ circulos?: Map<string, number>
   puntos?: Punto[]; punto?: string; elegirPunto?: (clave: string) => void; familias?: Color[]
+  /** Ocupa todo el ancho de la página, y sus pies van en dos columnas. */ amplio?: boolean
+  /** Lleva el mapa a la marca de ese lugar. Cada objeto nuevo es una orden nueva. */ llevar?: { clave: string }
 }
 type Sobre = { codigo: string; x: number; y: number; ancho: number; alto: number; dedo: boolean }
 const SIN_CASOS = new Map<string, number>()
 
 /** Mapa propio: no pide imágenes a terceros, así nadie más sabe qué zona se está mirando. */
-export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, elegido, elegir, escala, capa, datos, rios, escuelas, dibujado, inicial, sinColor = false, capas, encima = NADA, ramsar, protegidas, terminales, puntos: lugares, punto = '', elegirPunto, familias, vineta }: Props) {
+export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, elegido, elegir, escala, capa, datos, rios, escuelas, dibujado, inicial, sinColor = false, capas, encima = NADA, ramsar, protegidas, terminales, puntos: lugares, punto = '', elegirPunto, familias, vineta, amplio, llevar }: Props) {
   const topo = useArchivo<Topo>('/geo/sv.json'), aguas = useArchivo<Agua>('/geo/agua.json'), contornos = useContornos(!!ramsar || !!protegidas)
   const [sobre, setSobre] = useState<Sobre>()
   const marco = useRef<HTMLDivElement>(null)
@@ -112,12 +114,12 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
   }, [dibujo, circulos, departamento, nivel, escala, aguas, rios, escuelas, satelite, fondo, conNombres, k, contornos, ramsar, protegidas, terminales, aPie])
 
   // De cerca, el distrito se rotula en mayúsculas, como área, y encima se acomodan los nombres de los lugares.
-  const { letreros, quieta, unidad } = base
+  const { letreros, visible, unidad } = base
   const nombres = useMemo(() => {
     if (!dibujo || !conNombres) return null
-    const tam = 11 * unidad, w = ANCHO / quieta.k, h = ALTO / quieta.k
+    const tam = 11 * unidad, [vx, vy, w, h] = visible
     const areas = dibujo.distritos.map((d) => ({ ...d, nombre: territorio(d.codigo)!.nombre.toUpperCase() })).map((d) => ({ ...d, mitad: d.nombre.length * tam * 0.36 }))
-      .filter((d) => d.codigo !== foco && d.mitad * 2 < d.ancho * 0.8 && d.centro[0] - d.mitad > quieta.x && d.centro[0] + d.mitad < quieta.x + w && d.centro[1] > quieta.y + tam && d.centro[1] < quieta.y + h - tam)
+      .filter((d) => d.codigo !== foco && d.mitad * 2 < d.ancho * 0.8 && d.centro[0] - d.mitad > vx && d.centro[0] + d.mitad < vx + w && d.centro[1] > vy + tam && d.centro[1] < vy + h - tam)
     type Area = (typeof areas)[number]
     // Si dos se enciman, queda el del distrito más ancho.
     const libres = areas.sort((a, b) => b.ancho - a.ancho).reduce<Area[]>((ya, d) => (ya.some((o) => Math.abs(o.centro[1] - d.centro[1]) < tam * 1.5 && Math.abs(o.centro[0] - d.centro[0]) < o.mitad + d.mitad) ? ya : [...ya, d]), [])
@@ -125,7 +127,7 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
       {letreros(libres.map((d) => [d.centro[0] - d.mitad, d.centro[1] - tam, d.centro[0] + d.mitad, d.centro[1] + tam * 0.6]))}
       <g className="fill-anil-4 stroke-white/85 font-bold" fontSize={tam} letterSpacing={tam * 0.08} strokeWidth={tam * 0.3} strokeLinejoin="round" paintOrder="stroke" textAnchor="middle">{libres.map((d) => <text key={d.codigo} x={d.centro[0]} y={d.centro[1]}>{d.nombre}</text>)}</g>
     </g>
-  }, [dibujo, conNombres, foco, letreros, quieta, unidad])
+  }, [dibujo, conNombres, foco, letreros, visible, unidad])
 
   const marcas = useMemo(() => {
     if (!dibujo || !lugares) return []
@@ -134,7 +136,13 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
     return [...m].map(([clave, lista]) => ({ clave, lista, exacto: lista[0]!.lon !== null, cuadro: lista.every((p) => p.forma === 'cuadro'), zona: lista.every((p) => p.zona), en: lista[0]!.lon !== null ? dibujo.punto(lista[0]!.lon, lista[0]!.lat!) : dibujo.centros.get(clave)!, color: lista.every((p) => p.color === lista[0]!.color) ? lista[0]!.color : '#151c40' })).sort((a, b) => b.lista.length - a.lista.length)
   }, [dibujo, lugares, departamento])
 
-  if (!dibujo) return <div className="aspect-[800/460] w-full animate-pulse bg-anil-0" aria-hidden />
+  useEffect(() => {
+    const m = llevar && marcas.find((x) => x.clave === llevar.clave)
+    if (m) viajar(ajustar(7, m.en[0] - ANCHO / 14, m.en[1] - ALTO / 14))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [llevar])
+
+  if (!dibujo) return <div className={`aspect-[800/460] w-full animate-pulse bg-anil-0 ${amplio ? 'alto-mapa' : ''}`} aria-hidden />
   const ventana: [number, number, number, number] = [vista.x, vista.y, ANCHO / k, ALTO / k]
   const aLaVista = marcas.filter((m) => !aPie || (m.exacto && !m.zona)).map((m) => ({ ...m, r: (((m.cuadro ? 5.6 : 5) + 1.6 * Math.sqrt(m.lista.length - 1)) * (departamento ? 1.25 : 1)) / k }))
   const seguir = (e: MouseEvent<SVGSVGElement>) => {
@@ -151,9 +159,9 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
 
   return (
     <figure>
-      <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda={`Toque un ${NIVELES[escala].uno} para acercarse.`}><Capas base={base} hayColor={!sinColor}>{capas}</Capas></Camino>
+      <Camino departamento={departamento} foco={foco} enfocar={enfocar} ayuda={`Toque un ${NIVELES[escala].uno} para acercarse y ver sus datos.`}><Capas base={base} hayColor={!sinColor}>{capas}</Capas></Camino>
       <div ref={marco} className="relative">
-        <svg ref={(x) => { montar(x); base.medir(x); dibujado?.(x) }} {...anotar(base, encima, avisos)} data-lugar={lugarDe(foco || departamento)} data-limpio={limpio && territorio(limpio)!.nombre} viewBox={ventana.join(' ')} className={`w-full print:max-h-[118mm] ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${donde}: ${i ? i.nombre.toLowerCase() : fuerza !== 'nada' ? `casos por ${NIVELES[nivel].uno}` : lugares ? `${lugares.length} lugares` : 'referencia'}. Con el teclado, use las listas y los cuadros de la página para ver los mismos datos.`}
+        <svg ref={(x) => { montar(x); base.medir(x); dibujado?.(x) }} {...anotar(base, encima, avisos)} data-lugar={lugarDe(foco || departamento)} data-limpio={limpio && territorio(limpio)!.nombre} viewBox={ventana.join(' ')} className={`w-full print:max-h-[118mm] ${amplio ? 'alto-mapa' : ''} ${amplio && fondo !== 'nada' ? 'bg-anil-0' : ''} ${k > 1 ? 'cursor-grab touch-none' : 'touch-pan-y'}`} role="img" aria-label={`Mapa de ${donde}: ${i ? i.nombre.toLowerCase() : fuerza !== 'nada' ? `casos por ${NIVELES[nivel].uno}` : lugares ? `${lugares.length} lugares` : 'referencia'}. Con el teclado, use las listas y los cuadros de la página para ver los mismos datos.`}
           onPointerDown={(e) => { conDedo.current = e.pointerType === 'touch'; bajar(e) }} onPointerMove={(e) => { mover(e); if (e.pointerType !== 'touch') { if (seMovio() && e.buttons) setSobre(undefined); else seguir(e) } }} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={(e) => { soltar(e); if (e.pointerType !== 'touch') setSobre(undefined) }}
           onClick={(e) => {
             if (seMovio()) return
@@ -191,7 +199,7 @@ export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, eleg
           </div>
         )}
       </div>
-      <figcaption className="mt-3 text-sm text-suave print:text-xs">
+      <figcaption className={`mt-3 text-sm text-suave print:text-xs ${amplio ? 'gap-10 lg:columns-2 lg:*:break-inside-avoid print:columns-1' : ''}`}>
         {fuerza !== 'nada' && <>
           <span className="block font-semibold text-tinta">{i ? rotulo(i) : `Casos por ${NIVELES[nivel].uno}`}{i && nivel !== escala && ` (solo existe por ${NIVELES[nivel].uno})`}</span>
           <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
