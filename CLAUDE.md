@@ -22,7 +22,7 @@ npm run base:reiniciar     # aplica las migraciones desde cero
 npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 ```
 
-- La base publicada ya tiene aplicadas las migraciones 01 a 18: no las edite, solo agregue nuevas.
+- La base publicada ya tiene aplicadas las migraciones 01 a 19: no las edite, solo agregue nuevas.
 - **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
 - Lo público existe dos veces: la aplicación y la versión en texto (`servidor/texto.ts`). Si agrega contenido público, póngalo en las dos y escape todo con `e()`.
 - Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
@@ -38,6 +38,8 @@ npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 - **Invitar:** quien invita nunca escribe el correo de la persona ni le pone contraseña. `invitar_organizacion` crea el espacio y el código en un paso; `revisar_codigo` es pública y solo dice para qué sirve un código, nunca de qué organización es. Ninguna función devuelve el correo de una cuenta: hay una prueba que lo comprueba.
 - **Compartir:** `src/componentes/Compartir.tsx` son enlaces, sin programas ni logotipos de terceros, y nunca van en una invitación. `servidor/portadas.ts` decide qué se ve al pegar el enlace: solo reconoce lugares de nuestra lista y códigos con la forma correcta.
 - **QR:** se dibuja con `src/componentes/Qr.tsx`, nunca con un servicio externo. La invitación de quien recolecta no se imprime, y la tarjeta impresa no lleva el nombre de la organización.
+- **Plano de calles:** es el fondo `plano`, con copias propias de OpenStreetMap (`terreno.py plano casas`). Desde `VIAS_DESDE` se dibujan también casas, ríos y lugares públicos de `public/teselas/casas`, y la base pasa a `llano`, igual pero sin ríos. Nunca use los cuadros de openstreetmap.org. No agregue comercios ni clínicas privadas: llevan nombres de personas.
+- **Noticias en el mapa:** cuadro si se sabe el cantón, caserío, colonia o escuela (`longitud` y `latitud`, a cien metros); rombo si solo se sabe el distrito; sin marca si solo se sabe el municipio. Un tema sensible nunca lleva punto: lo impide la base. Un punto se toma de OpenStreetMap o de la lista de escuelas, con una sola coincidencia; si hay duda, se deja el distrito. Las coordenadas viven solo en la base.
 - El punto de un caso ambiental marca un río, un cerro, un cantón o una obra: nunca una vivienda. Los reportes de comunidades no llevan punto.
 - Un conteo que no se puede sumar (rutas que pasan) lleva `cada_nivel` y se carga por distrito, municipio y departamento.
 - El territorio se genera con `npm run territorio` y las escuelas con `scripts/capas/servicios.py`. No edite a mano los archivos que producen.

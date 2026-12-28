@@ -1,8 +1,8 @@
 // El mapa que abre una ficha: el lugar grande, llenando el cuadro, con lo que la persona está viendo en pantalla.
 // Se dibuja aparte del mapa de la página, para que salga completo aunque lo hayan movido o acercado.
 import { capaDe, conUnidad, grupo, PALETAS, rangos, SIN_DATO, type DatosMapa } from './capas.ts'
-import { cargar, plano, type Caja, type Topo } from './dibujo.ts'
-import { acomodar, CREDITOS, cuadros, FONDOS, LETREROS, LEYENDAS, type Fondo, type Indice, type Letrero, type Lugar, type Muestra } from './fondos.ts'
+import { cargar, INDICE, plano, type Caja, type Topo } from './dibujo.ts'
+import { acomodar, CREDITOS, cuadros, FONDOS, leyendaDe, LETREROS, type Fondo, type Indice, type Letrero, type Lugar, type Muestra } from './fondos.ts'
 import type { Lienzo } from './lienzo.ts'
 import { ruta, territorio } from './territorio.ts'
 
@@ -31,7 +31,7 @@ const abrir = async (archivo: string) => { const i = new Image(); i.src = archiv
 
 /** Prepara los mapas de un lugar. Lo que tarda, las imágenes, queda listo antes de armar la hoja. */
 export async function mapasDe(topo: Topo, datos: DatosMapa, codigo: string) {
-  const [indice, lugares] = await Promise.all([cargar<Indice>('/teselas/indice.json'), cargar<Lugar[]>('/geo/lugares.json')])
+  const [indice, lugares] = await Promise.all([cargar<Indice>(INDICE), cargar<Lugar[]>('/geo/lugares.json')])
   const p = plano(topo, ''), zona = p.silueta(codigo)!, forma = new Path2D(zona.d), nivel = territorio(codigo)!.nivel, distritos = p.zonas(3), finas = new Path2D(p.linea(3)), gruesas = new Path2D(p.linea(nivel === 1 ? 1 : 2))
 
   /** Un mapa del lugar. «letra» agranda los nombres; sin ella, no se escriben. */
@@ -77,7 +77,7 @@ export async function mapasDe(topo: Topo, datos: DatosMapa, codigo: string) {
     const i = capa?.indicador, valor = i && datos.en(i.codigo, codigo), aqui = capa && capa.nivel === nivel && valor !== undefined ? grupo(valor, capa.cortes) : -1
     return {
       titulo: i ? `${i.nombre}: ${valor === undefined ? 'sin dato' : conUnidad(valor, i)}` : FONDOS[debajo],
-      leyenda: capa ? [...rangos(capa.cortes, capa.maximo, i!.decimales).map((texto, n) => ({ color: colores[n + salto]!, texto, aqui: n === aqui })), ...(distritos.some((z) => capa.nivel === 3 && !capa.valores.has(z.codigo)) ? [{ color: SIN_DATO, texto: 'Sin dato' }] : [])] : debajo === 'suelo' ? LEYENDAS.suelo : [],
+      leyenda: capa ? [...rangos(capa.cortes, capa.maximo, i!.decimales).map((texto, n) => ({ color: colores[n + salto]!, texto, aqui: n === aqui })), ...(distritos.some((z) => capa.nivel === 3 && !capa.valores.has(z.codigo)) ? [{ color: SIN_DATO, texto: 'Sin dato' }] : [])] : leyendaDe(debajo),
       nota: [i ? `Cada color reúne una cantidad parecida de ${capa!.nivel === 3 ? 'distritos' : 'departamentos'} del país. Dato de ${i.periodo}: ${i.fuente}, ${i.institucion}.` : CREDITOS[debajo as Exclude<Fondo, 'nada'>].texto, letra ? 'Calles y nombres: © colaboradores de OpenStreetMap.' : ''].filter(Boolean).join(' '),
       ancho, alto,
       pintar: (l, X, Y) => {

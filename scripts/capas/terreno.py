@@ -1,11 +1,12 @@
-"""El territorio que se ve al acercar el mapa: terreno con relieve, calles y nombres de lugares.
+"""El territorio que se ve al acercar el mapa: terreno con relieve, plano de calles, casas y nombres de lugares.
 
     pip install geopandas rasterio opencv-python-headless pillow cairocffi
-    python scripts/capas/terreno.py CARPETA_DE_TRABAJO [terreno] [calles] [vias] [lugares]
+    python scripts/capas/terreno.py CARPETA_DE_TRABAJO [terreno] [plano] [calles] [vias] [casas] [lugares]
 
 La carpeta de trabajo necesita estos archivos, todos de descarga libre:
 - roads.gpkg, populated_places.geojson y waterways.geojson: calles, lugares y ríos de OpenStreetMap (ODbL), que publica
   el equipo humanitario HOT en data.humdata.org (hotosm_slv_roads, hotosm_slv_populated_places, hotosm_slv_waterways).
+- buildings.gpkg y points_of_interest.gpkg: casas y edificios, y lugares públicos, de los mismos conjuntos (hotosm_slv_buildings, hotosm_slv_points_of_interest).
 - cimas.json: volcanes, cerros y lagunas con nombre, de OpenStreetMap, pedidos a Overpass.
 - dem_*.tif: elevación Copernicus GLO-30 (ESA/Airbus), de copernicus-dem-30m en AWS.
 El tipo de suelo es ESA WorldCover, el mismo de satelite.py. Las teselas las sirve este sitio: nadie más sabe qué zona se mira.
@@ -70,6 +71,12 @@ def terreno():
     tierra = (s.mascara_pais() == 0) & (clase != 80)
     color[tierra] = (color[tierra].astype('uint16') * 2 // 5 + 146).astype('uint8')
     del clase, tierra
+    rios(color)
+    guardar('terreno', color, 60)
+
+
+def rios(color, lago=(0.62, 0.80, 0.90), rio=RIO):
+    """Dibuja sobre el país los ríos, quebradas y lagos de OpenStreetMap."""
     # Ríos y quebradas, por partes para no llenar la memoria.
     r = gpd.read_file(s.T / 'waterways.geojson').to_crs(3857)
     lineas = r[r.geom_type.eq('LineString') & r.waterway.isin(['river', 'stream', 'canal'])]
@@ -83,18 +90,47 @@ def terreno():
             img = color[y:y + B, x:x + B]; alto, ancho = img.shape[:2]
             capa = cairo.ImageSurface(cairo.FORMAT_ARGB32, ancho, alto); c = cairo.Context(capa)
             c.scale(1 / s.PASO, -1 / s.PASO); c.translate(-a, -b); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
-            c.set_source_rgba(0.62, 0.80, 0.90, 1)
+            c.set_source_rgba(*lago, 1)
             for g in Z.geometry:
                 for p in getattr(g, 'geoms', [g]): trazar(c, p.exterior.coords); c.close_path()
-            c.fill(); c.set_source_rgba(*RIO, 0.95)
+            c.fill(); c.set_source_rgba(*rio, 0.95)
             for tipo, grosor in (('stream', 1.1), ('canal', 1.1), ('river', 2.3)):
                 for g in L[L.waterway == tipo].geometry: trazar(c, g.coords)
                 c.set_line_width(grosor * s.PASO); c.stroke()
             t = np.frombuffer(capa.get_data(), 'uint8').reshape(alto, ancho, 4).astype('float32'); alfa = t[:, :, 3:] / 255
             color[y:y + B, x:x + B] = (img * (1 - alfa) + t[:, :, 2::-1]).clip(0, 255).astype('uint8')
+
+
+def guardar(nombre, color, calidad, **mas):
+    """Hasta 20 km fuera del país."""
     a, b, c, d = s.LIMITES.to_crs(3857).total_bounds; m = 20000
     alfa = s.rasterize([(s_caja((a - m, b - m, c + m, d + m)), 255)], out_shape=(s.ALTO, s.ANCHO), transform=s.MALLA, dtype='uint8')
-    s.teselas('terreno', np.dstack([color, alfa]), s.Z_MAX, calidad=60)
+    s.teselas(nombre, np.dstack([color, alfa]), s.Z_MAX, calidad=calidad, **mas)
+
+
+# ------------------------------------------------------------------ plano de calles
+# Colores planos y claros, como los de un plano: aquí mandan las calles, las casas y los nombres.
+PLANO = {10: '#d2e2c2', 20: '#e3ead2', 30: '#e9efdb', 40: '#f5f0e1', 50: '#e7e2dd', 60: '#efeae1', 80: '#aed3ea', 90: '#cfe5da', 95: '#b9d7c1'}
+
+
+def plano():
+    clase = s.sobre_malla('suelo', Resampling.mode, todo=True); clase[clase == 0] = 80
+    # Un plano no lleva salpicaduras: una mancha de menos de unos 60 metros se junta con lo que la rodea.
+    clase = cv2.medianBlur(clase, 7)
+    color = np.full((*clase.shape, 3), 236, 'uint8')
+    for c, h in PLANO.items(): color[clase == c] = s.rgb(h)
+    # Colonias y barrios que OpenStreetMap ya tiene dibujados.
+    p = gpd.read_file(s.T / 'populated_places.gpkg').to_crs(3857); p = p[p.geom_type.isin(['Polygon', 'MultiPolygon']) & p.landuse.eq('residential')]
+    zona = s.rasterize([(g, 1) for g in p.geometry], out_shape=(s.ALTO, s.ANCHO), transform=s.MALLA, dtype='uint8')
+    color[(zona == 1) & (clase != 80)] = s.rgb('#e2dcd6')
+    tierra = (s.mascara_pais() == 0) & (clase != 80)
+    color[tierra] = (color[tierra].astype('uint16') * 2 // 5 + 146).astype('uint8')
+    del clase, tierra, zona
+    # «llano» es lo mismo sin ríos ni difuminar: va debajo de las casas, donde los ríos ya son trazos y uno borroso estorba.
+    guardar('llano', color, None, z_min=s.Z_MAX)
+    color = cv2.GaussianBlur(color, (0, 0), 0.7)
+    rios(color, (0.68, 0.83, 0.92), (0.40, 0.66, 0.83))
+    guardar('plano', color, 55)
 
 
 def s_caja(c):
@@ -209,6 +245,70 @@ def vias():
     print('vias', n, 'celdas', round(total / 1e6, 1), 'MB')
 
 
+# ------------------------------------------------------------------ casas, ríos y lugares públicos de cerca
+Z_CASA, LADO_CASA = 14, 8192     # cada celda mide unos 2.4 km y sus coordenadas van de 0 a 8192: 30 centímetros
+PUBLICO = {'hospital': 's', 'clinic': 's', 'health_post': 's', 'school': 'e', 'kindergarten': 'e', 'college': 'e', 'university': 'e', 'marketplace': 'm', 'place_of_worship': 'i', 'bus_station': 'b',
+           'townhall': 'g', 'courthouse': 'g', 'fire_station': 'g', 'police': 'g', 'post_office': 'g', 'public_building': 'g', 'library': 'c', 'community_centre': 'c', 'arts_centre': 'c', 'theatre': 'c', 'museum': 'c', 'attraction': 'c'}
+# De salud entran solo los establecimientos que atienden al público en general: una clínica privada suele llevar el nombre de su médico.
+SALUD_PUBLICA = r'hospital|unidad (?:comunitaria )?de salud|unidad de sal[uú]d|ucsf|\bisss\b|seguro social|\bisbm\b|bienestar magisterial|cruz roja|cruz verde|comandos de salvamento|fosalud|ecos? familiar|centro de salud|casa de salud|espera materna|cl[ií]nica comunal|clinica municipal'
+CAUCE = {'river': 3, 'canal': 2, 'stream': 1}
+
+
+def casas():
+    """Lo que se ve entre las calles: cada casa o edificio, los ríos y los lugares públicos con nombre.
+
+    public/teselas/casas/14/x/y.json = {"c": [puntos, x, y, dx, dy, ..., puntos, ...], "r": [[ancho, [x, y, dx, dy, ...]], ...], "l": [[clase, nombre, x, y], ...]}
+    Las casas van seguidas en una sola lista, y la primera esquina de cada una se cuenta desde la de la anterior: así pesan un tercio.
+    No se guarda el nombre, la dirección ni el uso de ninguna casa. Tampoco los comercios ni las clínicas privadas: muchos llevan el nombre de una persona."""
+    import collections
+    import shutil
+    import shapely
+    carpeta = s.SALIDA / 'casas'; shutil.rmtree(carpeta, ignore_errors=True); lado = 2 * s.MUNDO / 2 ** Z_CASA; px = lado / LADO_CASA
+    celdas = collections.defaultdict(lambda: {'c': [], 'r': [], 'l': []})
+
+    def celda(X, Y): return int((X + s.MUNDO) // lado), int((s.MUNDO - Y) // lado)
+
+    def pasos(puntos, x, y, cerrado=False):
+        """Las esquinas en la malla de la celda, sin repetir, contadas desde la anterior."""
+        q = [(round((X - (x * lado - s.MUNDO)) / px), round((s.MUNDO - y * lado - Y) / px)) for X, Y in puntos]
+        q = [p for n, p in enumerate(q) if not n or p != q[n - 1]]
+        return q[:-1] if cerrado and len(q) > 1 and q[0] == q[-1] else q
+
+    g = gpd.read_file(s.T / 'buildings.gpkg', columns=['building']).to_crs(3857); g = g[g.geom_type.isin(['Polygon', 'MultiPolygon'])]
+    g = g[g.area > 12]; g['geometry'] = shapely.simplify(g.geometry.to_numpy(), 0.6); centro = shapely.centroid(g.geometry.to_numpy())
+    for forma, c in zip(g.geometry, centro):
+        x, y = celda(c.x, c.y)
+        for p in getattr(forma, 'geoms', [forma]):
+            q = pasos(p.exterior.coords, x, y, True)
+            if len(q) > 2: celdas[x, y]['c'].append(q)
+    r = gpd.read_file(s.T / 'waterways.geojson').to_crs(3857); r = r[r.geom_type.eq('LineString') & r.waterway.isin(CAUCE)]
+    for forma, tipo in zip(shapely.simplify(r.geometry.to_numpy(), 1.5), r.waterway):
+        a, b, c, d = forma.bounds
+        for x in range(int((a + s.MUNDO) // lado), int((c + s.MUNDO) // lado) + 1):
+            for y in range(int((s.MUNDO - d) // lado), int((s.MUNDO - b) // lado) + 1):
+                t = shapely.intersection(forma, s_caja((x * lado - s.MUNDO, s.MUNDO - (y + 1) * lado, (x + 1) * lado - s.MUNDO, s.MUNDO - y * lado)))
+                for p in getattr(t, 'geoms', [t]):
+                    q = pasos(p.coords, x, y) if p.geom_type == 'LineString' else []
+                    if len(q) > 1: celdas[x, y]['r'].append([CAUCE[tipo], [n for k, (u, v) in enumerate(q) for n in ((u, v) if not k else (u - q[k - 1][0], v - q[k - 1][1]))]])
+    l = gpd.read_file(s.T / 'points_of_interest.gpkg').to_crs(3857); l = l[l.name.notna()]
+    clase = l.amenity.map(PUBLICO).fillna(l.tourism.map(PUBLICO)); vale = clase.notna() & (clase.ne('s') | l.name.str.contains(SALUD_PUBLICA, case=False, regex=True)); l, clase = l[vale], clase[vale]; puesto = collections.defaultdict(list)
+    for nombre, k, p in sorted(zip(l.name.str.replace(r'\s+', ' ', regex=True).str.strip(), clase, l.geometry.representative_point()), key=lambda f: f[0]):
+        # El edificio y su terreno suelen estar anotados por separado con el mismo nombre.
+        if len(nombre) < 4 or any(abs(p.x - o.x) + abs(p.y - o.y) < 250 for o in puesto[nombre.lower()]): continue
+        puesto[nombre.lower()].append(p); x, y = celda(p.x, p.y); q = pasos([(p.x, p.y)], x, y)[0]; celdas[x, y]['l'].append([k, nombre, *q])
+    total = n = 0
+    for (x, y), v in sorted(celdas.items()):
+        lista, ax, ay = [], 0, 0
+        # En orden de cercanía, para que la diferencia entre una casa y la siguiente sea un número corto.
+        for q in sorted(v['c'], key=lambda q: (q[0][1] // 256, q[0][0] if q[0][1] // 256 % 2 else -q[0][0])):
+            lista += [len(q), q[0][0] - ax, q[0][1] - ay]; ax, ay = q[0]
+            for (u, w), (a, b) in zip(q[1:], q): lista += [u - a, w - b]
+        archivo = carpeta / str(Z_CASA) / str(x) / f'{y}.json'; archivo.parent.mkdir(parents=True, exist_ok=True)
+        archivo.write_text(json.dumps({'c': lista, 'r': v['r'], 'l': v['l']}, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+        total += archivo.stat().st_size; n += 1
+    print('casas', sum(len(v['c']) for v in celdas.values()), 'casas y', sum(len(v['l']) for v in celdas.values()), 'lugares en', n, 'celdas', round(total / 1e6, 1), 'MB')
+
+
 # ------------------------------------------------------------------ nombres de lugares
 ORDEN = {'city': 1, 'town': 2, 'village': 3, 'hamlet': 4, 'suburb': 4, 'neighbourhood': 5}
 
@@ -242,4 +342,4 @@ def lugares():
 
 
 if __name__ == '__main__':
-    for paso in sys.argv[2:] or ['terreno', 'calles', 'vias', 'lugares']: globals()[paso]()
+    for paso in sys.argv[2:] or ['terreno', 'plano', 'calles', 'vias', 'casas', 'lugares']: globals()[paso]()

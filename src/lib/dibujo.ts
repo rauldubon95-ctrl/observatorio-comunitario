@@ -14,9 +14,11 @@ export type Zona = { codigo: string; d: string; centro: [number, number]; ancho:
 export const ANCHO = 800, ALTO = 460
 
 const recordados = new Map<string, Promise<unknown>>()
+/** Qué cuadros existen. Se pregunta siempre si cambió: con uno guardado de la semana pasada, una capa nueva saldría en blanco. */
+export const INDICE = '/teselas/indice.json'
 /** Archivos propios del sitio. Se piden una sola vez. */
 export function cargar<T>(archivo: string): Promise<T> {
-  if (!recordados.has(archivo)) recordados.set(archivo, fetch(archivo).then((r) => { if (!r.ok) throw new Error('No se pudo cargar el mapa. Recargue la página.'); return r.json() }).catch((e) => { recordados.delete(archivo); throw e }))
+  if (!recordados.has(archivo)) recordados.set(archivo, fetch(archivo, { cache: archivo === INDICE ? 'no-cache' : 'default' }).then((r) => { if (!r.ok) throw new Error('No se pudo cargar el mapa. Recargue la página.'); return r.json() }).catch((e) => { recordados.delete(archivo); throw e }))
   return recordados.get(archivo) as Promise<T>
 }
 export const cargarTopo = () => cargar<Topo>('/geo/sv.json')
@@ -80,5 +82,5 @@ export function plano(topo: Topo, departamento: string, margen = 8, ancho = ANCH
     const n = 2 ** z, [a, b] = proyeccion([(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI])!
     return [a, b, mundo / n]
   }
-  return { mundo, tesela, trazo, zonas, silueta, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
+  return { mundo, tesela, trazo, zonas, silueta, linea, punto: (lon: number, lat: number) => proyeccion([lon, lat])!, /** Al revés: qué longitud y latitud hay en un punto del mapa. */ coordenada: (x: number, y: number) => proyeccion.invert!([x, y])!, fondo: departamento ? (trazo(feature(topo, topo.objects.distritos)) ?? '') : '' }
 }

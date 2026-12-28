@@ -24,6 +24,8 @@
 | Calles de cerca como trazos, no como imágenes | Se ven nítidas a cualquier acercamiento, con su nombre, y caben en el plan gratuito | El teléfono las dibuja, y hay que rehacerlas para actualizarlas |
 | Entre las calles no se marcan los casos ubicados solo por distrito | Un punto en el centro del distrito parecería señalar una casa | Para verlos hay que alejar el mapa |
 | Nombres de lugares de OpenStreetMap, sin viviendas sueltas | Tienen licencia libre y cubren todo el país | Faltan cantones y caseríos, y algunos están escritos con errores |
+| Un plano de calles propio en lugar de los cuadros de openstreetmap.org | Se ve lo mismo sin que otra empresa sepa qué lugar mira cada persona | Se actualiza a mano, y las casas son las que la comunidad ha dibujado: faltan muchas |
+| Noticias con el punto del cantón o la colonia, y rombo si solo se sabe el distrito | Dejan de amontonarse en el centro del distrito y se ve qué tan preciso es cada dato | Hay que buscar cada lugar; los que no están en OpenStreetMap quedan en el distrito |
 | Casos ambientales con punto; reportes de comunidades, no | Los primeros ya son públicos y marcan un río o una obra. Un reporte puede señalar a quien lo hizo | Hay dos reglas que explicar |
 | Lo que el Viceministerio de Transporte no publica queda «sin dato» | Repartir la flota de un departamento entre sus distritos sería inventarla | El cuadro por distrito tiene huecos |
 | Métricas propias, solo totales por día | Permite saber si el sitio sirve sin vigilar a nadie ni depender de otra empresa | No se sabe cuántas personas distintas son |

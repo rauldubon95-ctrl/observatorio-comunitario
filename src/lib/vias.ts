@@ -1,4 +1,4 @@
-// Las calles de cerca. No son una imagen, sino trazos de OpenStreetMap guardados en este sitio: se dibujan nítidos a cualquier acercamiento y llevan su nombre.
+// Las calles y las casas de cerca. No son una imagen, sino trazos de OpenStreetMap guardados en este sitio: se dibujan nítidos a cualquier acercamiento y llevan su nombre.
 import type { Cuadro } from './fondos.ts'
 import { LETRA } from './lienzo.ts'
 
@@ -84,10 +84,53 @@ export function enPantalla(celdas: { cuadro: Cuadro; vias: Vias }[], [vx, vy, vw
   return salida
 }
 
+type Publico = 's' | 'e' | 'm' | 'i' | 'b' | 'g' | 'c'
+/** Lo que hay entre las calles: casas en una sola lista, ríos con su grosor y lugares públicos con nombre. Lo arma «casas» en scripts/capas/terreno.py. */
+export type Casas = { c: number[]; r: [number, number[]][]; l: [Publico, string, number, number][] }
+/** Puntos por lado de cada celda. Lo mismo que LADO_CASA en scripts/capas/terreno.py. */
+export const PUNTOS_CASA = 8192
+/** Acercamiento desde el que se dibuja cada casa: el mismo de las calles, para que los ríos dejen de verse borrosos a la vez. */
+export const CASAS_DESDE = VIAS_DESDE
+/** Color del punto y desde qué acercamiento se escribe el nombre. */
+const PUBLICOS: Record<Publico, [color: string, desde: number]> = { s: ['#b3261e', 15.2], e: ['#7a4a00', 15.4], m: ['#8a3b12', 15.2], b: ['#1b2559', 15.2], g: ['#1b2559', 15.6], c: ['#5b3b8c', 16], i: ['#5b5f73', 16] }
+/** Para la leyenda, cuando ya se ven. */
+export const COLORES_PUBLICOS = [['s', 'Salud'], ['e', 'Escuela'], ['m', 'Mercado'], ['g', 'Oficina pública o terminal'], ['c', 'Cultura'], ['i', 'Iglesia']].map(([c, texto]) => ({ color: PUBLICOS[c as Publico][0], texto: texto! }))
+export const PUBLICOS_DESDE = Math.min(...Object.values(PUBLICOS).map(([, desde]) => desde))
+export type Entorno = { casas: Path2D; rios: [ancho: number, d: Path2D][]; lugares: { nombre: string; clase: Publico; x: number; y: number }[] }
+
+/** Pasa las celdas de casas a píxeles de la pantalla. */
+export function entornoEnPantalla(celdas: { cuadro: Cuadro; casas: Casas }[], [vx, vy, vw, vh]: Ventana, porPixel: number): Entorno {
+  const ancho = vw / porPixel, alto = vh / porPixel, casas = new Path2D(), rios: Entorno['rios'] = [], lugares: Entorno['lugares'] = []
+  for (const { cuadro, casas: { c, r, l } } of celdas) {
+    const k = cuadro.lado / PUNTOS_CASA / porPixel, ox = (cuadro.x - vx) / porPixel, oy = (cuadro.y - vy) / porPixel
+    for (let i = 0, x = 0, y = 0; i < c.length;) {
+      const n = c[i]!; x += c[i + 1]!; y += c[i + 2]!
+      let X = ox + x * k, Y = oy + y * k
+      if (X > -60 && Y > -60 && X < ancho + 60 && Y < alto + 60) {
+        casas.moveTo(X, Y)
+        for (let j = i + 3; j < i + 1 + n * 2; j += 2) { X += c[j]! * k; Y += c[j + 1]! * k; casas.lineTo(X, Y) }
+        casas.closePath()
+      }
+      i += 1 + n * 2
+    }
+    for (const [grosor, d] of r) {
+      const p = new Path2D(); let X = ox + d[0]! * k, Y = oy + d[1]! * k
+      p.moveTo(X, Y); for (let i = 2; i < d.length; i += 2) { X += d[i]! * k; Y += d[i + 1]! * k; p.lineTo(X, Y) }
+      rios.push([grosor, p])
+    }
+    for (const [clase, nombre, x, y] of l) { const X = ox + x * k, Y = oy + y * k; if (X > 0 && Y > 0 && X < ancho && Y < alto) lugares.push({ nombre, clase, x: X, y: Y }) }
+  }
+  return { casas, rios, lugares }
+}
+
 /** Dibuja las calles y sus nombres en un lienzo transparente del tamaño del cuadro. «vista» es la parte que se ve: ahí se busca primero dónde cabe cada nombre, para que no salga cortado. «ocupado» son las cajas, en píxeles, que ya tienen otro rótulo. */
-export function dibujarVias(vias: Via[], ancho: number, alto: number, z: number, densidad: number, vista: Ventana, ocupado: Ventana[] = []): HTMLCanvasElement {
+export function dibujarVias(vias: Via[], ancho: number, alto: number, z: number, densidad: number, vista: Ventana, ocupado: Ventana[] = [], entorno?: Entorno): HTMLCanvasElement {
   const lienzo = Object.assign(document.createElement('canvas'), { width: Math.round(ancho * densidad), height: Math.round(alto * densidad) }), c = lienzo.getContext('2d')!
   c.scale(lienzo.width / ancho, lienzo.height / alto); c.lineJoin = 'round'; c.lineCap = 'round'
+  if (entorno) {
+    c.strokeStyle = '#7fb9dc'; for (const [grosor, d] of entorno.rios) { c.lineWidth = grosor * 1.3 * 2 ** Math.max(0, (z - 14.5) * 0.7); c.stroke(d) }
+    c.fillStyle = '#d9cdc2'; c.fill(entorno.casas); if (z > 15) { c.strokeStyle = '#b8a797'; c.lineWidth = 0.7; c.stroke(entorno.casas) }
+  }
   const juntas = new Map<Clase, Path2D>()
   for (const { clase, p } of vias) {
     const d = juntas.get(clase) ?? new Path2D()
@@ -123,6 +166,17 @@ export function dibujarVias(vias: Via[], ancho: number, alto: number, z: number,
         c.restore()
       }
       puestos.set(via.nombre, ya)
+    }
+  }
+  if (entorno) {
+    c.textAlign = 'left'
+    for (const l of entorno.lugares.filter((l) => z >= PUBLICOS[l.clase][1]).sort((a, b) => PUBLICOS[a.clase][1] - PUBLICOS[b.clase][1] || a.nombre.length - b.nombre.length)) {
+      const [color] = PUBLICOS[l.clase], tam = 11; c.font = `600 ${tam}px ${LETRA}`
+      const nombre = l.nombre.length > 34 ? `${l.nombre.slice(0, 32).trimEnd()}…` : l.nombre, caja: Ventana = [l.x - 5, l.y - 8, c.measureText(nombre).width + 15, 16]
+      if (caja[0] + caja[2] > vista[0] + vista[2] || cajas.some(([a, b, e, f]) => caja[0] < a + e && caja[0] + caja[2] > a && caja[1] < b + f && caja[1] + caja[3] > b)) continue
+      cajas.push(caja)
+      c.beginPath(); c.arc(l.x, l.y, 3.6, 0, 7); c.fillStyle = color; c.fill(); c.lineWidth = 1.4; c.strokeStyle = '#ffffff'; c.stroke()
+      c.lineWidth = tam * 0.3; c.strokeStyle = 'rgba(255,255,255,0.95)'; c.strokeText(nombre, l.x + 7, l.y); c.fillStyle = color; c.fillText(nombre, l.x + 7, l.y)
     }
   }
   return lienzo

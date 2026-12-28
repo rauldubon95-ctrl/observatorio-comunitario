@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { CASOS, grupo, NIVELES, PALETAS, rangos, SIN_DATO, rotulo, type Capa, type DatosMapa } from '../lib/capas.ts'
 import { ALTO, ANCHO, plano, useArchivo, useContornos, type Agua, type Topo } from '../lib/dibujo.ts'
 import type { Escuela } from '../lib/escuelas.ts'
-import { avisosDe, CREDITOS, LEYENDAS, type Encima, type Muestra as Color, type Punto } from '../lib/fondos.ts'
+import { avisosDe, CREDITOS, leyendaDe, LEYENDAS, type Encima, type Muestra as Color, type Punto } from '../lib/fondos.ts'
 import { ruta, territorio } from '../lib/territorio.ts'
+import { COLORES_PUBLICOS } from '../lib/vias.ts'
 import type { Nivel } from '../lib/tipos.ts'
 import { TOPE, topeDe, useAcercar } from './acercar.ts'
 import { anotar, Capas, useBase, type Eleccion } from './Base.tsx'
@@ -27,13 +28,14 @@ type Props = {
   encima?: Encima[]; ramsar?: boolean; protegidas?: boolean; terminales?: [string, number, number][]
   /** Con qué capas empieza. */ inicial?: Eleccion; /** No hay ningún dato que colorear. */ sinColor?: boolean; /** Casillas propias de la página, dentro de «Capas». */ capas?: ReactNode
   /** Qué datos resume la viñeta. */ vineta?: readonly (readonly [string, string])[]
+  /** Qué casos llevan un círculo en su distrito, si no son todos: los que ya tienen su propia marca no se repiten. */ circulos?: Map<string, number>
   puntos?: Punto[]; punto?: string; elegirPunto?: (clave: string) => void; familias?: Color[]
 }
 type Sobre = { codigo: string; x: number; y: number; ancho: number; alto: number; dedo: boolean }
 const SIN_CASOS = new Map<string, number>()
 
 /** Mapa propio: no pide imágenes a terceros, así nadie más sabe qué zona se está mirando. */
-export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala, capa, datos, rios, escuelas, dibujado, inicial, sinColor = false, capas, encima = NADA, ramsar, protegidas, terminales, puntos: lugares, punto = '', elegirPunto, familias, vineta }: Props) {
+export function Mapa({ conteo = SIN_CASOS, circulos = conteo, departamento, elegido, elegir, escala, capa, datos, rios, escuelas, dibujado, inicial, sinColor = false, capas, encima = NADA, ramsar, protegidas, terminales, puntos: lugares, punto = '', elegirPunto, familias, vineta }: Props) {
   const topo = useArchivo<Topo>('/geo/sv.json'), aguas = useArchivo<Agua>('/geo/agua.json'), contornos = useContornos(!!ramsar || !!protegidas)
   const [sobre, setSobre] = useState<Sobre>()
   const marco = useRef<HTMLDivElement>(null)
@@ -76,7 +78,7 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
   const velo = useMemo(() => {
     if (!dibujo || fondo === 'nada' || !(departamento || (foco && fuerza === 'nada'))) return null
     const dentro = fuerza === 'nada' && foco ? foco : departamento
-    return <path d={`${dibujo.fondo || dibujo.silueta('SV')!.d}${dibujo.silueta(dentro)?.d ?? ''}`} fill="#ffffff" fillOpacity={0.55} fillRule="evenodd" />
+    return <path d={`${dibujo.fondo || dibujo.silueta('SV')!.d}${dibujo.silueta(dentro)?.d ?? ''}`} fill="#ffffff" fillOpacity={fondo === 'plano' ? 0.3 : 0.55} fillRule="evenodd" />
   }, [dibujo, fondo, fuerza, foco, departamento])
 
   const lineas = useMemo(() => {
@@ -85,7 +87,7 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
     const fijo = { vectorEffect: 'non-scaling-stroke' as const }, claro = satelite, juntos = k > 3 || (departamento && escala === 3 && nivel === 3), conLugares = conNombres
     const rotulos = (juntos ? dibujo.distritos : dibujo.mayores).map((z) => ({ ...z, nombre: territorio(z.codigo)!.nombre }))
     // Un punto en el centro del distrito. Nunca es el lugar exacto.
-    const casos = aPie ? [] : dibujo.distritos.filter((d) => conteo.has(d.codigo)), agranda = departamento ? 1.6 : 1
+    const casos = aPie ? [] : dibujo.distritos.filter((d) => circulos.has(d.codigo)), agranda = departamento ? 1.6 : 1
     return (
       <>
         <path d={dibujo.finas} className={`fill-none ${claro ? 'stroke-black/45' : 'stroke-white/60'}`} strokeWidth={1.3} {...fijo} />
@@ -99,15 +101,15 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
           : <path key={n} d={d} fill="#2e8b4a" fillOpacity={0.22} stroke={claro ? '#c9f27a' : '#1f6b36'} strokeWidth={1.1} {...fijo} /> })}
         {escuelas?.map((e) => { const [x, y] = dibujo.punto(e.lon, e.lat); return <circle key={e.codigo} cx={x} cy={y} r={Math.min(2.6 / Math.sqrt(k), 9 / k)} className={e.osm ? 'fill-white stroke-anil-5' : 'fill-maiz stroke-anil-5'} strokeWidth={0.9} {...fijo} /> })}
         {terminales?.map(([nombre, lon, lat]) => { const [x, y] = dibujo.punto(lon, lat), r = 3.4 / k; return <path key={nombre + lon} d={`M${x - r},${y - r}L${x + r},${y - r}L${x + r},${y + r}L${x - r},${y + r}Z`} className="fill-white stroke-tinta" strokeWidth={1.6} {...fijo} /> })}
-        {casos.map((p) => <circle key={p.codigo} cx={p.centro[0]} cy={p.centro[1]} r={(radio(conteo.get(p.codigo)!) * agranda) / k} className="fill-tinta stroke-white" strokeWidth={1.6} {...fijo} />)}
+        {casos.map((p) => <circle key={p.codigo} cx={p.centro[0]} cy={p.centro[1]} r={(radio(circulos.get(p.codigo)!) * agranda) / k} className="fill-tinta stroke-white" strokeWidth={1.6} {...fijo} />)}
         {!conLugares && ([['hidden sm:block print:block', 12.5], ['sm:hidden print:hidden', 24]] as const).map(([clase, base]) => { const tamano = base / k; return (
           <g key={clase} data-angosto={base > 20 || undefined} className={`${clase} fill-tinta stroke-white font-bold select-none`} strokeWidth={tamano / 4} strokeLinejoin="round" paintOrder="stroke" fontSize={tamano} textAnchor="middle">
-            {rotulos.filter((z) => z.nombre.length * tamano * 0.52 < z.ancho * (juntos ? 0.85 : 1.1)).map((z) => <text key={z.codigo} x={z.centro[0]} y={z.centro[1]! + tamano * (conteo.has(z.codigo) && juntos ? 1.6 : 0.35)}>{z.nombre}</text>)}
+            {rotulos.filter((z) => z.nombre.length * tamano * 0.52 < z.ancho * (juntos ? 0.85 : 1.1)).map((z) => <text key={z.codigo} x={z.centro[0]} y={z.centro[1]! + tamano * (circulos.has(z.codigo) && juntos ? 1.6 : 0.35)}>{z.nombre}</text>)}
           </g>
         ) })}
       </>
     )
-  }, [dibujo, conteo, departamento, nivel, escala, aguas, rios, escuelas, satelite, fondo, conNombres, k, contornos, ramsar, protegidas, terminales, aPie])
+  }, [dibujo, circulos, departamento, nivel, escala, aguas, rios, escuelas, satelite, fondo, conNombres, k, contornos, ramsar, protegidas, terminales, aPie])
 
   // De cerca, el distrito se rotula en mayúsculas, como área, y encima se acomodan los nombres de los lugares.
   const { letreros, quieta, unidad } = base
@@ -129,16 +131,17 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
     if (!dibujo || !lugares) return []
     const m = new Map<string, Punto[]>()
     for (const p of lugares) { const c = claveDe(p); if (c && (!departamento || ruta(p.territorio)[1]?.codigo === departamento)) m.set(c, [...(m.get(c) ?? []), p]) }
-    return [...m].map(([clave, lista]) => ({ clave, lista, exacto: lista[0]!.lon !== null, en: lista[0]!.lon !== null ? dibujo.punto(lista[0]!.lon, lista[0]!.lat!) : dibujo.centros.get(clave)!, color: lista.every((p) => p.color === lista[0]!.color) ? lista[0]!.color : '#151c40' })).sort((a, b) => b.lista.length - a.lista.length)
+    return [...m].map(([clave, lista]) => ({ clave, lista, exacto: lista[0]!.lon !== null, cuadro: lista.every((p) => p.forma === 'cuadro'), zona: lista.every((p) => p.zona), en: lista[0]!.lon !== null ? dibujo.punto(lista[0]!.lon, lista[0]!.lat!) : dibujo.centros.get(clave)!, color: lista.every((p) => p.color === lista[0]!.color) ? lista[0]!.color : '#151c40' })).sort((a, b) => b.lista.length - a.lista.length)
   }, [dibujo, lugares, departamento])
 
   if (!dibujo) return <div className="aspect-[800/460] w-full animate-pulse bg-anil-0" aria-hidden />
   const ventana: [number, number, number, number] = [vista.x, vista.y, ANCHO / k, ALTO / k]
+  const aLaVista = marcas.filter((m) => !aPie || (m.exacto && !m.zona)).map((m) => ({ ...m, r: (((m.cuadro ? 5.6 : 5) + 1.6 * Math.sqrt(m.lista.length - 1)) * (departamento ? 1.25 : 1)) / k }))
   const seguir = (e: MouseEvent<SVGSVGElement>) => {
     const codigo = (e.target as SVGElement).dataset.c, caja = marco.current?.getBoundingClientRect()
     setSobre(codigo && caja ? { codigo, x: e.clientX - caja.left, y: e.clientY - caja.top, ancho: caja.width, alto: caja.height, dedo: conDedo.current } : undefined)
   }
-  const avisos = avisosDe(base, dibujo.distritos.some((d) => conteo.has(d.codigo)) || marcas.some((m) => !m.exacto))
+  const avisos = avisosDe(base, dibujo.distritos.some((d) => circulos.has(d.codigo)) || marcas.some((m) => !m.exacto || m.zona))
   const contorno = (codigo: string | undefined, clase: string, grosor: number) => { const z = codigo && dibujo.elegibles.find((x) => x.codigo === codigo); return z ? <><path d={z.d} className="fill-none stroke-white" strokeWidth={grosor + 2.5} vectorEffect="non-scaling-stroke" /><path d={z.d} className={`fill-none ${clase}`} strokeWidth={grosor} vectorEffect="non-scaling-stroke" /></> : null }
   const i = fuerza === 'nada' ? undefined : capa?.indicador
   const leyenda = capa && i ? rangos(capa.cortes, capa.maximo, i.decimales) : RANGOS
@@ -163,15 +166,17 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
           <g data-debajo className="pointer-events-none">{dibujo.fondo && fondo === 'nada' && <path d={dibujo.fondo} className="fill-stone-100 stroke-stone-300" strokeWidth={0.6} />}{(fondo !== 'nada' || fuerza === 'nada') && dibujo.mayores.map((z) => <path key={z.codigo} d={z.d} fill="#eef1f6" />)}{base.abajo}{velo}{suelos}{base.arriba}{lineas}</g>
           <g className="pointer-events-none">{borde && foco !== elegido && <><path d={borde} className="fill-none stroke-white" strokeWidth={5} vectorEffect="non-scaling-stroke" /><path d={borde} className="fill-none stroke-anil-4" strokeWidth={2.6} vectorEffect="non-scaling-stroke" /></>}{contorno(elegido, 'stroke-tinta', 2.6)}{sobre?.codigo !== elegido && contorno(sobre?.codigo, 'stroke-tinta', 1.6)}{nombres}</g>
           <g className="cursor-pointer fill-transparent">{dibujo.elegibles.map((z) => <path key={z.codigo} d={z.d} data-c={z.codigo} />)}</g>
+          {/* Primero lo que se puede tocar alrededor de cada marca y después las marcas: donde están juntas, se elige la que se ve. */}
+          <g className="cursor-pointer fill-transparent">{aLaVista.map(({ clave, en: [x, y], r }) => <circle key={clave} cx={x} cy={y} r={r + 5 / k} data-p={clave} data-toque />)}</g>
           <g className="cursor-pointer">
-            {marcas.filter((m) => m.exacto || !aPie).map(({ clave, lista, exacto, en: [x, y], color }) => {
-              const r = ((5 + 1.6 * Math.sqrt(lista.length - 1)) * (departamento ? 1.25 : 1)) / k, linea = clave === punto ? 3 : 1.5
+            {aLaVista.map(({ clave, lista, exacto, cuadro, en: [x, y], color, r }) => {
+              const pinta = { 'data-p': clave, fill: color, stroke: '#ffffff', strokeWidth: 3.6, strokeLinejoin: 'round' as const, paintOrder: 'stroke', vectorEffect: 'non-scaling-stroke' as const }, lado = r * 0.85, punta = r * 1.25
               return (
-                <g key={clave}>
-                  {exacto ? <circle cx={x} cy={y} r={r} fill={color} stroke="#ffffff" strokeWidth={linea + 1.6} vectorEffect="non-scaling-stroke" /> : <path d={`M${x},${y - r * 1.25}L${x + r * 1.25},${y}L${x},${y + r * 1.25}L${x - r * 1.25},${y}Z`} fill={color} stroke="#ffffff" strokeWidth={linea + 1.6} vectorEffect="non-scaling-stroke" />}
-                  {clave === punto && <circle cx={x} cy={y} r={r + 4 / k} className="fill-none stroke-tinta" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />}
+                <g key={clave} data-marca={clave}>
+                  <title>{lista.length === 1 ? lista[0]!.nombre : `${lista.length} ${cuadro ? 'noticias' : 'casos'}: ${lista.map((p) => p.nombre).join('; ')}`}</title>
+                  {!exacto ? <path d={`M${x},${y - punta}L${x + punta},${y}L${x},${y + punta}L${x - punta},${y}Z`} {...pinta} /> : cuadro ? <path d={`M${x - lado},${y - lado}L${x + lado},${y - lado}L${x + lado},${y + lado}L${x - lado},${y + lado}Z`} {...pinta} /> : <circle cx={x} cy={y} r={r} {...pinta} />}
+                  {clave === punto && <circle cx={x} cy={y} r={r + 4 / k} className="pointer-events-none fill-none stroke-tinta" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />}
                   {lista.length > 1 && <text x={x} y={y + 3.4 / k} textAnchor="middle" fontSize={10 / k} data-claro className="pointer-events-none fill-white font-bold">{lista.length}</text>}
-                  <circle cx={x} cy={y} r={r + 5 / k} data-p={clave} className="fill-transparent"><title>{lista.length === 1 ? lista[0]!.nombre : `${lista.length} casos: ${lista.map((p) => p.nombre).join(', ')}`}</title></circle>
                 </g>
               )
             })}
@@ -194,16 +199,16 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
             {faltan && <Muestra color={SIN_DATO} texto="Sin dato" />}
           </span>
         </>}
-        {fondo === 'suelo' && <span className="flex flex-wrap items-center gap-x-4 gap-y-1">{LEYENDAS.suelo.map((m) => <Muestra key={m.texto} {...m} />)}</span>}
+        {leyendaDe(fondo).length > 0 && <span className="flex flex-wrap items-center gap-x-4 gap-y-1">{leyendaDe(fondo).map((m) => <Muestra key={m.texto} {...m} />)}</span>}
         {limpio && <span className="mt-1 block">{territorio(limpio)!.nombre} se deja sin color para que se vea el terreno.</span>}
         {[...encima, ...(base.calles ? ['calles' as const] : [])].map((c) => <span key={c} className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">{LEYENDAS[c].map((m) => <Muestra key={m.texto} {...m} />)}</span>)}
         <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-          {familias?.map((m) => <span key={m.texto} className="flex items-center"><svg width="16" height="16" className="mr-1" aria-hidden><circle cx="8" cy="8" r="5.5" fill={m.color} /></svg>{m.texto}</span>)}
-          {lugares && <span className="flex items-center"><svg width="16" height="16" className="mr-1" aria-hidden><path d="M8,1.5L14.5,8L8,14.5L1.5,8Z" className="fill-white stroke-tinta" strokeWidth={1.3} /></svg>Se sabe solo el distrito</span>}
+          {[...(base.publicos ? COLORES_PUBLICOS : []), ...(familias ?? [])].map((m: Color) => <span key={m.texto} className="flex items-center"><svg width="16" height="16" className="mr-1" aria-hidden>{m.forma ? <rect x="2.5" y="2.5" width="11" height="11" rx="2" fill={m.color} /> : <circle cx="8" cy="8" r="5.5" fill={m.color} />}</svg>{m.texto}</span>)}
+          {marcas.some((m) => !m.exacto) && <span className="flex items-center"><svg width="16" height="16" className="mr-1" aria-hidden><path d="M8,1.5L14.5,8L8,14.5L1.5,8Z" className="fill-white stroke-tinta" strokeWidth={1.3} /></svg>Se sabe solo el distrito</span>}
           {ramsar && <Muestra color="#a9e4ea" borde="#00738a" texto="Sitio Ramsar" />}
           {protegidas && <Muestra color="#bcdcc4" borde="#1f6b36" texto="Área natural protegida" />}
           {terminales && <Muestra color="#ffffff" borde="#151c40" texto="Terminal de buses" />}
-          {dibujo.distritos.some((d) => conteo.has(d.codigo)) && <span className="flex items-center"><svg width="16" height="16" className="mr-1" aria-hidden><circle cx="8" cy="8" r="5.5" className="fill-tinta" /></svg>Distrito con casos; más grande, más casos</span>}
+          {dibujo.distritos.some((d) => circulos.has(d.codigo)) && <span className="flex items-center"><svg width="16" height="16" className="mr-1" aria-hidden><circle cx="8" cy="8" r="5.5" className="fill-tinta" /></svg>Distrito con reportes de comunidades; más grande, más reportes</span>}
           {escuelas && escuelas.length > 0 && <>
             <span className="flex items-center"><svg width="14" height="14" className="mr-1" aria-hidden><circle cx="7" cy="7" r="4.5" className="fill-white stroke-anil-5" strokeWidth={1.4} /></svg>Escuela que también está en OpenStreetMap</span>
             <span className="flex items-center"><svg width="14" height="14" className="mr-1" aria-hidden><circle cx="7" cy="7" r="4.5" className="fill-maiz stroke-anil-5" strokeWidth={1.4} /></svg>Escuela que falta en OpenStreetMap o tiene otro nombre</span>
@@ -216,6 +221,7 @@ export function Mapa({ conteo = SIN_CASOS, departamento, elegido, elegir, escala
           </span>
         )}
         {avisos.map((t) => <span key={t} className="mt-2 block">{t}</span>)}
+        {fondo === 'plano' && <span className="mt-2 block"><a href={base.enOsm()} rel="noreferrer">Ver este lugar en openstreetmap.org</a></span>}
         {creditos.map((c) => <span key={c} className="mt-2 block">{CREDITOS[c].texto} <a href={CREDITOS[c].enlace} rel="noreferrer">Fuente</a></span>)}
       </figcaption>
     </figure>

@@ -11,7 +11,8 @@ import { llegada, pagina } from '../../src/lib/contar.ts'
 import { adentro, ALTO, ANCHO, plano, type Topo } from '../../src/lib/dibujo.ts'
 import { crearFolio, leerCodigo } from '../../src/lib/folio.ts'
 import { acomodar, avisosDe, cuadros, DE_CERCA, LETREROS, type Indice, type Lugar } from '../../src/lib/fondos.ts'
-import { anchoDe, enPantalla, PUNTOS, tramosRectos, type Vias } from '../../src/lib/vias.ts'
+import { anchoDe, enPantalla, PUNTOS, PUNTOS_CASA, tramosRectos, type Casas, type Vias } from '../../src/lib/vias.ts'
+import { coinciden, limpio, sitiosDe } from '../../src/lib/ubicar.ts'
 import { limpiarJpeg } from '../../src/lib/foto.ts'
 import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../src/lib/historia.ts'
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
@@ -288,6 +289,21 @@ describe('mapa con satélite', () => {
     expect(avisosDe({ aviso: true, aPie: false, fondo: 'imagen' }, true)).toEqual([DE_CERCA.limites, DE_CERCA.imagen])
     expect(avisosDe({ aviso: false, aPie: false, fondo: 'imagen' }, true)).toEqual([])
   })
+  it('las casas y los lugares públicos del plano caben en su celda y sus nombres no traen datos personales', () => {
+    const filas = (JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice).casas!['14']!
+    let casas = 0
+    const nombres = new Set<string>()
+    for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (let x = a; x <= b; x++) {
+      const { c, r, l } = JSON.parse(readFileSync(`public/teselas/casas/14/${x}/${y}.json`, 'utf8')) as Casas
+      let i = 0, px = 0, py = 0
+      while (i < c.length) { px += c[i + 1]!; py += c[i + 2]!; if (c[i]! < 3 || px < -600 || px > PUNTOS_CASA + 600 || py < -600 || py > PUNTOS_CASA + 600) expect.fail(`${x} ${y} ${i}`); i += 1 + c[i]! * 2; casas++ }
+      if (i !== c.length || !r.every(([g, d]) => g > 0 && d.length % 2 === 0) || !l.every(([k, n, lx, ly]) => 'semibgc'.includes(k) && n && lx >= 0 && lx <= PUNTOS_CASA && ly >= 0 && ly <= PUNTOS_CASA)) expect.fail(`${x} ${y}`)
+      l.forEach(([, n]) => nombres.add(n))
+    }
+    expect(casas).toBeGreaterThan(500_000)
+    expect(nombres.size).toBeGreaterThan(2000)
+    expect([...nombres].filter((t) => datoPersonal(t))).toEqual([])
+  })
   it('las calles de cerca son del país, tienen clase conocida y sus nombres no traen datos personales', () => {
     const filas = (JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice).vias!['13']!
     let trazos = 0
@@ -342,7 +358,7 @@ describe('mapa con satélite', () => {
   })
   it('todo cuadro del índice es un archivo del sitio', () => {
     const indice = JSON.parse(readFileSync('public/teselas/indice.json', 'utf8')) as Indice
-    for (const [capa, niveles] of Object.entries(indice)) for (const [z, filas] of Object.entries(niveles)) for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (const x of [a, b]) expect(existsSync(`public/teselas/${capa}/${z}/${x}/${y}.${capa === 'vias' ? 'json' : 'webp'}`), `${capa} ${z} ${x} ${y}`).toBe(true)
+    for (const [capa, niveles] of Object.entries(indice)) for (const [z, filas] of Object.entries(niveles)) for (const [y, tramos] of Object.entries(filas)) for (const [a, b] of tramos) for (const x of [a, b]) expect(existsSync(`public/teselas/${capa}/${z}/${x}/${y}.${['vias', 'casas'].includes(capa) ? 'json' : 'webp'}`), `${capa} ${z} ${x} ${y}`).toBe(true)
   })
 })
 
@@ -402,6 +418,26 @@ describe('visitas', () => {
   it('las pantallas de quien recolecta y del personal no se cuentan', () => {
     expect(['/', '/publicacion/PRE-1', '/analisis', '/historia', '/ambiente', '/transporte'].map(pagina)).toEqual(['mapa', 'publicacion', 'analisis', 'historia', 'ambiente', 'transporte'])
     expect(['/recolectar', '/unirse', '/organizaciones', '/cualquier-cosa'].map(pagina)).toEqual([undefined, undefined, undefined, undefined])
+  })
+})
+
+describe('punto de una noticia', () => {
+  const sitio = (nombre: string, que = 'Cantón') => ({ nombre, que, lon: -89, lat: 13.7 })
+  it('reconoce el nombre aunque cambien las tildes, las mayúsculas o la palabra que dice qué es', () => {
+    expect(limpio('Cantón El Pinalón')).toBe(limpio('el pinalon'))
+    const sitios = [sitio('El Pinalón'), sitio('El Pino'), sitio('Centro Escolar Caserío Los Ranchos, Cantón El Pinalón', 'Escuela')]
+    expect(coinciden('Caserío Los Ranchos, cantón El Pinalón', sitios).map((s) => s.nombre)).toEqual([sitios[2]!.nombre, 'El Pinalón'])
+    expect(coinciden('Colonia que no existe', sitios)).toEqual([])
+    expect(coinciden('El', sitios)).toEqual([])
+  })
+  it('solo propone lugares que están dentro del territorio elegido', async () => {
+    vi.stubGlobal('fetch', async (u: string) => new Response(readFileSync(`public${u}`)))
+    const deSanSalvador = await sitiosDe('SV-SS-CENTRO-SAN-SALVADOR'), deUsulutan = await sitiosDe('SV-US-ESTE-USULUTAN')
+    vi.unstubAllGlobals()
+    expect(deSanSalvador.length).toBeGreaterThan(50)
+    expect(deUsulutan.length).toBeGreaterThan(20)
+    for (const s of deSanSalvador) if (Math.abs(s.lon + 89.2) > 0.12 || Math.abs(s.lat - 13.69) > 0.12) expect.fail(JSON.stringify(s))
+    for (const s of deUsulutan) if (Math.abs(s.lon + 88.45) > 0.25 || Math.abs(s.lat - 13.35) > 0.25) expect.fail(JSON.stringify(s))
   })
 })
 

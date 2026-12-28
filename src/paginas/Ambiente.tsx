@@ -9,7 +9,7 @@ import { capaDe, cargarDatos, NIVELES, numero, rangos, rotulo } from '../lib/cap
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { informe, laminaMapa, type Formato } from '../lib/fichas.ts'
-import { ESTADOS, FAMILIAS, LEYENDAS, TIPOS, type Encima } from '../lib/fondos.ts'
+import { ESTADOS, FAMILIAS, fondoDe, leyendaDe, LEYENDAS, TIPOS, type Encima } from '../lib/fondos.ts'
 import { useContornos } from '../lib/dibujo.ts'
 import { contar, desglose, leerAmbiente, ramsarDe, zonaEn } from '../lib/resumen.ts'
 import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio } from '../lib/territorio.ts'
@@ -53,7 +53,7 @@ export default function Ambiente() {
   /** Lo que se está viendo en el mapa, para explicarlo al descargarlo. */
   const enMapa = () => {
     const mapa = svg.current!.dataset, i = mapa.fuerza === 'nada' ? undefined : capa?.indicador, textos = i && capa ? rangos(capa.cortes, capa.maximo, i.decimales) : [], colores = coloresDe(capa, encima)
-    return { i, leyenda: [...(ver ? FAMILIAS : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : []), ...(protegidas ? [{ color: '#2e8b4a', texto: 'Área protegida' }] : []), ...(bosque ? LEYENDAS.bosque : []), ...(mapa.fondo === 'suelo' ? LEYENDAS.suelo : []), ...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! }))] }
+    return { i, leyenda: [...(ver ? FAMILIAS : []), ...(ramsar ? [{ color: '#17c3d6', texto: 'Sitio Ramsar' }] : []), ...(protegidas ? [{ color: '#2e8b4a', texto: 'Área protegida' }] : []), ...(bosque ? LEYENDAS.bosque : []), ...leyendaDe(fondoDe(mapa.fondo ?? '')), ...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! }))] }
   }
   const sobre = tipo ? `, sobre ${TIPOS[tipo as Ambiental['tipo']].nombre.toLowerCase()}` : '', LIMITES = 'Los límites son una referencia visual, no límites legales.'
   const lamina = (f: Formato) => {

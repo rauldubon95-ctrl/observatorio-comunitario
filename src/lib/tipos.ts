@@ -7,7 +7,7 @@ export type Publicacion = {
 }
 export type CasoPrensa = {
   codigo: string; categoria: string; territorio: string; nivel: number; lugar: string; publicado: string; hogares: string; resumen: string; gestion: string
-  medio: string; titulo: string; enlace: string; consultado: string
+  medio: string; titulo: string; enlace: string; consultado: string; /** El cantón, caserío, colonia o escuela que nombra la nota, a unos cien metros. Sin punto, se sabe solo el territorio. */ lon: number | null; lat: number | null
 }
 export type Nivel = 1 | 2 | 3
 export type Indicador = {

@@ -9,7 +9,7 @@ import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { useArchivo } from '../lib/dibujo.ts'
 import { informe, laminaMapa, type Celda, type Formato } from '../lib/fichas.ts'
-import { LEYENDAS, type Encima } from '../lib/fondos.ts'
+import { fondoDe, leyendaDe, LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { leerTransporte } from '../lib/resumen.ts'
 import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
@@ -54,7 +54,7 @@ export default function Transporte() {
   /** Lo que se está viendo en el mapa, para explicarlo al descargarlo. */
   const enMapa = () => {
     const mapa = svg.current!.dataset, i = mapa.fuerza === 'nada' ? undefined : capa?.indicador, textos = i && capa ? rangos(capa.cortes, capa.maximo, i.decimales) : [], colores = coloresDe(capa, encima)
-    return { i, leyenda: [...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! })), ...(recorridos ? LEYENDAS.rutas : []), ...(verTerminales ? [{ color: '#ffffff', texto: 'Terminal de buses' }] : []), ...(mapa.fondo === 'suelo' ? LEYENDAS.suelo : [])] }
+    return { i, leyenda: [...textos.map((texto, n) => ({ texto, color: colores[n + colores.length - textos.length]! })), ...(recorridos ? LEYENDAS.rutas : []), ...(verTerminales ? [{ color: '#ffffff', texto: 'Terminal de buses' }] : []), ...leyendaDe(fondoDe(mapa.fondo ?? ''))] }
   }
   const lamina = (f: Formato) => {
     const { i, leyenda } = enMapa()

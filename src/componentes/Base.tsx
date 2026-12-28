@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ALTO, ANCHO, cargar, useArchivo, type plano } from '../lib/dibujo.ts'
+import { ALTO, ANCHO, cargar, INDICE, useArchivo, type plano } from '../lib/dibujo.ts'
 import { acomodar, cuadros, FONDOS, LETREROS, type Encima, type Fondo, type Fuerza, type Indice, type Letrero, type Lugar } from '../lib/fondos.ts'
 import { cargarLetra } from '../lib/lienzo.ts'
-import { dibujarVias, enPantalla, VIAS_DESDE, type Vias } from '../lib/vias.ts'
+import { CASAS_DESDE, dibujarVias, enPantalla, entornoEnPantalla, PUBLICOS_DESDE, VIAS_DESDE, type Casas, type Vias } from '../lib/vias.ts'
 import { A_PIE, metros, type Vista } from './acercar.ts'
 import { Opciones } from './ui.tsx'
 import { Marcar } from './Zona.tsx'
 
 /** Lo que la persona eligió. Lo que falta se decide según cuánto se haya acercado el mapa. */
 export type Eleccion = { fondo?: Fondo; fuerza?: Fuerza; calles?: boolean; lugares?: boolean }
-type Dibujo = Pick<ReturnType<typeof plano>, 'mundo' | 'tesela' | 'punto'>
+type Dibujo = Pick<ReturnType<typeof plano>, 'mundo' | 'tesela' | 'punto' | 'coordenada'>
 type Caja = [number, number, number, number]
 
 /** Acercamiento desde el que se escriben los nombres de cantones, caseríos y cerros. */
@@ -23,7 +23,7 @@ function useQuieta(vista: Vista) {
 
 type Trazado = { archivo: string; mundo: number; x: number; y: number; ancho: number; alto: number }
 /** Las calles de cerca, dibujadas para lo que se está viendo y un poco más. Mientras se mueve el mapa sigue el dibujo anterior. */
-function useVias(pedir: boolean, dibujo: Dibujo | null, indice: Indice | undefined, vista: Vista, pantalla: number, ocupado: (ventana: Caja) => Caja[]) {
+function useVias(pedir: boolean, dibujo: Dibujo | null, indice: Indice | undefined, vista: Vista, pantalla: number, ocupado: (ventana: Caja) => Caja[], /** Con el plano se dibujan también las casas, los ríos y los lugares públicos. */ conCasas: boolean) {
   const [trazados, setTrazados] = useState<Trazado[]>([]), vigentes = useRef<Trazado[]>([])
   const poner = useCallback((t: Trazado[]) => { for (const v of vigentes.current) if (!t.includes(v)) URL.revokeObjectURL(v.archivo); vigentes.current = t; setTrazados(t) }, [])
   useEffect(() => () => { for (const v of vigentes.current) URL.revokeObjectURL(v.archivo); vigentes.current = [] }, [])
@@ -32,16 +32,18 @@ function useVias(pedir: boolean, dibujo: Dibujo | null, indice: Indice | undefin
     let sigue = true
     const { k } = vista, margen = 0.2, w = ANCHO / k, h = ALTO / k, [x, y, ancho, alto]: Caja = [vista.x - w * margen, vista.y - h * margen, w * (1 + 2 * margen), h * (1 + 2 * margen)], ventana: Caja = [x, y, ancho, alto], unidad = w / pantalla
     void (async () => {
-      const [celdas] = await Promise.all([Promise.all(cuadros(indice, 'vias', dibujo.mundo, k, ventana, dibujo.tesela).map(async (cuadro) => ({ cuadro, vias: await cargar<Vias>(cuadro.archivo).catch((): Vias => ({ n: [], v: [] })) }))), cargarLetra()])
+      const z = Math.log2((dibujo.mundo * k * pantalla) / (512 * ANCHO)), de = (capa: string) => cuadros(indice, capa, dibujo.mundo, k, ventana, dibujo.tesela)
+      const [celdas, casas] = await Promise.all([Promise.all(de('vias').map(async (cuadro) => ({ cuadro, vias: await cargar<Vias>(cuadro.archivo).catch((): Vias => ({ n: [], v: [] })) }))),
+        conCasas && z >= CASAS_DESDE ? Promise.all(de('casas').map(async (cuadro) => ({ cuadro, casas: await cargar<Casas>(cuadro.archivo).catch((): Casas => ({ c: [], r: [], l: [] })) }))) : undefined, cargarLetra()])
       if (!sigue) return
       const a = ancho / unidad, b = alto / unidad
       // Al doble de la pantalla, para que se lea nítido y sirva para descargar, sin pasar de 5 millones de puntos.
       const densidad = Math.min(Math.max(2, devicePixelRatio, 1400 / pantalla), Math.sqrt(5e6 / (a * b)))
-      const lienzo = dibujarVias(enPantalla(celdas, ventana, unidad), a, b, Math.log2((dibujo.mundo * k * pantalla) / (512 * ANCHO)), densidad, [(vista.x - x) / unidad, (vista.y - y) / unidad, pantalla, h / unidad], ocupado(ventana).map(([m, n, o, p]) => [(m - x) / unidad, (n - y) / unidad, (o - m) / unidad, (p - n) / unidad]))
+      const lienzo = dibujarVias(enPantalla(celdas, ventana, unidad), a, b, z, densidad, [(vista.x - x) / unidad, (vista.y - y) / unidad, pantalla, h / unidad], ocupado(ventana).map(([m, n, o, p]) => [(m - x) / unidad, (n - y) / unidad, (o - m) / unidad, (p - n) / unidad]), casas && entornoEnPantalla(casas, ventana, unidad))
       lienzo.toBlob((blob) => { if (sigue && blob) poner([...vigentes.current.slice(-1), { archivo: URL.createObjectURL(blob), mundo: dibujo.mundo, x, y, ancho, alto }]) })
     })()
     return () => { sigue = false }
-  }, [pedir, dibujo, indice, vista, pantalla, ocupado, poner])
+  }, [pedir, dibujo, indice, vista, pantalla, ocupado, poner, conCasas])
   // El dibujo anterior se quita cuando el nuevo ya se ve, para que no parpadee.
   return pedir ? trazados.filter((t) => t.mundo === dibujo?.mundo).map((t, n) => <image key={t.archivo} href={t.archivo} x={t.x} y={t.y} width={t.ancho} height={t.alto} preserveAspectRatio="none" data-vias onLoad={() => { if (n && vigentes.current.at(-1) === t) poner([t]) }} />) : []
 }
@@ -54,24 +56,26 @@ export function useBase(dibujo: Dibujo | null, vista: Vista, { inicial = {}, enc
   // Al acercarse, aunque sea a un departamento, aparece el territorio: un color liso no lo deja ver.
   const cerca = dentro || vista.k > 1.35
   // Los recorridos de buses ya dibujan las calles por donde pasan: las dos capas juntas se confundirían.
-  const fondo = eleccion.fondo ?? (cerca ? 'terreno' : 'nada'), fuerza: Fuerza = !hayColor ? 'nada' : (eleccion.fuerza ?? (fondo === 'nada' ? 'fuerte' : 'suave'))
+  const fondo = eleccion.fondo ?? (cerca ? 'terreno' : 'nada'), esPlano = fondo === 'plano'
+  // Quien pone el plano quiere ver calles: el color del dato se quita, y se puede volver a poner en el mismo panel.
+  const fuerza: Fuerza = !hayColor ? 'nada' : (eleccion.fuerza ?? (fondo === 'nada' ? 'fuerte' : esPlano ? 'nada' : 'suave'))
   const z = Math.log2((mundo * quieta.k * pantalla) / (512 * ANCHO)), alMetro = metros(mundo, quieta.k), deCalle = z >= VIAS_DESDE
-  const calles = eleccion.calles ?? (cerca && fondo !== 'nada' && (deCalle || !encima.includes('rutas'))), lugares = eleccion.lugares ?? (denso && fondo !== 'nada')
-  const indice = useArchivo<Indice>(fondo !== 'nada' || calles || encima.length ? '/teselas/indice.json' : null), nombres = useArchivo<Lugar[]>(lugares ? '/geo/lugares.json' : null)
+  const calles = eleccion.calles ?? (esPlano || cerca && fondo !== 'nada' && (deCalle || !encima.includes('rutas'))), lugares = eleccion.lugares ?? (denso && fondo !== 'nada')
+  const indice = useArchivo<Indice>(fondo !== 'nada' || calles || encima.length ? INDICE : null), nombres = useArchivo<Lugar[]>(lugares ? '/geo/lugares.json' : null)
 
   const { k } = quieta, unidad = ANCHO / k / pantalla
   const puntos = useMemo<Letrero[]>(() => (dibujo && nombres ? nombres.map(([nombre, lon, lat, clase]) => { const [x, y] = dibujo.punto(lon, lat); return { nombre, x, y, clase } }).sort((a, b) => LETREROS[a.clase]!.orden - LETREROS[b.clase]!.orden) : []), [dibujo, nombres])
   /** Donde van los nombres de lugares, para que el de una calle no los tape. */
   const ocupado = useCallback((v: Caja) => (lugares ? acomodar(puntos, z, v, unidad).map((l): Caja => { const t = LETREROS[l.clase]!; return [l.x - 8 * unidad, l.y - t.tamano * 0.7 * unidad, l.x + (l.nombre.length * t.tamano * 0.56 + 12) * unidad, l.y + t.tamano * 0.7 * unidad] }) : []), [lugares, puntos, z, unidad])
-  const vias = useVias(calles && deCalle, dibujo, indice, quieta, pantalla, ocupado), hayVias = vias.length > 0
+  const vias = useVias(calles && deCalle, dibujo, indice, quieta, pantalla, ocupado, esPlano), hayVias = vias.length > 0
   const imagenes = useMemo(() => {
     const margen = 0.2, w = ANCHO / k, h = ALTO / k, ventana: Caja = [quieta.x - w * margen, quieta.y - h * margen, w * (1 + 2 * margen), h * (1 + 2 * margen)]
     const de = (capa: string, nitidez?: number) => (indice && dibujo ? cuadros(indice, capa, dibujo.mundo, k, ventana, dibujo.tesela, nitidez) : [])
     const pintar = (c: ReturnType<typeof de>) => c.map((x) => <image key={x.archivo} href={x.archivo} x={x.x} y={x.y} width={x.lado + 0.4 / k} height={x.lado + 0.4 / k} preserveAspectRatio="none" />)
     // Debajo va el mismo fondo con menos detalle: pesa poco y evita huecos blancos mientras llega el bueno.
-    const fino = fondo === 'nada' ? [] : de(fondo), grueso = fondo === 'nada' || k < 3 ? [] : de(fondo, 0.3).filter((x) => !fino.some((f) => f.archivo === x.archivo))
+    const debajo = esPlano && hayVias && z >= CASAS_DESDE ? 'llano' : fondo, fino = fondo === 'nada' ? [] : de(debajo), grueso = fondo === 'nada' || k < 3 || debajo === 'llano' ? [] : de(fondo, 0.3).filter((x) => !fino.some((f) => f.archivo === x.archivo))
     return { abajo: <>{pintar(grueso)}{pintar(fino)}</>, arriba: <>{calles && !hayVias && <g>{pintar(de('calles', pantalla > 500 ? 2 : 1.4))}</g>}{encima.filter((c) => c !== 'calles').map((c) => <g key={c}>{pintar(de(c))}</g>)}</> }
-  }, [indice, dibujo, fondo, calles, hayVias, encima, quieta, k, pantalla])
+  }, [indice, dibujo, fondo, esPlano, z, calles, hayVias, encima, quieta, k, pantalla])
 
   /** Los nombres que caben. «ocupado» son las cajas de los rótulos que ya están puestos. */
   const letreros = useCallback((ocupado: Caja[]) => {
@@ -87,14 +91,16 @@ export function useBase(dibujo: Dibujo | null, vista: Vista, { inicial = {}, enc
       )
     })
   }, [lugares, dibujo, puntos, quieta, k, z, unidad, fondo])
-  return { eleccion, cambiar: (x: Eleccion) => setEleccion((e) => ({ ...e, ...x })), fondo, fuerza, calles, lugares, unidad, quieta, medir, letreros, abajo: imagenes.abajo, /** Las calles de cerca van sobre las demás capas, que a esa distancia ya son manchas. */ arriba: <>{imagenes.arriba}{vias}</>, /** Se ven las casas de una zona, no un distrito. */ aPie: alMetro < A_PIE, aviso: alMetro < A_PIE * 2 }
+  /** El mismo lugar en el sitio de OpenStreetMap, por si la persona quiere ver más o corregir algo. */
+  const enOsm = () => { const [lon, lat] = dibujo!.coordenada(quieta.x + ANCHO / k / 2, quieta.y + ALTO / k / 2); return `https://www.openstreetmap.org/#map=${Math.min(19, Math.round(z + 1))}/${lat.toFixed(4)}/${lon.toFixed(4)}` }
+  return { eleccion, enOsm, /** Ya se escriben los lugares públicos. */ publicos: esPlano && hayVias && z >= PUBLICOS_DESDE, cambiar: (x: Eleccion) => setEleccion((e) => ({ ...e, ...x })), fondo, fuerza, calles, lugares, unidad, quieta, medir, letreros, abajo: imagenes.abajo, /** Las calles de cerca van sobre las demás capas, que a esa distancia ya son manchas. */ arriba: <>{imagenes.arriba}{vias}</>, /** Se ven las casas de una zona, no un distrito. */ aPie: alMetro < A_PIE, aviso: alMetro < A_PIE * 2 }
 }
 export type Base = ReturnType<typeof useBase>
 
 /** Qué capas están puestas, anotado en el mapa: la lámina que se descarga cita sus fuentes sin volver a preguntar. */
 export const anotar = (b: Base, encima: Encima[], avisos: string[]) => ({ 'data-avisos': avisos.join('\n') || undefined, 'data-fondo': b.fondo, 'data-fuerza': b.fuerza, 'data-capas': [...(b.fondo === 'nada' ? [] : [b.fondo]), ...encima, ...(b.calles || b.lugares ? ['calles'] : [])].join(' ') })
 
-const MUESTRAS: Record<Exclude<Fondo, 'nada'>, string> = { terreno: '/teselas/terreno/11/517/945.webp', imagen: '/teselas/imagen/11/517/945.webp', suelo: '/teselas/suelo/11/517/945.webp' }
+const MUESTRAS: Record<Exclude<Fondo, 'nada'>, string> = { plano: '/teselas/muestra-plano.webp', terreno: '/teselas/terreno/11/517/945.webp', imagen: '/teselas/imagen/11/517/945.webp', suelo: '/teselas/suelo/11/517/945.webp' }
 
 /** El botón «Capas» y su panel: qué se ve debajo, cuánto tapa el color y qué va encima. */
 export function Capas({ base, hayColor, children }: { base: Base; hayColor: boolean; children?: ReactNode }) {

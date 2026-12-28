@@ -37,9 +37,9 @@ flowchart LR
 - **Ambiente.** Casos ambientales y sitios Ramsar sobre imágenes de satélite, con el suelo y los árboles perdidos desde 2001, y los estudios académicos que tratan cada caso.
 - **Brecha digital.** Internet en casa, uso de internet y computadora, por distrito, con un análisis de qué tan parejo es el acceso.
 - **Transporte.** Recorridos, flota y siniestros viales por departamento, municipio y distrito, sobre la población y otros datos.
-- **El territorio, de cerca.** Al acercarse a un departamento, municipio o distrito aparecen el relieve, las calles y los nombres de cantones, caseríos y cerros. Se puede seguir acercando hasta ver cada calle con su nombre. El botón **Capas** cambia a satélite o tipo de suelo y gradúa el color del dato.
+- **El territorio, de cerca.** Al acercarse a un departamento, municipio o distrito aparecen el relieve, las calles y los nombres de cantones, caseríos y cerros. Se puede seguir acercando hasta ver cada calle con su nombre. El botón **Capas** cambia a un plano de calles de OpenStreetMap con casas y lugares públicos, a satélite o a tipo de suelo, y gradúa el color del dato.
 - **Historia.** Las masacres del conflicto armado, ubicadas y con lo que dice cada fuente. Se descarga con mapa, análisis y detalle por territorio.
-- **Noticias con su fuente.** Llevan marca propia y enlace, y no se mezclan con lo que verificó una organización.
+- **Noticias con su fuente.** Llevan marca propia en el mapa, en su cantón o colonia cuando se sabe, y enlace, y no se mezclan con lo que verificó una organización.
 - **Sin terceros mirando.** Mapa y tipografía propios; no hay rastreadores. Las visitas y descargas se cuentan aquí mismo, solo como totales por día.
 - **Abierto a las IA.** Todo lo público está en `/texto`, una página por lugar, para que lo lean y lo citen con su fuente.
 - **La seguridad vive en la base de datos,** no en la pantalla ni en el servidor, y se prueba contra una base real en cada cambio.

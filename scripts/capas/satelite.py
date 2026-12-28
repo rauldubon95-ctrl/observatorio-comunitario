@@ -184,9 +184,9 @@ def mitad(clase, modo):
     return np.where(o[:, :, 1] == o[:, :, 2], o[:, :, 1], np.where(o[:, :, 0] == o[:, :, 1], o[:, :, 0], np.where(o[:, :, 2] == o[:, :, 3], o[:, :, 2], o[:, :, 1])))
 
 
-def teselas(nombre, img, z_max, calidad=None, reducir=None, clase=None, colores=None):
+def teselas(nombre, img, z_max, calidad=None, reducir=None, clase=None, colores=None, z_min=Z_MIN):
     total = n = 0
-    for z in range(Z_MAX, Z_MIN - 1, -1):
+    for z in range(Z_MAX, z_min - 1, -1):
         e = Z_MAX - z
         if e:
             if clase is not None: clase = mitad(clase, reducir)

@@ -274,14 +274,16 @@ function copiarSvg(l: Lienzo, svg: SVGSVGElement, x: number, y: number, k: numbe
   const v = ventana(svg), cerca = 800 / v.ancho, kk = k * cerca, X = x - v.x * kk, Y = y - v.y * kk, primera = svg.querySelector('image')
   l.recorte(x, y, 800 * k, 460 * k, () => {
     if (imagenes) l.imagen(imagenes, x, y, 800 * k, 460 * k)
-    // Los nombres van al final, para que ninguna línea los tape. Los números de las marcas, después de su marca.
-    for (const e of [...svg.querySelectorAll<SVGElement>('path, circle'), ...svg.querySelectorAll<SVGElement>('text')]) {
-      if (e.closest('[data-c], [data-p], [data-angosto]')) continue
+    // Los nombres van después de las líneas, y al final las marcas con su número: así nada las tapa.
+    const todo = (que: string) => [...svg.querySelectorAll<SVGElement>(que)], enMarca = (e: SVGElement) => !!e.closest('[data-marca]')
+    for (const e of [...todo('path, circle').filter((e) => !enMarca(e)), ...todo('text').filter((e) => !enMarca(e)), ...todo('path, circle, text').filter(enMarca)]) {
+      if (e.closest('[data-c], [data-toque], [data-angosto]')) continue
       // Lo que está debajo del satélite ya viene en la imagen.
       if (imagenes && primera && raizDe(primera).contains(e) && e.compareDocumentPosition(primera) & Node.DOCUMENT_POSITION_FOLLOWING) continue
       const s = getComputedStyle(e), num = (a: string) => Number(e.getAttribute(a)), fijo = s.vectorEffect === 'non-scaling-stroke' ? k : kk
       const p = { relleno: e.hasAttribute('fill-opacity') ? undefined : aHex(s.fill, s.fillOpacity), trazo: aHex(s.stroke, s.strokeOpacity), grosor: parseFloat(s.strokeWidth) * fijo }
-      if (e.tagName === 'path') l.ruta(e.getAttribute('d') ?? '', X, Y, kk, p)
+      // El borde blanco de una marca va por debajo de su color.
+      if (e.tagName === 'path') for (const q of s.paintOrder.startsWith('stroke') ? [{ ...p, relleno: undefined }, { ...p, trazo: undefined }] : [p]) l.ruta(e.getAttribute('d') ?? '', X, Y, kk, q)
       else if (e.tagName === 'circle') l.circulo(X + num('cx') * kk, Y + num('cy') * kk, num('r') * kk, p)
       else { const tam = parseFloat(s.fontSize) * kk, t = e.textContent ?? '', claro = 'claro' in e.dataset; l.texto(t, X + num('x') * kk - (s.textAnchor === 'start' ? 0 : l.medir(t, tam, true) / 2), Y + num('y') * kk, tam, claro ? '#ffffff' : (aHex(s.fill, '1') ?? TINTA), true, claro || 'oscuro' in e.dataset ? undefined : tam / 4) }
     }

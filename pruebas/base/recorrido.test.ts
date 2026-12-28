@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { TEMAS_NOTICIA } from '../../src/lib/fondos.ts'
 import { datoPersonal } from '../../src/lib/privacidad.ts'
 import { cerrar, cliente, cuenta, entorno, fallo, folio, idDe, idReporte, organizacion, pedir, personal, puerta, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
 
@@ -194,6 +195,8 @@ describe('casos de prensa', () => {
     ['un tema sensible por distrito', { categoria: 'tierra', lugar: '' }], ['un tema sensible con el lugar escrito', { categoria: 'tierra', territorio: 'SV-SV-NORTE' }],
     ['todo el país', { territorio: 'SV' }], ['un teléfono', { resumen: 'Caso inventado, llamar al 7123-4567 para más datos.' }], ['un enlace que no es https', { enlace: 'javascript:alert(1)' }],
     ['sin nota', { enlace: null }], ['consultado antes de publicarse', { consultado: '2026-11-01' }],
+    ['un tema sensible con un punto en el mapa', { categoria: 'tierra', territorio: 'SV-SV-NORTE', lugar: '', longitud: -88.7, latitud: 13.6 }], ['media coordenada', { longitud: -88.7 }], ['un punto en otro continente', { longitud: 2.1, latitud: 13.6 }],
+    ['un punto sin decir de qué lugar es', { lugar: '', longitud: -88.7, latitud: 13.6 }],
   ])('no se guarda con %s', async (_n, c) => { await expect(guardar(c)).rejects.toThrow() })
   it('un tema sensible se guarda por municipio y sin lugar', async () => expect(await guardar({ categoria: 'tierra', territorio: 'SV-SV-NORTE', lugar: '' })).toMatch(/^PRE-/))
   it('se puede pedir su corrección y solo la plataforma lo retira', async () => {
@@ -223,6 +226,22 @@ describe('pantalla de noticias', () => {
     expect(corregida.consultado > '2026-03-05').toBe(true)
     await guardar({ ...n, codigo, visible: false })
     expect(await publico(codigo)).toBeUndefined()
+  })
+  it('el punto se guarda a unos cien metros, se conserva al corregir el texto y se borra al cambiar de lugar', async () => {
+    const sinDecirlo = nota({ visible: true }), n = { ...sinDecirlo, longitud: -88.701234, latitud: 13.698765 }, codigo = await guardar(n), punto = async () => { const { lon, lat } = await publico(codigo); return [lon, lat] }
+    expect(await punto()).toEqual([-88.701, 13.699])
+    await guardar({ ...sinDecirlo, codigo, resumen: 'Resumen corregido, pero la nota habla del mismo lugar.' })
+    expect(await punto()).toEqual([-88.701, 13.699])
+    await guardar({ ...sinDecirlo, codigo, lugar: 'Otro cantón inventado' })
+    expect(await punto()).toEqual([null, null])
+    await guardar({ ...n, codigo })
+    await guardar({ ...n, codigo, longitud: null, latitud: null })
+    expect(await punto()).toEqual([null, null])
+    await expect(guardar(nota({ categoria: 'tierra', territorio: 'SV-SV-NORTE', lugar: '', longitud: -88.7, latitud: 13.6 }))).rejects.toThrow('ningún punto')
+  })
+  it('todo tema que admite marca tiene su color, y los sensibles no', async () => {
+    const temas = await rpc<any[]>(visita, 'categorias'), conColor = TEMAS_NOTICIA.flatMap((t) => t.categorias)
+    expect(conColor.toSorted()).toEqual(temas.filter((t) => !t.sensible && t.codigo !== 'otros').map((t) => t.codigo).toSorted())
   })
   it('explica qué falta', async () => {
     const repetida = nota()
