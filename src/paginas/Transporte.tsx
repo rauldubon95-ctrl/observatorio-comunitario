@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { coloresDe, Mapa } from '../componentes/Mapa.tsx'
+import { Compartir } from '../componentes/Compartir.tsx'
 import { Aviso, Campo, Descarga, Tabla, useCarga } from '../componentes/ui.tsx'
 import { AcercarA, ElegirNivel, Hallazgos, Marcar } from '../componentes/Zona.tsx'
 import { capaDe, cargarDatos, NIVELES, numero, rangos, rotulo, type DatosMapa } from '../lib/capas.ts'
@@ -10,7 +11,7 @@ import { useArchivo } from '../lib/dibujo.ts'
 import { informe, laminaMapa, type Celda, type Formato } from '../lib/fichas.ts'
 import { LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { leerTransporte } from '../lib/resumen.ts'
-import { nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
+import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
 
 const PROPIOS = ['rutas_bus', 'rutas_autobus', 'rutas_microbus', 'flota_tasa', 'flota_local', 'vehiculos_tasa', 'viales_tasa', 'via_pavimentada']
@@ -32,8 +33,8 @@ const POR_NIVEL: Record<Nivel, string> = { 1: SIN_FLOTA, 2: `Una ruta que pasa p
 
 export default function Transporte() {
   const { datos, error } = useCarga(cargarDatos, []), terminales = useArchivo<[string, number, number][]>('/geo/terminales.json')
-  const [parametros, setParametros] = useSearchParams(), departamento = parametros.get('departamento') ?? ''
-  const [dato, setDato] = useState('densidad'), [escala, setEscala] = useState<Nivel>(3), [recorridos, setRecorridos] = useState(true), [verTerminales, setVerTerminales] = useState(false), [elegido, setElegido] = useState(''), [todas, setTodas] = useState(false)
+  const [parametros, setParametros] = useSearchParams(), llegada = lugarDelEnlace(parametros), { departamento } = llegada
+  const [dato, setDato] = useState('densidad'), [escala, setEscala] = useState<Nivel>(llegada.escala), [recorridos, setRecorridos] = useState(true), [verTerminales, setVerTerminales] = useState(false), [elegido, setElegido] = useState(llegada.elegido), [todas, setTodas] = useState(false)
   const svg = useRef<SVGSVGElement | null>(null)
   const capa = useMemo(() => capaDe(datos, dato, escala, departamento), [datos, dato, escala, departamento])
   const frases = useMemo(() => (datos ? leerTransporte(datos, departamento) : []), [datos, departamento])
@@ -88,6 +89,7 @@ export default function Transporte() {
           <div className="mt-1 mb-2 flex flex-wrap gap-x-5"><Marcar texto="Recorridos de las rutas" valor={recorridos} cambiar={setRecorridos} /><Marcar texto="Terminales" valor={verTerminales} cambiar={setVerTerminales} /></div>
           <Mapa departamento={departamento} elegido={elegido} elegir={(c) => setElegido(c === elegido ? '' : c)} escala={escala} capa={capa} datos={datos} vineta={VINETA} encima={encima} terminales={verTerminales ? terminales : undefined} dibujado={(x) => { svg.current = x }} />
           <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
+          <div className="mt-4"><Compartir que={elegido || departamento ? `la información de ${territorio(elegido || departamento)!.nombre}` : 'esta página'} texto={`${elegido ? nombreZona(elegido) : zona}: rutas de bus y transporte, en el Observatorio Comunitario.`} camino={enlaceLugar('/transporte', elegido, departamento)} /></div>
           {datos && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y cuadros por territorio" crear={documento} /></div>}
         </section>
         <section aria-label="Análisis" className="mt-10 lg:mt-0">

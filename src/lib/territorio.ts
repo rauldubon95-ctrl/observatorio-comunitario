@@ -15,6 +15,16 @@ export function ruta(codigo: string): Territorio[] {
   return r
 }
 
+/** El lugar que trae un enlace compartido. Lo que no esté en la lista de territorios se ignora. */
+export function lugarDelEnlace(p: URLSearchParams) {
+  const t = indice.get(p.get('lugar') ?? ''), d = indice.get(p.get('departamento') ?? '')
+  return {
+    elegido: t?.nivel ? t.codigo : '', escala: (t?.nivel || 3) as 1 | 2 | 3,
+    departamento: d?.nivel === 1 ? d.codigo : t && t.nivel > 1 ? ruta(t.codigo)[1]!.codigo : '',
+  }
+}
+export const enlaceLugar = (camino: string, elegido: string, departamento: string) => (elegido ? `${camino}?lugar=${elegido}` : departamento ? `${camino}?departamento=${departamento}` : camino)
+
 export function nombreZona(codigo: string): string {
   const t = indice.get(codigo)
   if (!t) return codigo

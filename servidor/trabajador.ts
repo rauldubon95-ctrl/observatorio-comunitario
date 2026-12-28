@@ -3,6 +3,7 @@ import { neon, neonConfig } from '@neondatabase/serverless'
 import { CABECERAS_PAGINA } from './cabeceras.ts'
 import { recordador, type Entorno, type Puerta } from './nucleo.ts'
 import { atenderTexto, e, equivalente, lector } from './texto.ts'
+import { compartido } from './portadas.ts'
 import { contador, programa } from './visitas.ts'
 
 // Solo en pruebas locales: un puente hace de Neon frente a una base en la misma computadora.
@@ -37,17 +38,8 @@ let atender: ReturnType<typeof recordador> | undefined
 let sumar: ReturnType<typeof contador> | undefined
 let leer: ReturnType<typeof lector> | undefined
 
-/** Lo que muestran Facebook, WhatsApp y otros al pegar un enlace. Los textos son fijos: no llevan nada de lo que venga en la dirección. */
-const PORTADAS: Record<string, [titulo: string, resumen: string]> = {
-  '/': ['Observatorio Comunitario de El Salvador', 'Busque su distrito: población, agua, escuelas, internet, ambiente e historia, con datos públicos y su fuente.'],
-  '/ambiente': ['Casos ambientales de El Salvador', 'Ríos, lagos, bosques y comunidades, en el mapa, con lo que dicen las fuentes y los estudios.'],
-  '/analisis': ['Análisis por distrito, municipio y departamento', 'Internet, agua, escuelas, pobreza y producción: compare territorios y descargue los datos.'],
-  '/transporte': ['Transporte colectivo en El Salvador', 'Por dónde pasan los buses y a quiénes les quedan lejos.'],
-  '/historia': ['Masacres del conflicto armado en El Salvador', 'Dónde ocurrieron y qué dice cada fuente.'],
-  '/colaborar': ['Cómo colaborar con el Observatorio Comunitario', 'Comunidades, instituciones, estudiantes y personas que programan: qué puede aportar cada quien.'],
-}
 function conPortada(r: Response, url: URL): Response {
-  const [titulo, resumen] = PORTADAS[url.pathname] ?? PORTADAS['/']!, propiedades = { 'og:type': 'website', 'og:site_name': 'Observatorio Comunitario', 'og:locale': 'es_SV', 'og:title': titulo, 'og:description': resumen, 'og:url': url.origin + (PORTADAS[url.pathname] ? url.pathname : '/'), 'og:image': `${url.origin}/portada.png`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Mapa de El Salvador por distrito' }
+  const { titulo, resumen, camino } = compartido(url), propiedades = { 'og:type': 'website', 'og:site_name': 'Observatorio Comunitario', 'og:locale': 'es_SV', 'og:title': titulo, 'og:description': resumen, 'og:url': url.origin + camino, 'og:image': `${url.origin}/portada.png`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Mapa de El Salvador por distrito' }
   return new HTMLRewriter()
     .on('title', { element: (x) => { x.setInnerContent(titulo) } })
     .on('meta[name="description"]', { element: (x) => { x.setAttribute('content', resumen) } })

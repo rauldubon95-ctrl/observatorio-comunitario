@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { activarFactor, anonimo, cerrar, cliente, cuenta, fallo, folio, idDe, idReporte, organizacion, personal, puerta, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
+import { activarFactor, anonimo, cerrar, cliente, codigoDeAcceso, correoNuevo, cuenta, fallo, folio, idDe, idReporte, organizacion, pedir, personal, puerta, recolector, reporte, rpc, sql, superadministrador, type Cliente, type Organizacion } from './ayuda.ts'
 
 let plataforma: Cliente, a: Organizacion, b: Organizacion, visita: Cliente, sinRol: Cliente, anonimoSinRol: Cliente
 let pendiente: string
@@ -54,11 +54,11 @@ describe('lo que nunca debe estar abierto', () => {
       and not coalesce(proconfig::text, '') like '%search_path=%'`)
     expect(r.rows).toEqual([])
   })
-  it('una visita solo puede pedir las trece funciones públicas', async () => {
+  it('una visita solo puede pedir las catorce funciones públicas', async () => {
     const r = await sql.query(`select proname from pg_proc where pronamespace = 'api'::regnamespace order by 1`)
     const abiertas = []
     for (const { proname } of r.rows) if ((await fallo(visita, proname))?.status !== 401) abiertas.push(proname)
-    expect(abiertas).toEqual(['ambiente', 'casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'estudios', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'valores_indicador'])
+    expect(abiertas).toEqual(['ambiente', 'casos_prensa', 'categorias', 'contexto', 'datos_mapa', 'enviar_solicitud', 'estudios', 'gestiones_publicas', 'historia', 'indicadores', 'mapa_publico', 'presion_agua', 'revisar_codigo', 'valores_indicador'])
   })
   it('un reporte no guarda autor ni hora', async () => {
     const r = await sql.query(`select column_name, data_type from information_schema.columns where table_schema = 'privado' and table_name = 'reportes'`)
@@ -93,6 +93,7 @@ describe('matriz de permisos', () => {
     ['guardar_levantamiento', () => ({ p_organizacion: a.id, p: { nombre: 'Otro', categorias: ['agua'] } }), ['admin']],
     ['organizaciones', () => ({}), ['plataforma']],
     ['crear_organizacion', () => ({ p_nombre: `Org ${folio()}`, p_tipo: 'ong', p_correo: 'a@b.org' }), ['plataforma']],
+    ['invitar_organizacion', () => ({ p_nombre: `Espacio ${folio()}`, p_tipo: 'colaborar' }), ['plataforma']],
     ['activar_organizacion', () => ({ p_id: a.id, p_activa: true }), ['plataforma']],
     ['solicitudes', () => ({}), ['plataforma']],
     ['prensa', () => ({}), ['plataforma']],
@@ -178,6 +179,67 @@ describe('segundo factor', () => {
     expect(await fallo(c, 'bandeja', { p_organizacion: a.id })).toMatchObject({ status: 403, hint: 'falta_segundo_factor' })
     await activarFactor(c)
     expect(await fallo(c, 'bandeja', { p_organizacion: a.id })).toBeNull()
+  })
+})
+
+describe('invitar en un solo paso', () => {
+  const invitar = (p: Record<string, unknown>) => rpc<{ organizacion: string; codigo: string }>(plataforma, 'invitar_organizacion', p)
+  const tipo = async (codigo: unknown) => (await rpc(visita, 'revisar_codigo', { p_codigo: codigo })).tipo
+  it.each(['ong', 'adesco', 'universidad', 'otra', 'colaborar'])('«%s» genera un código que sirve, sin pedir el correo de nadie', async (p_tipo) => {
+    const p_nombre = `Espacio ${folio()}`, { organizacion: id, codigo } = await invitar({ p_nombre, p_tipo, p_etiqueta: p_tipo === 'colaborar' ? null : 'Presidencia' })
+    expect(codigo).toMatch(/^([0-9A-HJKMNP-TV-Z]{5}-){3}[0-9A-HJKMNP-TV-Z]{5}$/)
+    expect((await rpc<any[]>(plataforma, 'organizaciones')).find((o) => o.id === id)).toMatchObject({ nombre: p_nombre, tipo: p_tipo, correo: null, administradores: 0 })
+    const c = await personal(codigo, 'Persona Invitada')
+    expect((await rpc(c, 'mi_sesion')).membresias).toEqual([{ organizacion: id, nombre: p_nombre, rol: 'administrador' }])
+  })
+  it('cada código es distinto y nadie puede calcular el siguiente', async () => {
+    const r = await sql.query('select privado.codigo_aleatorio(20) c from generate_series(1, 5000)')
+    expect(new Set(r.rows.map((x) => x.c)).size).toBe(5000)
+    // Sale del generador criptográfico de la base, no de random().
+    expect((await sql.query(`select prosrc from pg_proc where proname = 'codigo_aleatorio'`)).rows[0].prosrc).toContain('gen_random_bytes')
+  })
+  it('es todo o nada: si falta un dato no queda un espacio a medias', async () => {
+    const p_nombre = `Espacio ${folio()}`
+    await expect(invitar({ p_nombre, p_tipo: 'ong' })).rejects.toThrow()
+    await expect(invitar({ p_nombre, p_tipo: 'inventado', p_etiqueta: 'X' })).rejects.toThrow('Elija a quién invita')
+    expect((await sql.query('select 1 from privado.organizaciones where nombre = $1', [p_nombre])).rows).toEqual([])
+    await invitar({ p_nombre, p_tipo: 'colaborar' })
+    await expect(invitar({ p_nombre: p_nombre.toUpperCase(), p_tipo: 'colaborar' })).rejects.toThrow('Ya existe un espacio')
+  })
+  it('revisar un código dice para qué sirve y nada más', async () => {
+    const nueva = await rpc(a.admin, 'crear_invitacion', { p_organizacion: a.id, p_rol: 'moderador', p_etiqueta: 'Revisión' })
+    expect(await rpc(visita, 'revisar_codigo', { p_codigo: nueva })).toEqual({ tipo: 'invitacion' })
+    expect(await rpc(visita, 'revisar_codigo', { p_codigo: await rpc(a.admin, 'crear_invitacion', { p_organizacion: a.id, p_rol: 'recolector', p_etiqueta: 'Campo' }) })).toEqual({ tipo: 'recolectar' })
+    const correo = correoNuevo(); await cuenta(false, correo)
+    expect(await rpc(visita, 'revisar_codigo', { p_codigo: await codigoDeAcceso(correo) })).toEqual({ tipo: 'acceso' })
+    await personal(nueva, 'Persona Revisora')
+    for (const x of [nueva, folio().slice(0, 20), '', null, `x' or 1=1 --`]) expect(await tipo(x), String(x)).toBeNull()
+  })
+  it('revisar no gasta el código, y uno vencido, anulado o de un espacio suspendido no sirve', async () => {
+    const { organizacion: id, codigo } = await invitar({ p_nombre: `Espacio ${folio()}`, p_tipo: 'colaborar' })
+    for (let i = 0; i < 3; i++) expect(await tipo(codigo)).toBe('invitacion')
+    await rpc(plataforma, 'activar_organizacion', { p_id: id, p_activa: false }); expect(await tipo(codigo)).toBeNull()
+    await rpc(plataforma, 'activar_organizacion', { p_id: id, p_activa: true }); expect(await tipo(codigo)).toBe('invitacion')
+    await sql.query(`update privado.invitaciones set vence = now() - interval '1 minute' where huella = privado.huella($1)`, [codigo]); expect(await tipo(codigo)).toBeNull()
+    await sql.query(`update privado.invitaciones set vence = now() + interval '1 day', revocada = true where huella = privado.huella($1)`, [codigo]); expect(await tipo(codigo)).toBeNull()
+  })
+})
+
+describe('el correo de cada cuenta', () => {
+  it('no sale por ninguna función, ni siquiera hacia la plataforma', async () => {
+    const correos = (await sql.query('select correo from cuentas.usuarios where correo is not null')).rows.map((x) => x.correo as string)
+    expect(correos.length).toBeGreaterThan(5)
+    const org = { p_organizacion: a.id }, pedidos: [string, Record<string, unknown>][] = [['mi_sesion', {}], ['mi_trabajo', {}], ['equipo', org], ['bitacora', org], ['bandeja', org], ['levantamientos', org], ['exportar_reportes', org], ['ver_reporte', { p_id: pendiente }],
+      ['organizaciones', {}], ['solicitudes', {}], ['metricas', { p_dias: 7 }], ['mapa_publico', {}], ['prensa', {}]]
+    for (const c of [visita, a.recolector, a.moderador, a.admin, plataforma]) for (const [f, args] of pedidos) {
+      const texto = JSON.stringify((await pedir(c, f, args)).cuerpo)
+      expect(correos.filter((x) => texto.includes(x)), f).toEqual([])
+    }
+  })
+  it('ninguna función al alcance del sitio lee la columna del correo', async () => {
+    // La única que lo devuelve es «iniciar_factor», y solo a su dueño, para ponerle nombre en su aplicación de códigos.
+    const r = await sql.query(`select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('api', 'puerta') and p.prosrc ~* 'usuarios' and p.prosrc ~* 'correo' order by 1`)
+    expect(r.rows.map((x) => x.f)).toEqual(['api.dar_de_baja', 'puerta.crear_cuenta', 'puerta.entrar', 'puerta.iniciar_factor'])
   })
 })
 

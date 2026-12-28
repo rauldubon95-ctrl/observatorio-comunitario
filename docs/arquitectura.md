@@ -29,6 +29,7 @@ flowchart TB
 | `src/paginas/panel` | Lo que usa el personal de las organizaciones y la plataforma |
 | `servidor/nucleo.ts` | El backend, sin depender de Cloudflare: así se prueba entero |
 | `servidor/trabajador.ts` | Lo conecta con Cloudflare y Neon |
+| `servidor/portadas.ts` | Título, resumen y dirección que se ven al pegar un enlace del sitio |
 | `servidor/texto.ts` | Las mismas páginas públicas, en texto: para IA, buscadores y conexiones lentas |
 | `servidor/visitas.ts` | Cuenta visitas y descargas sin saber de quién son |
 | `base/migraciones` | La base completa: cuentas, estructura, reglas, funciones, territorio y puerta |
@@ -60,7 +61,7 @@ La página avisa «visita», «pagina.mapa» o «descarga.ficha_pdf»; el servid
 
 El rol `puerta` no puede leer tablas, crear objetos ni ejecutar `api` por su cuenta. Quien robe esa credencial puede hacer lo mismo que cualquier visita.
 
-Sin sesión se pueden pedir once funciones: `historia`, `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto`, `presion_agua` y `datos_mapa`. Una prueba falla si aparece otra.
+Sin sesión se pueden pedir catorce funciones: `historia`, `ambiente`, `estudios`, `revisar_codigo`, `mapa_publico`, `categorias`, `gestiones_publicas`, `enviar_solicitud`, `casos_prensa`, `indicadores`, `valores_indicador`, `contexto`, `presion_agua` y `datos_mapa`. Una prueba falla si aparece otra.
 
 ## Sesiones
 

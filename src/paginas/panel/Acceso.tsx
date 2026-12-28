@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { Qr } from '../../componentes/Qr.tsx'
 import { Aviso, Campo, useAccion } from '../../componentes/ui.tsx'
-import { confirmarFactor, crearCuenta, entrar, iniciarFactor, llamar, type Cliente } from '../../lib/clientes.ts'
+import { canjear, confirmarFactor, crearCuenta, entrar, iniciarFactor, revisarCodigo, type Cliente } from '../../lib/clientes.ts'
 import { leerCodigo } from '../../lib/folio.ts'
 
 type P = { c: Cliente; listo: () => void }
-const Caja = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => <div className="mx-auto max-w-md px-4 py-10"><h1>{titulo}</h1>{children}</div>
+const Caja = ({ titulo, antes, children }: { titulo: string; antes?: ReactNode; children: ReactNode }) => <div className="mx-auto max-w-md px-4 py-8">{antes}<h1>{titulo}</h1>{children}</div>
 const codigoValido = (texto: string) => {
   const codigo = leerCodigo(texto)
   if (!codigo) throw new Error('El código tiene 20 letras y números. Revise que esté completo.')
@@ -21,63 +22,117 @@ function useOtroCodigo(leer: (codigo: string) => void) {
   })
 }
 
+/** Contraseña que se puede ver mientras se escribe: así nadie se equivoca sin darse cuenta. */
+function Contrasena({ valor, cambiar, nueva }: { valor: string; cambiar: (v: string) => void; nueva?: boolean }) {
+  const [ver, setVer] = useState(false)
+  return (
+    <Campo etiqueta={nueva ? 'Invente una contraseña' : 'Contraseña'} ayuda={nueva ? 'Al menos 12 caracteres, con letras y números. Por ejemplo, tres palabras y un número. No use una que ya tenga en otro sitio.' : undefined}>
+      {(p) => <div className="flex gap-2">
+        <input {...p} type={ver ? 'text' : 'password'} required minLength={nueva ? 12 : undefined} maxLength={200} value={valor} onChange={(e) => cambiar(e.target.value)} autoComplete={nueva ? 'new-password' : 'current-password'} autoCapitalize="none" spellCheck={false} />
+        <button type="button" className="boton-normal w-24 shrink-0" aria-label={ver ? 'Ocultar la contraseña' : 'Ver la contraseña'} onClick={() => setVer(!ver)}>{ver ? 'Ocultar' : 'Ver'}</button>
+      </div>}</Campo>
+  )
+}
+const Paso = ({ n }: { n: 1 | 2 }) => (
+  <div className="mb-4"><p className="font-semibold text-suave">Paso {n} de 2</p>
+    <div className="mt-1.5 grid grid-cols-2 gap-1.5" aria-hidden><span className="h-1.5 rounded-full bg-anil-5" /><span className={`h-1.5 rounded-full ${n === 2 ? 'bg-anil-5' : 'bg-anil-1'}`} /></div></div>
+)
+
+const NO_SIRVE = 'Este código ya se usó, venció o fue anulado. Si usted ya creó su cuenta, entre con su correo y su contraseña. Si no, pida otro a quien le invitó.'
+type Pantalla = 'entrar' | 'codigo' | 'invitacion' | 'acceso'
+
+/** La puerta del personal. Un código se revisa antes de pedir datos, para no hacer llenar un formulario que no va a servir. */
 export function Entrar({ c, listo }: P) {
-  const [nueva, setNueva] = useState(location.hash.length > 1)
+  const [pantalla, setPantalla] = useState<Pantalla>('entrar')
   const [codigo, setCodigo] = useState(location.hash.slice(1))
-  const [correo, setCorreo] = useState('')
-  const [clave, setClave] = useState('')
-  useOtroCodigo((x) => { setCodigo(x); setNueva(true) })
-  const { ocupado, error, hacer } = useAccion()
+  const [aviso, setAviso] = useState('')
+  const [f, setF] = useState({ correo: '', clave: '', nombre: '', cargo: '' })
+  const { ocupado, error, hacer, setError } = useAccion()
+  const ir = useNavigate(), poner = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }))
+
+  const revisar = useCallback((texto: string) => {
+    setCodigo(texto); setAviso('')
+    void hacer(async () => {
+      try {
+        const limpio = codigoValido(texto), tipo = await revisarCodigo(limpio)
+        if (tipo === 'recolectar') return void ir(`/unirse#${limpio}`)
+        // El código queda en la dirección mientras sirva: si la persona entra con una cuenta que ya tenía, no lo pierde.
+        history.replaceState(null, '', tipo === 'invitacion' ? `/organizaciones#${limpio}` : '/organizaciones')
+        if (!tipo) { setAviso(NO_SIRVE); return setPantalla('entrar') }
+        setPantalla(tipo)
+      } catch (e) { setPantalla('codigo'); throw e } // Mal escrito o sin señal: se queda aquí para corregir o intentar de nuevo.
+    })
+  }, [hacer, ir])
+  useEffect(() => { if (location.hash.length > 1) revisar(location.hash.slice(1)) }, [revisar])
+  useOtroCodigo(revisar)
+
   const enviar = (e: FormEvent) => {
     e.preventDefault()
+    if (pantalla === 'codigo') return revisar(codigo)
     void hacer(async () => {
-      if (nueva) {
-        await crearCuenta(c, correo.trim(), clave, codigoValido(codigo))
-        // El paso siguiente usa el mismo código.
-        history.replaceState(null, '', `/organizaciones#${codigo}`)
-      } else await entrar(c, correo.trim(), clave)
+      const correo = f.correo.trim()
+      if (pantalla === 'entrar') await entrar(c, correo, f.clave)
+      else {
+        const limpio = codigoValido(codigo)
+        await crearCuenta(c, correo, f.clave, limpio)
+        // La cuenta ya existe. Si justo ahora se va la señal, la pantalla siguiente termina de usar la invitación.
+        const hecho = pantalla === 'acceso' || (await canjear(c, limpio, f.nombre, f.cargo).catch(() => null))?.ok
+        history.replaceState(null, '', hecho ? '/organizaciones' : `/organizaciones#${limpio}`)
+      }
       listo()
     })
   }
+  const pasar = (a: Pantalla) => { setError(null); setAviso(''); setPantalla(a) }
+  const correo = <Campo etiqueta="Su correo" ayuda={pantalla === 'invitacion' ? 'El que usted prefiera. Solo sirve para entrar: no aparece en el sitio.' : undefined}>{(p) => <input {...p} type="email" required maxLength={160} value={f.correo} onChange={(e) => poner('correo')(e.target.value)} autoComplete="username" />}</Campo>
   return (
-    <Caja titulo={nueva ? 'Crear cuenta de organización' : 'Entrada de organizaciones'}>
-      <p className="mt-2 text-suave">{nueva ? 'Para quienes administran o revisan. Si recibió un código para cambiar su contraseña, también se usa aquí.' : 'Para quienes administran o revisan reportes. Si va a recolectar, use «Recolectar».'}</p>
+    <Caja titulo={{ entrar: 'Entrar', codigo: 'Escriba su código', invitacion: 'Cree su cuenta', acceso: 'Ponga una contraseña nueva' }[pantalla]} antes={pantalla === 'invitacion' && <Paso n={1} />}>
+      <p className="mt-2 text-suave">{{
+        entrar: 'Para quienes administran o revisan reportes. Si va a recolectar, use «Recolectar».',
+        codigo: 'Es el que viene en su invitación: 20 letras y números. También puede pegar el enlace completo.',
+        invitacion: 'Su invitación es válida. Usted elige con qué correo y contraseña va a entrar.',
+        acceso: 'Su código es válido. Escriba el correo de su cuenta y la contraseña que usará desde ahora.',
+      }[pantalla]}</p>
+      {aviso && <div className="mt-4"><Aviso tipo="cuidado">{aviso}</Aviso></div>}
       <form onSubmit={enviar} className="mt-6 space-y-5">
-        {nueva && <Campo etiqueta="Código">{(p) => <input {...p} required value={codigo} onChange={(e) => setCodigo(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} />}</Campo>}
-        <Campo etiqueta="Correo institucional">{(p) => <input {...p} type="email" required value={correo} onChange={(e) => setCorreo(e.target.value)} autoComplete="username" />}</Campo>
-        <Campo etiqueta="Contraseña" ayuda={nueva ? 'Al menos 12 caracteres, con letras y números.' : undefined}>
-          {(p) => <input {...p} type="password" required minLength={nueva ? 12 : undefined} value={clave} onChange={(e) => setClave(e.target.value)} autoComplete={nueva ? 'new-password' : 'current-password'} />}</Campo>
+        {pantalla === 'codigo' && <Campo etiqueta="Código">{(p) => <input {...p} required value={codigo} onChange={(e) => setCodigo(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} />}</Campo>}
+        {pantalla === 'invitacion' && <Nombre nombre={f.nombre} cargo={f.cargo} poner={poner} />}
+        {pantalla !== 'codigo' && <>{correo}<Contrasena key={pantalla} valor={f.clave} cambiar={poner('clave')} nueva={pantalla !== 'entrar'} /></>}
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <button className="boton-principal w-full" disabled={ocupado}>{nueva ? 'Crear cuenta' : 'Entrar'}</button>
-        <button type="button" className="boton-normal w-full" onClick={() => setNueva(!nueva)}>{nueva ? 'Ya tengo cuenta' : 'Tengo un código'}</button>
+        <button className="boton-principal w-full" disabled={ocupado}>{{ entrar: 'Entrar', codigo: 'Seguir', invitacion: 'Crear mi cuenta', acceso: 'Guardar y seguir' }[pantalla]}</button>
+        <button type="button" className="boton-normal w-full" onClick={() => pasar(pantalla === 'entrar' ? 'codigo' : 'entrar')}>{pantalla === 'entrar' ? 'Tengo un código' : 'Ya tengo cuenta'}</button>
       </form>
     </Caja>
   )
 }
 
-export function Invitacion({ c, listo, salir }: P & { salir: () => void }) {
-  const [f, setF] = useState({ codigo: location.hash.slice(1), nombre: '', cargo: '' })
-  useOtroCodigo((codigo) => setF((x) => ({ ...x, codigo })))
+const Nombre = ({ nombre, cargo, poner }: { nombre: string; cargo: string; poner: (k: 'nombre' | 'cargo') => (v: string) => void }) => <>
+  <Campo etiqueta="Su nombre" ayuda="Queda en la bitácora de su espacio, porque usted responde por lo que se publica.">{(p) => <input {...p} required minLength={3} maxLength={120} value={nombre} onChange={(e) => poner('nombre')(e.target.value)} autoComplete="name" />}</Campo>
+  <Campo etiqueta="Cargo (opcional)">{(p) => <input {...p} maxLength={120} value={cargo} onChange={(e) => poner('cargo')(e.target.value)} />}</Campo>
+</>
+
+/** Para quien ya tiene cuenta y abre una invitación, o la dejó a medias. «despues»: seguir sin usarla. */
+export function Invitacion({ c, listo, salir, despues }: P & { salir: () => void; despues?: () => void }) {
+  const [codigo, setCodigo] = useState(location.hash.slice(1)), [f, setF] = useState({ nombre: '', cargo: '' })
+  useOtroCodigo(setCodigo)
   const { ocupado, error, hacer } = useAccion()
   const enviar = (e: FormEvent) => {
     e.preventDefault()
     void hacer(async () => {
-      const r = await llamar<{ ok: boolean; motivo?: string }>(c, 'canjear_invitacion', { p_codigo: codigoValido(f.codigo), p_nombre: f.nombre, p_cargo: f.cargo })
+      const r = await canjear(c, codigoValido(codigo), f.nombre, f.cargo)
       if (!r.ok) throw new Error(r.motivo)
       history.replaceState(null, '', '/organizaciones')
       listo()
     })
   }
   return (
-    <Caja titulo="Usar invitación">
-      <p className="mt-2 text-suave">Su nombre queda en la bitácora de la organización, porque usted responde por lo que se publica.</p>
+    <Caja titulo="Use su invitación">
+      <p className="mt-2 text-suave">Su cuenta ya existe. Falta unirla al espacio al que le invitaron.</p>
       <form onSubmit={enviar} className="mt-6 space-y-5">
-        <Campo etiqueta="Código de invitación">{(p) => <input {...p} required value={f.codigo} onChange={(e) => setF({ ...f, codigo: e.target.value })} autoComplete="off" />}</Campo>
-        <Campo etiqueta="Su nombre">{(p) => <input {...p} required minLength={3} maxLength={120} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} autoComplete="name" />}</Campo>
-        <Campo etiqueta="Cargo (opcional)">{(p) => <input {...p} maxLength={120} value={f.cargo} onChange={(e) => setF({ ...f, cargo: e.target.value })} />}</Campo>
+        <Campo etiqueta="Código de invitación">{(p) => <input {...p} required value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" />}</Campo>
+        <Nombre nombre={f.nombre} cargo={f.cargo} poner={(k) => (v) => setF((x) => ({ ...x, [k]: v }))} />
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <button className="boton-principal w-full" disabled={ocupado}>Unirme a la organización</button>
-        <button type="button" className="boton-normal w-full" onClick={salir}>Cerrar sesión</button>
+        <button className="boton-principal w-full" disabled={ocupado}>Aceptar la invitación</button>
+        <button type="button" className="boton-normal w-full" onClick={despues ?? salir}>{despues ? 'Ahora no' : 'Cerrar sesión'}</button>
       </form>
     </Caja>
   )
@@ -107,12 +162,11 @@ export function Factor({ c, listo, salir }: P & { salir: () => void }) {
     e.preventDefault()
     void hacer(async () => {
       await confirmarFactor(c, codigo)
-      history.replaceState(null, '', '/organizaciones')
       listo()
     })
   }
   return (
-    <Caja titulo={alta?.enlace ? 'Proteja su cuenta' : 'Código de seguridad'}>
+    <Caja titulo={alta?.enlace ? 'Proteja su cuenta' : 'Código de seguridad'} antes={alta?.enlace && <Paso n={2} />}>
       {alta?.enlace && (
         <div className="mt-3 space-y-4">
           <p className="text-suave">Si alguien averigua su contraseña, sin su teléfono no podrá entrar.</p>

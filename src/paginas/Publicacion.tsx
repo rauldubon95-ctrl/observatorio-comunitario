@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router'
+import { Compartir } from '../componentes/Compartir.tsx'
 import { TablaTerritorio } from '../componentes/Territorio.tsx'
 import { Aviso, fechaCorta, mes, useCarga } from '../componentes/ui.tsx'
 import { NIVELES } from '../lib/capas.ts'
@@ -29,9 +30,10 @@ function Contexto({ codigo }: { codigo: string }) {
   )
 }
 
-const Pie = ({ codigo }: { codigo: string }) => (
+const Pie = ({ codigo, texto }: { codigo: string; texto: string }) => <>
+  <div className="mt-8"><Compartir que="este caso" texto={`${texto} En el Observatorio Comunitario.`} camino={`/publicacion/${codigo}`} /></div>
   <p className="mt-8 text-sm text-suave">Código {codigo}. ¿Hay un error o algo que identifica a una persona? <Link to={`/solicitud?codigo=${codigo}`}>Pida que se corrija o se retire</Link>.</p>
-)
+</>
 
 function DePrensa({ codigo }: { codigo: string }) {
   const { datos, error } = useCarga(async () => {
@@ -55,7 +57,7 @@ function DePrensa({ codigo }: { codigo: string }) {
           <p className="text-sm text-suave">{c.medio}, {fechaCorta(c.publicado)}. Consultado el {fechaCorta(c.consultado)}.</p>
           <div className="mt-6"><Aviso>Este caso viene de una noticia. Ninguna organización lo ha comprobado en el lugar, y la situación pudo cambiar desde esa fecha.</Aviso></div>
           {c.nivel === 3 && <Contexto codigo={c.territorio} />}
-          <Pie codigo={c.codigo} />
+          <Pie codigo={c.codigo} texto={`${datos.categoria}. ${nombreZona(c.territorio)}.`} />
         </>
       )}
     </article>
@@ -92,7 +94,7 @@ function DeComunidad({ codigo }: { codigo: string }) {
             ))}
           </ol>
           {datos.p.nivel === 3 && <Contexto codigo={datos.p.territorio} />}
-          <Pie codigo={datos.p.codigo} />
+          <Pie codigo={datos.p.codigo} texto={`${datos.categoria}. ${nombreZona(datos.p.territorio)}.`} />
         </>
       )}
     </article>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { claveDe, coloresDe, Mapa } from '../componentes/Mapa.tsx'
+import { Compartir } from '../componentes/Compartir.tsx'
 import { Aviso, Campo, Descarga, fechaCorta, useCarga } from '../componentes/ui.tsx'
 import { AcercarA, Barras, ElegirNivel, Hallazgos, Marcar } from '../componentes/Zona.tsx'
 import { cargarAmbientales, cargarEstudios, dondeEsta, EXACTITUD, puntosDe, referencia } from '../lib/ambiente.ts'
@@ -11,7 +12,7 @@ import { informe, laminaMapa, type Formato } from '../lib/fichas.ts'
 import { ESTADOS, FAMILIAS, LEYENDAS, TIPOS, type Encima } from '../lib/fondos.ts'
 import { useContornos } from '../lib/dibujo.ts'
 import { contar, desglose, leerAmbiente, ramsarDe, zonaEn } from '../lib/resumen.ts'
-import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
+import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { Ambiental, Estudio, Nivel } from '../lib/tipos.ts'
 
 const DATOS = ['perdida_pct', 'arboles_pct', 'construido_pct', 'ramsar_pct', 'protegida_pct', 'incendios_tasa', 'riesgo', 'inundacion', 'deslizamiento', 'sequia', 'agua_chorro', 'sin_sanitario', 'recoleccion_basura', 'cana_area', 'densidad']
@@ -22,10 +23,10 @@ const PERDIDA: Encima[] = ['bosque'], NADA: Encima[] = [], SATELITE = { fondo: '
 
 export default function Ambiente() {
   const { datos: casos, error } = useCarga(cargarAmbientales, []), { datos: capas } = useCarga(cargarDatos, []), { datos: estudios = [] } = useCarga(cargarEstudios, []), contornos = useContornos(true)
-  const [parametros, setParametros] = useSearchParams(), departamento = parametros.get('departamento') ?? '', abierto = parametros.get('caso') ?? ''
+  const [parametros, setParametros] = useSearchParams(), llegada = lugarDelEnlace(parametros), { departamento } = llegada, abierto = parametros.get('caso') ?? ''
   const [dato, setDato] = useState(''), [tipo, setTipo] = useState(''), [estado, setEstado] = useState('')
   const [ramsar, setRamsar] = useState(true), [protegidas, setProtegidas] = useState(false), [bosque, setBosque] = useState(false), [ver, setVer] = useState(true)
-  const [punto, setPunto] = useState(''), [elegido, setElegido] = useState(''), [escala, setEscala] = useState<Nivel>(3), { uno } = NIVELES[escala]
+  const [punto, setPunto] = useState(''), [elegido, setElegido] = useState(llegada.elegido), [escala, setEscala] = useState<Nivel>(llegada.escala), { uno } = NIVELES[escala]
   const [todos, setTodos] = useState(!!abierto), [toda, setToda] = useState(false)
   const svg = useRef<SVGSVGElement | null>(null), lado = useRef<HTMLElement>(null)
   const filtrados = useMemo(() => (casos ?? []).filter((c) => (!tipo || c.tipo === tipo) && (!estado || c.estado === estado) && (!departamento || zonaEn(c.territorio, 1) === departamento)), [casos, tipo, estado, departamento])
@@ -97,6 +98,7 @@ export default function Ambiente() {
           </fieldset>
           <Mapa departamento={departamento} elegido={elegido} elegir={(c) => { elegir(c === elegido ? '' : c); bajar(c !== elegido) }} escala={escala} capa={capa} sinColor={!dato} inicial={SATELITE} datos={capas} vineta={VINETA} encima={encima} ramsar={ramsar} protegidas={protegidas} puntos={ver ? puntos : undefined} punto={punto} elegirPunto={(p) => { setElegido(''); setPunto(p); bajar(!!p) }} familias={ver ? FAMILIAS : undefined} dibujado={(x) => { svg.current = x }} />
           <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
+          <div className="mt-4"><Compartir que={elegido || departamento ? `la información de ${territorio(elegido || departamento)!.nombre}` : 'esta página'} texto={`${elegido ? nombreZona(elegido) : zona}: casos ambientales y humedales, en el Observatorio Comunitario.`} camino={enlaceLugar('/ambiente', elegido, departamento)} /></div>
           {filtrados.length > 0 && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y detalle por territorio" crear={documento} /></div>}
         </section>
 
@@ -176,6 +178,7 @@ const Uno = ({ c, estudios, abierto, ancla }: { c: Ambiental; estudios?: Estudio
       {estudios && <><h4 className="mt-3 text-sm font-bold">Estudios</h4><ul className="mt-1 space-y-2">{estudios.map((e) => <li key={e.codigo} className="border-l-4 border-anil-2 pl-3"><a href={e.enlace} rel="noreferrer">{e.titulo}</a><span className="block text-sm text-suave">{e.autores}. {referencia(e)}</span><span className="block text-sm">{e.resumen}</span></li>)}</ul></>}
       {c.nota && <p className="mt-3 text-sm">{c.nota}</p>}
       <p className="mt-2 text-sm text-suave">{EXACTITUD[c.precision]}</p>
+      <div className="mt-3 mb-2"><Compartir que="este caso" texto={`${c.nombre}. ${nombreZona(c.territorio)}. Caso ambiental, con sus fuentes, en el Observatorio Comunitario.`} camino={`/ambiente?caso=${c.codigo}`} /></div>
     </details>
   </li>
 )

@@ -7,8 +7,9 @@ import { corto, fichaTerritorio, filasDe, type FilaDato } from '../lib/fichas.ts
 import { ESTADOS, TIPOS } from '../lib/fondos.ts'
 import type { Vistazo } from '../lib/mapaficha.ts'
 import { cargarHistoria, fechaHecho, ocurrioEn, victimas } from '../lib/historia.ts'
-import { ruta, territorio } from '../lib/territorio.ts'
+import { enlaceLugar, nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { Ambiental, Hecho, Nivel } from '../lib/tipos.ts'
+import { Compartir } from './Compartir.tsx'
 import { Descarga, Tabla, useCarga } from './ui.tsx'
 
 export type Caso = { codigo: string; categoria: string; resumen: string }
@@ -89,6 +90,7 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar, viendo }: {
       </dl>
       <div className="mt-5"><Descarga tipo="ficha" que={`la ficha de ${t.nombre}`} ayuda="Abre con el mapa del lugar, con el dato o el fondo que usted tenga puesto. El PDF trae además otros cuatro mapas, todos los datos y las escuelas."
         crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos, ambientales, viendo: viendo() })} /></div>
+      <div className="mt-4"><Compartir que={`la información de ${t.nombre}`} texto={`${nombreZona(codigo)}: población, agua, escuelas y casos registrados, en el Observatorio Comunitario.`} camino={enlaceLugar('/', codigo, '')} /></div>
       {edades && (
         <div className="mt-6">
           <h3 className="text-base">Edades de la población</h3>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Compartir } from '../componentes/Compartir.tsx'
 import { Link } from 'react-router'
 import { feature, merge } from 'topojson-client'
 import type { MultiPolygon, Polygon } from 'topojson-specification'
@@ -64,6 +65,7 @@ export default function Analisis() {
     <div className="mx-auto max-w-5xl px-4 py-8 [&_h2]:mt-12 [&_h2]:border-b-2 [&_h2]:border-tinta [&_h2]:pb-2 [&_td]:py-2 [&_td]:pr-3 [&_th]:py-2 [&_th]:pr-3 [&_tr]:border-b [&_tr]:border-linea [&_tr]:align-top">
       <h1>Análisis</h1>
       <p className="texto mt-2 text-suave">Se calcula al abrir esta página con los datos vigentes. Si se agrega una noticia o se corrige un dato, cambia solo. Cada cuadro se puede descargar.</p>
+      <div className="mt-4"><Compartir que="esta página" texto="Internet, agua, escuelas, pobreza y producción, por territorio, en el Observatorio Comunitario." camino="/analisis" /></div>
 
       {indicadores.length > 0 && <><Comparar capas={capas} /><Cruzar capas={capas} /></>}
 

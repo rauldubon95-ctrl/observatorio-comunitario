@@ -27,6 +27,9 @@ const abrir = async (c: Cliente, accion: string, datos: Record<string, unknown>)
   await c.guardar(ficha)
 }
 export const crearCuenta = (c: Cliente, correo: string, clave: string, codigo: string) => abrir(c, 'crear', { correo, clave, codigo })
+/** Para qué sirve un código, antes de pedir datos. «null»: no existe, ya se usó, venció o fue anulado. */
+export const revisarCodigo = async (codigo: string) => (await pedir<{ tipo: 'invitacion' | 'acceso' | 'recolectar' | null }>('revisar_codigo', { p_codigo: codigo })).tipo
+export const canjear = (c: Cliente, codigo: string, nombre: string, cargo: string) => llamar<{ ok: boolean; motivo?: string }>(c, 'canjear_invitacion', { p_codigo: codigo, p_nombre: nombre, p_cargo: cargo })
 export const entrar = (c: Cliente, correo: string, clave: string) => abrir(c, 'entrar', { correo, clave })
 export const unirse = (c: Cliente, codigo: string) => abrir(c, 'unirse', { codigo })
 export const confirmarFactor = (c: Cliente, codigo: string) => abrir(c, 'confirmar', { codigo })

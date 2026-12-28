@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { COLOR_RESPALDO, MapaHechos, puntoDe } from '../componentes/MapaHechos.tsx'
+import { Compartir } from '../componentes/Compartir.tsx'
 import { Aviso, Campo, Descarga, useCarga } from '../componentes/ui.tsx'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
@@ -8,7 +9,7 @@ import { fichaHecho, informe, laminaMapa, type Formato } from '../lib/fichas.ts'
 import { AcercarA, Barras, ElegirNivel, Hallazgos } from '../componentes/Zona.tsx'
 import { contar, desglose, leerHechos, zonaEn } from '../lib/resumen.ts'
 import { cargarHistoria, donde, fechaHecho, loQueDice, PRECISION, RESPALDO, respaldoDe, victimas } from '../lib/historia.ts'
-import { nombreZona, ruta, territorio } from '../lib/territorio.ts'
+import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { FuenteHistorica, Hecho, Nivel } from '../lib/tipos.ts'
 
 /** Cuántos se ven antes de pedir la lista completa. */
@@ -16,9 +17,9 @@ const CORTA = 10
 
 export default function Historia() {
   const { datos, error } = useCarga(cargarHistoria, [])
-  const [parametros, setParametros] = useSearchParams()
-  const [todos, setTodos] = useState(!!parametros.get('hecho')), [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState(''), [lugar, setLugar] = useState(''), [escala, setEscala] = useState<Nivel>(3)
-  const departamento = parametros.get('departamento') ?? '', abierto = parametros.get('hecho') ?? ''
+  const [parametros, setParametros] = useSearchParams(), llegada = lugarDelEnlace(parametros), { departamento } = llegada
+  const [todos, setTodos] = useState(!!parametros.get('hecho')), [punto, setPunto] = useState(''), [periodo, setPeriodo] = useState(''), [respaldo, setRespaldo] = useState(''), [lugar, setLugar] = useState(llegada.elegido), [escala, setEscala] = useState<Nivel>(llegada.escala)
+  const abierto = parametros.get('hecho') ?? ''
   const lado = useRef<HTMLElement>(null), svg = useRef<SVGSVGElement | null>(null)
   const { fuentes = [], hechos = [] } = datos ?? {}
   const anios = useMemo(() => [...new Set(hechos.map((h) => h.desde.slice(0, 4)))].sort(), [hechos])
@@ -83,6 +84,7 @@ export default function Historia() {
           </div>
           <MapaHechos hechos={filtrados} fuentes={fuentes} departamento={departamento} elegido={punto} elegir={elegir} escala={escala} lugar={lugar} elegirLugar={elegirLugar} dibujado={(x) => { svg.current = x }} />
           <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
+          <div className="mt-4"><Compartir que={lugar || departamento ? `la información de ${territorio(lugar || departamento)!.nombre}` : 'esta página'} texto={`${lugar ? nombreZona(lugar) : zona}: masacres del conflicto armado, según cada fuente, en el Observatorio Comunitario.`} camino={enlaceLugar('/historia', lugar, departamento)} /></div>
           {filtrados.length > 0 && <div className="mt-4"><Descarga tipo="informe" que="mapa, análisis y detalle por territorio" crear={documento} /></div>}
         </section>
 
@@ -139,6 +141,7 @@ function Uno({ h, fuentes, abierto, ancla }: { h: Hecho; fuentes: FuenteHistoric
         {h.nota && <p className="mt-3">{h.nota}</p>}
         <p className="mt-2 text-sm text-suave">{PRECISION[h.precision]}</p>
         <div className="mt-3 mb-2"><Descarga tipo="hecho" que="esta ficha" crear={(f) => fichaHecho(f, h, citas.map((c) => ({ nombre: c.nombre, enlace: c.enlace, detalle: loQueDice(c) })), PRECISION[h.precision])} /></div>
+        <div className="mt-3 mb-2"><Compartir que="este hecho" texto={`${h.nombre}, ${fechaHecho(h)}. Lo que dice cada fuente, en el Observatorio Comunitario.`} camino={`/historia?hecho=${h.codigo}`} /></div>
       </details>
     </li>
   )

@@ -43,6 +43,7 @@ export const Privacidad = () => (
     <p>José Raúl Dubón Huezo, director del Observatorio Comunitario. Los asuntos sobre datos se atienden por el <Link to="/solicitud">formulario de solicitudes</Link>. De los reportes responde también la organización que los recoge y los publica.</p>
     <h2>Visitas al sitio</h2>
     <p>Contamos cuántas visitas, páginas y descargas hay cada día, y en qué grupo de países. Solo guardamos totales: no la dirección IP, ni el dispositivo, ni qué lugar miró usted. No usamos <em>cookies</em> ni servicios de otras empresas para contar. Si su navegador pide que no lo rastreen, no lo contamos.</p>
+    <p>Los botones de WhatsApp y Facebook son enlaces: no cargan nada de esas empresas aquí. Si los toca, se abre su aplicación o su sitio, y desde ahí rigen sus reglas.</p>
     <h2>Si usted recolecta información</h2>
     <ul>
       <li>No le pedimos nombre, DUI, teléfono ni correo. No los escriba en los reportes.</li>
@@ -55,7 +56,7 @@ export const Privacidad = () => (
     <h2>Lo que no podemos prometer</h2>
     <p>Esto no es anonimato total. Nosotros no guardamos la dirección de internet desde la que se conecta, pero la empresa que transmite el sitio, Cloudflare, sí la ve y puede registrarla. Quien tenga su teléfono y su clave puede ver sus folios. Si cree que corre peligro, no reporte desde su teléfono y hable con su organización.</p>
     <h2>Si usted es personal de una organización</h2>
-    <p>Guardamos su nombre, cargo y correo, y una bitácora de lo que hace en el sistema, para que la organización responda por lo que publica.</p>
+    <p>Guardamos su nombre, cargo y correo, y una bitácora de lo que hace en el sistema, para que la organización responda por lo que publica. El correo solo sirve para entrar: no aparece en el sitio.</p>
     <h2>Dónde están los datos y por cuánto tiempo</h2>
     <p>Se alojan en Estados Unidos: la base de datos en Neon y el sitio en Cloudflare. Las fotos y ubicaciones se borran 90 días después de publicar, y los reportes rechazados o retirados también a los 90 días.</p>
     <h2>Sus derechos</h2>

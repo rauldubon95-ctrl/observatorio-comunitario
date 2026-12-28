@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Ficha, type Caso } from '../componentes/Territorio.tsx'
+import { Compartir } from '../componentes/Compartir.tsx'
 import { claveDe, Mapa, RANGOS } from '../componentes/Mapa.tsx'
 import { AcercarA, ElegirNivel, Marcar } from '../componentes/Zona.tsx'
 import { cargarAmbientales, puntosDe } from '../lib/ambiente.ts'
@@ -12,7 +13,7 @@ import { escuelasDe } from '../lib/escuelas.ts'
 import { laminaMapa } from '../lib/fichas.ts'
 import { FAMILIAS, FONDOS, fondoDe, LEYENDAS, type Encima } from '../lib/fondos.ts'
 import { consultar } from '../lib/publico.ts'
-import { nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
+import { enlaceLugar, lugarDelEnlace, nombreZona, ruta, TERRITORIOS } from '../lib/territorio.ts'
 import { GESTION, HOGARES, type CasoPrensa, type Categoria, type Nivel, type Publicacion } from '../lib/tipos.ts'
 
 /** Un reporte de comunidad o un caso de prensa, con lo que ambos tienen en común. */
@@ -30,9 +31,10 @@ export function Inicio() {
   const [fuente, setFuente] = useState('')
   const [elegida, setElegida] = useState('densidad')
   const [rios, setRios] = useState(false), [rutas, setRutas] = useState(false)
-  const [departamento, setDepartamento] = useState('')
-  const [escala, setEscala] = useState<Nivel>(3)
-  const [elegido, setElegido] = useState('')
+  const [llegada] = useState(() => lugarDelEnlace(new URLSearchParams(location.search)))
+  const [departamento, setDepartamento] = useState(llegada.departamento)
+  const [escala, setEscala] = useState<Nivel>(llegada.escala)
+  const [elegido, setElegido] = useState(llegada.elegido)
   const [verEscuelas, setVerEscuelas] = useState(false), [ambiente, setAmbiente] = useState(false), [ramsar, setRamsar] = useState(false)
   const ir = useNavigate()
   const svg = useRef<SVGSVGElement | null>(null)
@@ -122,6 +124,7 @@ export function Inicio() {
         <p className="mt-2 text-sm text-suave print:text-xs">Los casos son los registrados aquí. No indican dónde hay más problemas: la prensa no cubre todos los lugares por igual.</p>
         <p className="mt-2 hidden text-xs print:block">Observatorio Comunitario, {location.host}. Lámina del {fechaCorta(new Date().toLocaleDateString('sv-SE'))}, con los datos de ese día.</p>
         <div className="mt-4"><Descarga tipo="mapa" que="el mapa que está viendo" crear={lamina} /></div>
+        {!elegido && <div className="mt-4"><Compartir que={departamento ? `la información de ${ruta(departamento)[1]!.nombre}` : 'este mapa'} texto={`${zona}: población, agua, escuelas y casos registrados, en el Observatorio Comunitario.`} camino={enlaceLugar('/', '', departamento)} /></div>}
         {soloDepartamento > 0 && <p className="mt-2 text-sm text-suave">{soloDepartamento} de {lista.length} se muestran solo por departamento, porque en su zona hay menos de tres publicaciones.</p>}
       </section>
 

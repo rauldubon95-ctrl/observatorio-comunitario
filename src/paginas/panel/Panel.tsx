@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Aviso, mensajeDe } from '../../componentes/ui.tsx'
 import { clientePersonal, ErrorServidor, llamar, salir as cerrarSesion } from '../../lib/clientes.ts'
+import { leerCodigo } from '../../lib/folio.ts'
 import type { Sesion } from '../../lib/tipos.ts'
 import { Entrar, Factor, Invitacion } from './Acceso.tsx'
 import { Bitacora, Equipo } from './Equipo.tsx'
@@ -20,12 +21,16 @@ const NOMBRES: Record<Vista, string> = {
   resumen: 'Resumen', cuenta: 'Mi cuenta', recibido: 'Por revisar', publicado: 'Publicados', levantamientos: 'Levantamientos', equipo: 'Equipo', bitacora: 'Bitácora', prensa: 'Noticias', historia: 'Historia', ambiente: 'Ambiente', estudios: 'Estudios', datos: 'Datos del mapa', organizaciones: 'Organizaciones', solicitudes: 'Solicitudes',
 }
 
+const hayCodigo = () => !!leerCodigo(location.hash)
+
 export default function Panel() {
   const c = clientePersonal()
   const [sesion, setSesion] = useState<Sesion | null>()
   const [error, setError] = useState('')
   const [organizacion, setOrganizacion] = useState('')
   const [vista, setVista] = useState<Vista>()
+  const [otra, setOtra] = useState(hayCodigo)
+  useEffect(() => { const cambio = () => setOtra(hayCodigo()); addEventListener('hashchange', cambio); return () => removeEventListener('hashchange', cambio) }, [])
 
   const cargar = useCallback(async () => {
     setError('')
@@ -33,6 +38,7 @@ export default function Panel() {
     try {
       const s = await llamar<Sesion>(c, 'mi_sesion')
       setSesion(s)
+      setOtra(hayCodigo())
       setOrganizacion((o) => o || s.membresias[0]?.organizacion || '')
     } catch (e) {
       // Sin señal se conserva la sesión; si el servidor ya no la reconoce, se olvida.
@@ -49,6 +55,8 @@ export default function Panel() {
   if (sesion === null) return <>{error && <div className="mx-auto max-w-md px-4 pt-6"><Aviso tipo="error">{error}</Aviso></div>}<Entrar c={c} listo={() => void cargar()} /></>
   if (!sesion.superadministrador && !sesion.membresias.length) return <Invitacion c={c} listo={() => void cargar()} salir={() => void salir()} />
   if (!sesion.segundo_factor) return <Factor c={c} listo={() => void cargar()} salir={() => void salir()} />
+  // Quien ya trabaja aquí y abre otra invitación decide si la acepta. A la plataforma no se le ofrece: no debe ver reportes.
+  if (otra && !sesion.superadministrador) return <Invitacion c={c} listo={() => { setOtra(false); void cargar() }} salir={() => void salir()} despues={() => { history.replaceState(null, '', '/organizaciones'); setOtra(false) }} />
 
   const m = sesion.membresias.find((x) => x.organizacion === organizacion)
   const vistas: Vista[] = [

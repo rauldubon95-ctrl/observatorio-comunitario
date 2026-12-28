@@ -22,7 +22,7 @@ npm run base:reiniciar     # aplica las migraciones desde cero
 npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 ```
 
-- La base publicada ya tiene aplicadas las migraciones 01 a 17: no las edite, solo agregue nuevas.
+- La base publicada ya tiene aplicadas las migraciones 01 a 18: no las edite, solo agregue nuevas.
 - **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
 - Lo público existe dos veces: la aplicación y la versión en texto (`servidor/texto.ts`). Si agrega contenido público, póngalo en las dos y escape todo con `e()`.
 - Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
@@ -35,6 +35,8 @@ npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 - **Capas:** `src/componentes/Base.tsx` decide el fondo, las calles, los nombres y cuánto tapa el color; el mapa de Historia usa lo mismo. Al acercarse tiene que verse el territorio, nunca solo un color liso. Una capa nueva lleva su fuente en `CREDITOS` (`src/lib/fondos.ts`): de ahí sale el pie del mapa y de las descargas.
 - **Acercar el mapa:** elegir un territorio, o tocar su nombre en el camino de arriba, lleva el mapa hasta ahí (`acercar.ts` y `ControlesMapa.tsx`). El mapa de Historia (`MapaHechos.tsx`) usa lo mismo. Las listas «Ver el país por», «Acercar el mapa a» y «Buscar un…» son un solo control (`ElegirNivel` y `AcercarA`, en `Zona.tsx`) para Mapa, Ambiente, Transporte e Historia, y las cuatro descargan el mapa que se está viendo con `laminaMapa`.
 - **Calles de cerca:** `src/lib/vias.ts` dibuja los trazos de `public/teselas/vias` (`terreno.py vias`). El tope del acercamiento es en metros (`topeDe`), no en veces. A menos de 2.5 km de ancho (`A_PIE`) no se dibuja nada que solo se sepa por distrito: parecería señalar una casa.
+- **Invitar:** quien invita nunca escribe el correo de la persona ni le pone contraseña. `invitar_organizacion` crea el espacio y el código en un paso; `revisar_codigo` es pública y solo dice para qué sirve un código, nunca de qué organización es. Ninguna función devuelve el correo de una cuenta: hay una prueba que lo comprueba.
+- **Compartir:** `src/componentes/Compartir.tsx` son enlaces, sin programas ni logotipos de terceros, y nunca van en una invitación. `servidor/portadas.ts` decide qué se ve al pegar el enlace: solo reconoce lugares de nuestra lista y códigos con la forma correcta.
 - **QR:** se dibuja con `src/componentes/Qr.tsx`, nunca con un servicio externo. La invitación de quien recolecta no se imprime, y la tarjeta impresa no lleva el nombre de la organización.
 - El punto de un caso ambiental marca un río, un cerro, un cantón o una obra: nunca una vivienda. Los reportes de comunidades no llevan punto.
 - Un conteo que no se puede sumar (rutas que pasan) lleva `cada_nivel` y se carga por distrito, municipio y departamento.

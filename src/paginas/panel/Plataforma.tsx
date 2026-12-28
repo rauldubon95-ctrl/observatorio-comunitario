@@ -1,49 +1,60 @@
 import { useState, type FormEvent } from 'react'
 import { Aviso, Campo, fechaCorta, useAccion, useCarga } from '../../componentes/ui.tsx'
 import { llamar, type Cliente } from '../../lib/clientes.ts'
-import { Invitar } from './Equipo.tsx'
+import { InvitacionLista, Invitar, venceEn } from './Equipo.tsx'
 
-type Organizacion = { id: string; nombre: string; tipo: string; correo: string; activa: boolean; administradores: number; publicados: number }
-const TIPOS: Record<string, string> = { ong: 'ONG', adesco: 'ADESCO', universidad: 'Universidad', otra: 'Otra', colaborar: 'Quiere colaborar' }
+type Organizacion = { id: string; nombre: string; tipo: Tipo; correo: string | null; activa: boolean; administradores: number; publicados: number }
+const TIPOS = { ong: 'ONG', adesco: 'ADESCO', universidad: 'Universidad', otra: 'Otra organización', colaborar: 'Quiere colaborar' }
+type Tipo = keyof typeof TIPOS
+const VACIO = { nombre: '', tipo: 'ong' as Tipo, cargo: '' }
+
+/** Un solo paso: se dice a quién se invita y sale el código. El correo y la contraseña los pone la persona. */
+function InvitarEspacio({ c, listo }: { c: Cliente; listo: () => void }) {
+  const [f, setF] = useState(VACIO), [lista, setLista] = useState<{ codigo: string; vence: string }>()
+  const { ocupado, error, hacer } = useAccion(), colabora = f.tipo === 'colaborar'
+  const enviar = (e: FormEvent) => {
+    e.preventDefault()
+    void hacer(async () => {
+      const { codigo } = await llamar<{ codigo: string }>(c, 'invitar_organizacion', { p_nombre: f.nombre, p_tipo: f.tipo, p_etiqueta: colabora ? null : f.cargo })
+      setLista({ codigo, vence: venceEn() })
+      listo()
+    })
+  }
+  if (lista) return <div><h2>Invitación lista</h2><InvitacionLista {...lista} rol="administrador" etiqueta={colabora ? 'Colaboración' : f.cargo} espacio={colabora ? f.nombre : `${f.cargo}, ${f.nombre}`} otra={() => { setLista(undefined); setF(VACIO) }} /></div>
+  return (
+    <form onSubmit={enviar} className="space-y-5">
+      <div><h2>Invitar</h2><p className="mt-1 text-suave">Aquí se genera el código. La persona pone después su correo y su contraseña, que no se muestran en este panel.</p></div>
+      <Campo etiqueta="¿A quién invita?">{(p) => <select {...p} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value as Tipo })}>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Campo>
+      <Campo etiqueta={colabora ? 'En qué colaborará' : 'Nombre de la organización'} ayuda={colabora ? 'Es el nombre de su espacio. Por ejemplo: Colaboración en mapas. No se publica.' : 'No se publica.'}>{(p) => <input {...p} required minLength={3} maxLength={120} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} />}</Campo>
+      {!colabora && <Campo etiqueta="Cargo de la persona" ayuda="Para que usted reconozca la invitación. Por ejemplo: Presidencia.">{(p) => <input {...p} required maxLength={60} value={f.cargo} onChange={(e) => setF({ ...f, cargo: e.target.value })} />}</Campo>}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      <button className="boton-principal" disabled={ocupado}>Generar código de invitación</button>
+    </form>
+  )
+}
 
 export function Organizaciones({ c }: { c: Cliente }) {
   const { datos, error, recargar } = useCarga(() => llamar<Organizacion[]>(c, 'organizaciones'), [])
-  const [f, setF] = useState({ nombre: '', tipo: 'ong', correo: '' })
-  const [invitando, setInvitando] = useState<string>(), [invitadas, setInvitadas] = useState(0)
-  const accion = useAccion()
-  const crear = (e: FormEvent) => {
-    e.preventDefault()
-    void accion.hacer(async () => {
-      setInvitando(await llamar<string>(c, 'crear_organizacion', { p_nombre: f.nombre, p_tipo: f.tipo, p_correo: f.correo }))
-      setF({ nombre: '', tipo: 'ong', correo: '' })
-      recargar()
-    })
-  }
+  const [abierta, setAbierta] = useState<string>(), [invitadas, setInvitadas] = useState(0)
+  const accion = useAccion(), cambio = () => { setInvitadas((n) => n + 1); recargar() }
   return (
     <section className="grid gap-10 lg:grid-cols-2">
-      <form onSubmit={crear} className="space-y-5">
-        <h2>Agregar organización</h2>
-        <Campo etiqueta="Nombre">{(p) => <input {...p} required minLength={3} maxLength={120} value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} />}</Campo>
-        <Campo etiqueta="Tipo">{(p) => <select {...p} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Campo>
-        <Campo etiqueta="Correo institucional">{(p) => <input {...p} type="email" required value={f.correo} onChange={(e) => setF({ ...f, correo: e.target.value })} />}</Campo>
-        {accion.error && <Aviso tipo="error">{accion.error}</Aviso>}
-        <button className="boton-principal" disabled={accion.ocupado}>Agregar organización</button>
-      </form>
+      <InvitarEspacio c={c} listo={cambio} />
       <div>
-        <h2>Organizaciones</h2>
+        <h2>Organizaciones y colaboradores</h2>
         <p className="mt-1 text-sm text-suave">Usted no ve los reportes sin publicar: son de cada organización.</p>
-        {error && <Aviso tipo="error">{error}</Aviso>}
-        {datos && !datos.length && <p className="py-5 text-suave">Agregue la primera organización y luego invite a quien la administrará.</p>}
+        {(error || accion.error) && <Aviso tipo="error">{error ?? accion.error}</Aviso>}
+        {datos && !datos.length && <p className="py-5 text-suave">Todavía no ha invitado a nadie.</p>}
         <ul>
           {datos?.map((o) => (
             <li key={o.id} className="border-b border-linea py-4">
               <h3>{o.nombre}{!o.activa && ' (suspendida)'}</h3>
-              <p className="text-sm text-suave">{TIPOS[o.tipo]}, {o.correo}. {o.administradores} {o.administradores === 1 ? 'administrador' : 'administradores'}, {o.publicados} publicados.</p>
+              <p className="text-sm text-suave">{TIPOS[o.tipo]}{o.correo && `, ${o.correo}`}. {o.administradores === 0 ? 'Nadie ha entrado todavía' : `${o.administradores} ${o.administradores === 1 ? 'persona administra' : 'personas administran'}, ${o.publicados} publicados`}.</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="boton-normal" onClick={() => setInvitando(invitando === o.id ? undefined : o.id)}>Administradores</button>
+                <button type="button" className="boton-normal" aria-expanded={abierta === o.id} onClick={() => setAbierta(abierta === o.id ? undefined : o.id)}>Accesos</button>
                 <button type="button" className={o.activa ? 'boton-peligro' : 'boton-normal'} onClick={() => void accion.hacer(async () => { await llamar(c, 'activar_organizacion', { p_id: o.id, p_activa: !o.activa }); recargar() })}>{o.activa ? 'Suspender' : 'Reactivar'}</button>
               </div>
-              {invitando === o.id && <div className="mt-4 space-y-6"><Administradores c={c} organizacion={o.id} cambio={recargar} invitadas={invitadas} /><Invitar c={c} organizacion={o.id} roles={['administrador']} listo={() => setInvitadas((n) => n + 1)} /></div>}
+              {abierta === o.id && <div className="mt-4 space-y-6"><Administradores c={c} organizacion={o.id} cambio={recargar} invitadas={invitadas} /><Invitar c={c} organizacion={o.id} roles={['administrador']} listo={cambio} /></div>}
             </li>
           ))}
         </ul>

@@ -28,6 +28,8 @@
 | Lo que el Viceministerio de Transporte no publica queda «sin dato» | Repartir la flota de un departamento entre sus distritos sería inventarla | El cuadro por distrito tiene huecos |
 | Métricas propias, solo totales por día | Permite saber si el sitio sirve sin vigilar a nadie ni depender de otra empresa | No se sabe cuántas personas distintas son |
 | Una versión en texto para las IA | Leen y citan los datos con su fuente en lugar de una pantalla vacía | Hay dos formas de la misma página que mantener iguales |
+| Quien invita no escribe el correo de la persona | Es un dato menos que pedir y que se pueda escribir mal; cada quien elige con cuál entrar | Si la persona olvida con qué correo se registró, el sitio no se lo puede decir |
+| Compartir con enlaces a WhatsApp y Facebook, sin sus programas | La gente ya comparte ahí. Un enlace no rastrea a nadie mientras no se toque | Al tocarlo, rigen las reglas de esas empresas |
 | Invitación con QR; tarjeta en papel solo para quien administra o revisa | Escanear en persona es más fácil y más seguro que mandar un enlace. Un papel podría mostrar quién recolecta | Quien recolecta tiene que escanear en el momento o recibir el enlace |
 | Internet en casa y uso de internet, por separado | Son dos preguntas distintas del censo y dan respuestas distintas: el teléfono conecta a quien no tiene servicio en casa | Hay que explicar la diferencia cada vez que se muestran |
 | Los estudios se resumen con palabras propias y se muestran aunque se contradigan | El resumen original tiene dueño, y elegir solo los que coinciden sería opinar | Alguien tiene que leerlos y escribir el resumen |
