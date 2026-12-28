@@ -83,10 +83,10 @@ Devuelve un código que dura un día y sirve una vez. En el sitio, abra **Organi
 Que el código sea público no lo pone en riesgo: cualquiera puede leerlo, pero solo cambia quien usted autorice. Lo que hay que cuidar es su cuenta y estas opciones, que se activan una vez en GitHub:
 
 - [ ] **Segundo factor** en su cuenta de GitHub, y también en las de Cloudflare y Neon. Quien entre a una de las tres controla el sitio.
-- [ ] **Settings → Rules → Rulesets → New branch ruleset**, para `main`: active *Require a pull request before merging*, *Require status checks to pass* (`calidad`, `base-y-recorrido` y `secretos`) y *Block force pushes*. Si el sitio se publica desde otra rama, agréguela también.
+- [ ] **Settings → Rules → Rulesets → New branch ruleset**, para `main`: active *Require a pull request before merging*, *Require status checks to pass* (`calidad`, `base-y-recorrido` y `secretos`) y *Block force pushes*. Deje *Required approvals* en 0 si trabaja una sola persona: GitHub no permite aprobar una propuesta propia.
 - [ ] **Settings → Advanced Security**: *Private vulnerability reporting*, *Secret scanning* y *Push protection*.
 - [ ] **Settings → Collaborators**: solo quienes hacen falta.
-- [ ] En Cloudflare, publique solo desde la rama protegida y deje apagadas las vistas previas de otras ramas.
+- [ ] En Cloudflare, publique desde una sola rama y deje apagadas las vistas previas de las demás. Si esa rama no es `main`, active en ella al menos *Block force pushes* y *Restrict deletions*: quien la cambie cambia el sitio.
 
 ## Antes de recibir datos reales
 

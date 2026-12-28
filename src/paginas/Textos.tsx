@@ -17,7 +17,7 @@ export const Acerca = () => (
     <h2>Casos ambientales conocidos</h2>
     <p>La pestaña <Link to="/ambiente">Ambiente</Link> reúne los que ya publicaron organizaciones, prensa e instituciones, con su fuente. Ahí sí hay un punto, porque marca un río, un cerro, un cantón o una obra, nunca una vivienda. Los reportes que hacen las comunidades en este sitio siguen la regla anterior y no aparecen con punto. Cada caso enlaza además los estudios académicos que se encontraron.</p>
     <h2>Imágenes de satélite</h2>
-    <p>Las guarda este mismo sitio, para que ninguna otra empresa sepa qué lugar mira usted. Son de la temporada seca de 2025 a 2026: sirven para ver el territorio, no para comprobar un hecho reciente.</p>
+    <p>Las guarda este mismo sitio, para que ninguna otra empresa sepa qué lugar mira usted. Son de noviembre y diciembre de 2026, a 10 metros por punto: sirven para ver el territorio, no para comprobar un hecho reciente.</p>
     <h2>Transporte</h2>
     <p>La pestaña <Link to="/transporte">Transporte</Link> usa las capas públicas del Viceministerio de Transporte. Lo que no publica por distrito aparece como «sin dato».</p>
     <h2>Datos oficiales alrededor de cada caso</h2>

@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
 import { SITIO } from '../sitio.ts'
 
-// Mientras la primera versión no pase a la rama principal, el código y su guía están en esta rama.
 const CODIGO = `${SITIO.codigo}/blob/${SITIO.rama}`
 /** Qué puede aportar cada quien. Lo que se pide aquí es lo que hoy de verdad hace falta. */
 export const FORMAS: { quien: string; que: string[] }[] = [

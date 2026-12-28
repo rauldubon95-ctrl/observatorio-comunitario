@@ -117,6 +117,7 @@ Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a ca
 
 | Si quiere… | Lea |
 | --- | --- |
+| Aprender a usar el sitio, sin programar | [Guía para quien lo usa](docs/wiki/Home.md) |
 | Hacer su propia copia o llevarlo a otro país | [Replicarlo en otro lugar](docs/replicar.md) |
 | Ponerlo en internet, sin costo | [Publicarlo](docs/despliegue.md) |
 | Entender cómo funciona por dentro | [Arquitectura](docs/arquitectura.md) |
