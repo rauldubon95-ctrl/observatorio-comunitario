@@ -1,0 +1,38 @@
+# Copia la guía de docs/wiki a la pestaña Wiki cada vez que cambia en la rama principal.
+# Así cada cambio de la guía pasa por una propuesta y por las pruebas de enlaces. Lo que se edite a mano en la wiki,
+# en una página con el mismo nombre, se reemplaza en el siguiente cambio.
+name: wiki
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", "scripts/wiki.mjs", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: wiki, cancel-in-progress: false }
+jobs:
+  copiar:
+    # En una copia del repositorio sin wiki, esto no debe fallar ni correr solo.
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_wiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # La wiki es parte del contenido del repositorio. No hay un permiso más pequeño que alcance.
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Copiar las páginas
+        env:
+          FICHA: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          entrada="$(printf 'x-access-token:%s' "$FICHA" | base64 -w0)"
+          echo "::add-mask::$entrada"
+          remoto="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git"
+          con() { git -c "http.extraHeader=Authorization: Basic $entrada" "$@"; }
+          con clone --quiet --depth 1 "$remoto" "$RUNNER_TEMP/wiki"
+          node scripts/wiki.mjs "$RUNNER_TEMP/wiki"
+          cd "$RUNNER_TEMP/wiki"
+          git add --all
+          if git diff --cached --quiet; then echo "La wiki ya está al día."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "Guía actualizada desde docs/wiki"
+          con push --quiet origin HEAD

@@ -47,6 +47,7 @@ npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 - Un conteo que no se puede sumar (rutas que pasan) lleva `cada_nivel` y se carga por distrito, municipio y departamento.
 - El territorio se genera con `npm run territorio` y las escuelas con `scripts/capas/servicios.py`. No edite a mano los archivos que producen.
 - Un porcentaje por municipio o departamento necesita su denominador (`agrega` y `peso` en `privado.indicadores`). Nunca promedie distritos sin peso.
+- **Guía para el público:** se escribe en `docs/wiki` y `.github/workflows/wiki.yml` la copia a la pestaña Wiki cuando llega a `main`. Si cambia el nombre de un botón o una página, corrija la guía. No la edite a mano en la wiki. Rigen las mismas reglas: nada de noticias, casos ni datos de personas.
 - Trabaje en una rama y proponga *pull request*. No integre a `main` sin el visto bueno de Raúl.
 
 ## Dónde mirar

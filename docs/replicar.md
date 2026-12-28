@@ -39,6 +39,7 @@ Cambie también, porque GitHub y los teléfonos los leen aparte:
 - `package.json` (`repository`) y `CITATION.cff` (`repository-code`).
 - `public/portada.png`, la imagen que se ve al compartir un enlace, y los íconos de `public/`.
 - `.github/ISSUE_TEMPLATE/config.yml` y el enlace del sitio en `README.md`.
+- `docs/wiki`: la guía para el público nombra el sitio y su dirección.
 - `NOTICE`: agregue su nombre, sin quitar los que están.
 
 Corra `npm test`. Una prueba revisa que `sitio.json` esté completo y que ninguno de esos valores haya quedado escrito en otra parte.

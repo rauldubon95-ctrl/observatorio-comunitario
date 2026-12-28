@@ -10,6 +10,7 @@ Lo que cambió para quien usa el sitio o el código. El detalle está en la hist
 - Plano de calles de OpenStreetMap en **Capas**, con casas y lugares públicos, y noticias ubicadas en su cantón o colonia.
 - Invitar en un solo paso: el código se genera al elegir para quién es, y cada persona pone su correo y su contraseña.
 - Botones para compartir por WhatsApp y Facebook, sin programas de esas empresas.
+- Guía para quien usa el sitio, en `docs/wiki`, pensada para la pestaña Wiki.
 - **Para quien replica:** lo que cambia en cada instalación está en `sitio.json`; guías para replicarlo y prácticas del código.
 - **Corregido:** el mapa de cerca volvía a dibujar las calles sin parar, lo que gastaba batería.
 
