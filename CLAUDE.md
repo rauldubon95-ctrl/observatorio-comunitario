@@ -24,7 +24,7 @@ npm run capas              # carga datos/capas y datos/cuerpos-agua.csv
 
 - **Nada fijo en el código.** El nombre, el país, quién dirige y la dirección del repositorio viven solo en `sitio.json`; se leen con `SITIO` y `PAIS` de `src/sitio.ts`. Los años de los datos, en `datos/capas/periodos.json`. `pruebas/unidad/repositorio.test.ts` falla si uno se repite, si un enlace de la documentación está roto o si aparece una clave.
 - La base publicada ya tiene aplicadas las migraciones 01 a 19: no las edite, solo agregue nuevas.
-- **Lo que se publica en la rama llega al sitio.** Si un cambio necesita una migración, aplíquela primero en Neon.
+- **Lo que se publica en `construccion/primera-version` llega al sitio.** Cloudflare publica desde ahí; `main` es la portada en GitHub y no publica nada. Si un cambio necesita una migración, aplíquela primero en Neon.
 - Lo público existe dos veces: la aplicación y la versión en texto (`servidor/texto.ts`). Si agrega contenido público, póngalo en las dos y escape todo con `e()`.
 - Un dato que falta se deja sin fila y se muestra como «sin dato». No lo rellene ni lo estime.
 - **Toda función de `api` queda al alcance de cualquiera con sesión.** Una nueva necesita: comprobación de permisos en la primera línea, `set search_path = ''` y su fila en la matriz de `pruebas/base/permisos.test.ts`.

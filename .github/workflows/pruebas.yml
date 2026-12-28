@@ -3,7 +3,7 @@ on:
   push: { branches: [main] }
   pull_request:
 permissions: { contents: read }
-concurrency: { group: "pruebas-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "pruebas-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   calidad:
