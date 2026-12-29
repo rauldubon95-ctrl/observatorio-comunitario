@@ -6,6 +6,8 @@
 | --- | --- | --- |
 | La ficha de un distrito, municipio o departamento | Abra el lugar en el mapa y vaya a **Descargar la ficha** | PDF, PNG, JPG |
 | El mapa que está viendo | Debajo del mapa, en Mapa, Ambiente, Transporte e Historia | PDF, PNG, JPG |
+| El informe de cómo ha cambiado un lugar | **Análisis**, **Series de tiempo**: elija el lugar y vaya a **Descargar el informe** | PDF, PNG, JPG |
+| Todas las series, de todos los lugares y años | **Análisis**, **Llevar las series a Excel, R o Python** | CSV |
 | Un cuadro o una gráfica | Debajo de cada uno, en **Análisis** | PDF, PNG, JPG |
 | Todos los datos por territorio | **Análisis**, al final: **Llevar los datos a QGIS o a Excel** | GeoJSON, CSV |
 | Los casos con su enlace | Botón **Descargar datos (CSV)** de cada página | CSV |

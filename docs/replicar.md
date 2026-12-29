@@ -94,6 +94,8 @@ De los programas de `scripts/capas`, estos sirven para cualquier lugar, porque p
 
 Estos leen publicaciones salvadoreñas y sirven solo como ejemplo de cómo hacerlo: `tabulados.py`, `microdatos.py`, `servicios.py`, `transporte.py` y `ambiente.py`.
 
+**Series de tiempo.** Los programas de `scripts/series` leen publicaciones salvadoreñas. Para otro país, cambie los CSV de `datos/series` y su `catalogo.json`, y corra `npm run series`. Las frases que cuentan cómo era el territorio antes están en `equivalencia`, en `src/lib/series.ts`. Si borra `public/geo/series.json`, el apartado no aparece y lo demás sigue igual.
+
 ## 7. Las páginas y las pruebas
 
 - **Historia** trata del conflicto armado salvadoreño, y **Transporte** de los registros de su viceministerio. Si no aplican, quite su ruta en `src/App.tsx`, su enlace en el menú y su página en `servidor/texto.ts`.

@@ -26,6 +26,7 @@
     "test:recorrido": "playwright test",
     "test:todo": "npm run lint && npm run test && npm run test:base && npm run build && npm run test:recorrido",
     "territorio": "node scripts/territorio/construir.mjs",
+    "series": "node scripts/series/construir.mjs",
     "respaldo": "node scripts/respaldo.mjs",
     "publicar": "npm run build && wrangler deploy"
   },

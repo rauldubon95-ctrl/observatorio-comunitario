@@ -78,7 +78,7 @@ export default {
     }
     const base = entorno(env)
     if (!(await base.permitir(p.headers.get('CF-Connecting-IP') ?? 'local', 'general'))) return new Response('Demasiadas peticiones. Espere un minuto.', { status: 429, headers: { ...CABECERAS_PAGINA, 'Retry-After': '60' } })
-    const r = await atenderTexto(url.origin, destino, leer((f) => base.consultar('llamar', [null, f, '{}'])))
+    const r = await atenderTexto(url.origin, destino, leer(async (f) => (f === 'series' ? (await env.ASSETS.fetch(new URL('/geo/series.json', url.origin))).text() : base.consultar('llamar', [null, f, '{}']))))
     if (quien) contar([[quien.tipo, quien.nombre]])
     return r ?? archivo(p, env)
   },

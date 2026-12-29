@@ -2,6 +2,13 @@
 
 Lo que cambió para quien usa el sitio o el código. El detalle está en la historia de *commits*.
 
+## 2026-12-29
+
+- **Series de tiempo** en Análisis: elija un departamento, un municipio o un distrito y vea qué cambió entre los censos de 2007 y 2024. Los 262 municipios de 2007 son los distritos de hoy; para los 44 municipios actuales se suman los que los forman.
+- Lo que se mide cada año: nacimientos y defunciones (2000 a 2016), árboles perdidos (2001 a 2025), fallecidos en siniestros viales (2021 a 2025) y, por departamento, pobreza, ingreso, desempleo y remesas (2000 a 2025). Población desde 1930 por departamento.
+- Informe en PDF de cada lugar con sus gráficas, los valores de cada año, lo que no se puede comparar y las fuentes. También en imagen, y todas las series en un CSV.
+- La ficha del mapa lleva a las series del mismo lugar, y la versión en texto también las trae.
+
 ## 2026-12-28
 
 - Cada noticia con punto lleva un mapa pequeño que funciona: se acerca, cambia entre calles y satélite, y se abre en grande. De cerca, el punto se vuelve un círculo para no señalar una casa.

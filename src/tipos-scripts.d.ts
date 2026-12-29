@@ -4,3 +4,6 @@ declare module '*/scripts/respaldo.mjs' {
   export function abrir(archivo: Buffer, clave: string): { datos: Record<string, unknown[]> }
   export function restaurar(url: string, clave: string, archivo: Buffer): Promise<Record<string, number>>
 }
+declare module '*/scripts/series/construir.mjs' {
+  export function construir(): import('./lib/series.ts').ArchivoSeries
+}

@@ -14,7 +14,7 @@ No. Cuenta cuántas visitas y descargas hay por día, solo como totales. No guar
 
 ### ¿De dónde salen los datos?
 
-Del censo de 2024, del Banco Central de Reserva y de varios ministerios. Cada dato dice su fuente y su año. En la página **Análisis** está la lista completa, con lo que cada uno no mide.
+De los censos de 2007 y 2024, del Banco Central de Reserva y de varios ministerios. Cada dato dice su fuente y su año. En la página **Análisis** está la lista completa, con lo que cada uno no mide.
 
 ### ¿Las noticias están comprobadas?
 

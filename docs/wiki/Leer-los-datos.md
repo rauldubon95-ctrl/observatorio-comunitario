@@ -23,6 +23,18 @@ Un número sin contexto confunde. Estas son las cosas que conviene saber antes d
 
 Los 262 distritos suman **5,922,921** personas, y el censo de 2024 contó **6,029,976**. Faltan 107,055, porque el censo las registró sin un distrito especificado. No están perdidas: solo no se pueden ubicar en el mapa.
 
+## Series de tiempo: 2007 y 2024
+
+En **Análisis**, **Series de tiempo**, puede ver cómo ha cambiado cada lugar.
+
+- **Los municipios de 2007 son los distritos de hoy.** En 2007 había 262 municipios. Desde el 1 de mayo de 2024 son 44, y los de antes se llaman distritos. Para saber cuánto había en 2007 en un municipio de hoy, el sitio suma los que lo forman.
+- **«Puntos» no es lo mismo que «por ciento».** De 10% a 15% son 5 puntos, y también la mitad más de lo que había.
+- **Un asterisco avisa que la pregunta cambió.** Parte de la diferencia puede venir de cómo se preguntó.
+- **En 14 distritos la población hay que tomarla con cuidado.** Cambió mucho, y los nacimientos y las defunciones registrados no siguen ese cambio. Puede ser que los dos censos no hayan contado igual a las comunidades que están cerca del límite.
+- **La pobreza, el ingreso y el desempleo solo existen por departamento.** Salen de una encuesta y tienen margen de error.
+- **Urbano y rural no se comparan.** El censo de 2024 usó otra regla para decidir qué es urbano.
+- **Los datos dicen qué cambió, no por qué.**
+
 ## Internet: dos preguntas distintas
 
 El censo preguntó si hay internet **en la casa** y si la persona **usó** internet en los últimos tres meses. Hay mucha gente que lo usa desde el teléfono sin tener servicio en su casa. No mezcle las dos cifras.

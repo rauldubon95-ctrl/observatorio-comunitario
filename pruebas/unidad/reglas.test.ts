@@ -18,7 +18,10 @@ import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../sr
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
 import { datoPersonal, posibleNombre } from '../../src/lib/privacidad.ts'
 import { encuadrar } from '../../src/lib/mapaficha.ts'
+import { columnas, lineas, marcas, pesas } from '../../src/lib/graficas.ts'
 import { desglose, leerHechos, leerInternet } from '../../src/lib/resumen.ts'
+import { armarSeries, cambioAnual, cambioCensal, equivalencia, leerSeries, textoCambio, tramo, type ArchivoSeries } from '../../src/lib/series.ts'
+import { construir } from '../../scripts/series/construir.mjs'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../../src/lib/territorio.ts'
 import type { Hecho, Indicador } from '../../src/lib/tipos.ts'
 import { atenderTexto, equivalente, type Lector } from '../../servidor/texto.ts'
@@ -388,6 +391,65 @@ describe('lecturas del análisis', () => {
   })
 })
 
+describe('series de tiempo', () => {
+  const archivo = JSON.parse(readFileSync('public/geo/series.json', 'utf8')) as ArchivoSeries, d = armarSeries(archivo), hojas = TERRITORIOS.filter((t) => t.nivel === 3)
+  const filas = (a: string) => { const [cabeza, ...f] = readFileSync(`datos/series/${a}.csv`, 'utf8').trim().split(/\r?\n/).map((l) => l.split(',')); return new Map(f.map((x) => [x[0]!, Object.fromEntries(cabeza!.map((c, i) => [c, Number(x[i])]))])) }
+  it('el archivo sale tal cual de los datos: nadie lo editó a mano', () => expect(JSON.parse(JSON.stringify(construir()))).toEqual(archivo))
+  it('los conteos suman de distrito a municipio, departamento y país', () => {
+    for (const s of d.series.filter((x) => x.forma === 'conteo')) for (const t of TERRITORIOS.filter((x) => x.nivel < 3)) d.de(s.codigo, t.codigo).forEach((v, i) => {
+      const partes = hijos(t.codigo).map((h) => d.de(s.codigo, h.codigo)[i] ?? null)
+      if (v === null || partes.includes(null)) return
+      // Las hectáreas se redondean en cada nivel; lo demás se cuenta y tiene que dar exacto.
+      // El censo de 2024 dejó personas, hogares y viviendas sin distrito: cuentan solo en el total del país.
+      if (!t.nivel && s.censal && s.periodos[i] === 2024) expect(v, s.codigo).toBeGreaterThanOrEqual(partes.reduce((n, p) => n! + p!, 0)!)
+      else expect(Math.abs(v - partes.reduce((n, p) => n! + p!, 0)!), `${s.codigo} ${t.codigo} ${s.periodos[i]}`).toBeLessThanOrEqual(s.codigo === 'perdida_arboles' ? partes.length / 2 : 0)
+    })
+  })
+  it('el porcentaje de 2007 de un municipio sale de sumar, no de promediar', () => {
+    const censo = filas('censo-2007'), suyos = hijos('SV-CH-SUR').map((h) => censo.get(h.codigo)!), suma = (c: string) => suyos.reduce((n, f) => n + f[c]!, 0)
+    const bueno = (100 * (suma('agua_dentro') + suma('agua_patio'))) / suma('hogares'), promedio = suyos.reduce((n, f) => n + (100 * (f.agua_dentro! + f.agua_patio!)) / f.hogares!, 0) / suyos.length
+    expect(d.de('agua_chorro', 'SV-CH-SUR')[0]).toBeCloseTo(bueno, 1)
+    expect(Math.abs(bueno - promedio)).toBeGreaterThan(1)
+  })
+  it('hay un municipio de 2007 por cada distrito, con los dos censos', () => {
+    expect(filas('censo-2007').size).toBe(262)
+    for (const s of d.series.filter((x) => x.censal)) for (const t of hojas) expect(cambioCensal(d, s.codigo, t.codigo)?.desde.anio, `${s.codigo} ${t.codigo}`).toBe(2007)
+  })
+  it('si se corrige un dato en la base, cambia el último valor de la serie', () => {
+    const otra = armarSeries(archivo, armarDatos([], { indicadores: ['internet'], valores: { 'SV-SS': [12.3] } }))
+    expect(otra.de('internet', 'SV-SS')).toEqual([d.de('internet', 'SV-SS')[0], 12.3])
+    expect(otra.de('internet', 'SV')).toEqual(d.de('internet', 'SV'))
+  })
+  it('dice qué era cada lugar en 2007', () => {
+    expect(equivalencia('SV-SS-NORTE-AGUILARES')).toContain('era un municipio')
+    expect(equivalencia('SV-SS-NORTE')).toMatch(/no existía en 2007[\s\S]*3 municipios: Aguilares, El Paisnal y Guazapa/)
+    expect(equivalencia('SV-SS')).toContain('19 municipios')
+  })
+  it('la lectura avisa cuando un dato no es del lugar o hay que tomarlo con cuidado', () => {
+    const leer = (t: string) => leerSeries(d, t).join(' ')
+    expect(leer('SV-SS-NORTE-AGUILARES')).toContain('La pobreza solo se mide por departamento')
+    expect(leer('SV-CH-SUR-SAN-ISIDRO-LABRADOR')).toContain('hay que tomarlo con cuidado')
+    expect(leer('SV-SS-NORTE-AGUILARES')).not.toContain('hay que tomarlo con cuidado')
+    for (const t of TERRITORIOS) expect(leer(t.codigo), t.codigo).not.toMatch(/NaN|undefined|Infinity|\bnull\b/)
+  })
+  it('los cambios se escriben en puntos, en porcentaje o en su unidad', () => {
+    const c = (codigo: string, t: string) => textoCambio(cambioCensal(d, codigo, t), d.serie(codigo))
+    expect([c('internet', 'SV'), c('poblacion', 'SV'), c('personas_hogar', 'SV'), textoCambio(undefined, d.serie('internet'))]).toEqual(['+37.9 puntos', '+5%', '-1', 'Sin dato'])
+    expect([tramo([2000, 2001, 2002]), tramo([2022, 2023, 2025])]).toEqual(['de 2000 a 2002', 'en 2022, 2023 y 2025'])
+  })
+  it('la tendencia de cada año compara tres años con tres años', () => {
+    const v = d.de('nacimientos', 'SV') as number[], c = cambioAnual(d, 'nacimientos', 'SV')!
+    expect(c.desde.valor).toBeCloseTo((v[0]! + v[1]! + v[2]!) / 3)
+    expect(c.ultimos).toEqual([2014, 2015, 2016])
+    expect(cambioAnual(d, 'fallecidos_viales', 'SV')).toBeUndefined()
+  })
+  it('las gráficas se pueden dibujar en todos los lugares', () => {
+    expect([marcas(9.9, true), marcas(9.9), marcas(3.3, true)]).toEqual([[0, 5], [0, 2.5, 5, 7.5], [0, 1, 2, 3]])
+    for (const { codigo: t } of TERRITORIOS) for (const g of [lineas(d.serie('nacimientos').periodos, [{ nombre: '', color: '', valores: d.de('nacimientos', t), rotular: true }], { ancho: 340, alto: 220, tam: 13 }), columnas(d.serie('perdida_arboles').periodos, d.de('perdida_arboles', t), { ancho: 340, alto: 220, tam: 13 }, { promedio: true }), pesas([{ tema: 'A', nombre: 'b', antes: d.de('internet', t)[0]!, ahora: d.de('internet', t)[1]!, pais: 40 }], { ancho: 340, tam: 13 })])
+      expect(JSON.stringify(g.trazos), t).not.toMatch(/NaN|null|Infinity/)
+  })
+})
+
 describe('visitas', () => {
   it('reconoce programas de IA y buscadores, y no confunde a una persona', () => {
     const de = (ua: string) => { const q = programa(new Request('https://x.prueba/', { headers: { 'User-Agent': ua } })); return q && `${q.tipo}.${q.nombre}` }
@@ -450,13 +512,14 @@ describe('versión en texto', () => {
     casos_prensa: [{ codigo: 'PRE-1', categoria: 'agua', territorio: 'SV-MO-NORTE', nivel: 2, lugar: malo, publicado: '2026-01-02', hogares: 'no_se', resumen: malo, gestion: 'sin_gestion', medio: malo, titulo: malo, enlace: 'javascript:alert(1)', consultado: '2026-01-02' }],
     ambiente: [{ codigo: 'rio', nombre: malo, tipo: 'agua', estado: 'abierto', desde: 2020, territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, situacion: malo, nota: malo, fuentes: [{ nombre: malo, titulo: malo, enlace: 'javascript:alert(1)', publicado: null }] }],
     estudios: [{ codigo: 'estudio', autores: malo, anio: 2020, titulo: malo, publicado_en: malo, tipo: 'tesis', enlace: 'javascript:alert(1)', abierto: true, resumen: malo, casos: ['rio'] }, { codigo: 'pais', autores: malo, anio: 2020, titulo: malo, publicado_en: malo, tipo: 'articulo', enlace: 'https://c.prueba/', abierto: false, resumen: malo, casos: [] }],
+    series: JSON.parse(readFileSync('public/geo/series.json', 'utf8')),
     mapa_publico: [], categorias: [{ codigo: 'agua', nombre: 'Agua', ayuda: '', sensible: false }],
     historia: { fuentes: [{ codigo: 'f', nombre: malo, enlace: 'https://b.prueba/"onclick="x', respaldo: 1 }], hechos: [{ codigo: 'h', nombre: malo, desde: '1981-01-02', hasta: '1981-01-02', territorio: 'SV-MO-NORTE-PERQUIN', lugar: malo, lon: null, lat: null, precision: 'distrito', resumen: malo, atribucion: '', nota: '', fuentes: [{ fuente: 'f', minimo: 2, maximo: 2, detalle: malo }] }] },
   }
   const leer: Lector = async <T>(f: string) => datos[f] as T
   const pide = async (camino: string) => { const r = await atenderTexto('https://sitio.prueba', camino, leer); return r && { estado: r.status, cuerpo: await r.text(), cabeceras: r.headers } }
   it('ningún texto de la base se convierte en código', async () => {
-    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/ambiente', '/texto/internet', '/texto/transporte', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
+    for (const c of ['/texto', '/texto/datos', '/texto/casos', '/texto/historia', '/texto/ambiente', '/texto/internet', '/texto/transporte', '/texto/series', '/texto/SV-MO', '/texto/SV-MO-NORTE', '/texto/SV-MO-NORTE-PERQUIN']) {
       const r = (await pide(c))!
       expect(r.estado, c).toBe(200)
       expect(r.cuerpo, c).not.toMatch(/<img|<script|javascript:|"onclick/i)
@@ -470,6 +533,12 @@ describe('versión en texto', () => {
     expect(mun).toMatch(/Casos: 1[\s\S]*conflicto armado: 1/)
     expect(dis).toMatch(/Sin dato[\s\S]*Casos: 0[\s\S]*ambientales: 1[\s\S]*conflicto armado: 1/)
   })
+  it('cada lugar trae sus series, y si el archivo falla la página sale igual', async () => {
+    const dis = (await pide('/texto/SV-MO-NORTE-PERQUIN'))!.cuerpo, sin = await atenderTexto('https://sitio.prueba', '/texto/SV-MO', <T>(f: string) => (f === 'series' ? Promise.reject(new Error('no está')) : leer<T>(f)))
+    expect(dis).toMatch(/Cómo ha cambiado[\s\S]*En 2007, Perquín era un municipio[\s\S]*Censos de 2007 y 2024[\s\S]*Año por año[\s\S]*Nacimientos/)
+    expect(sin!.status).toBe(200)
+    expect(await sin!.text()).not.toContain('Cómo ha cambiado')
+  })
   it('una dirección rara no llega a la base', async () => {
     for (const c of ['/texto/SV', '/texto/no-existe', '/texto/..%2f', "/texto/SV-MO'--", '/texto/', '/textos']) expect((await pide(c))?.estado ?? 404, c).toBe(404)
     expect((await atenderTexto('https://sitio.prueba', '/texto', () => Promise.reject(new Error('clave secreta'))))!.status).toBe(503)
@@ -477,7 +546,7 @@ describe('versión en texto', () => {
   it('la guía para IA y el mapa del sitio llevan a páginas que existen', async () => {
     const guia = (await pide('/llms.txt'))!.cuerpo, mapa = (await pide('/sitemap.xml'))!.cuerpo
     for (const [, camino] of guia.matchAll(/https:\/\/sitio\.prueba(\/texto[^)`\s]*)/g)) if (!camino!.endsWith('CODIGO')) expect((await pide(camino!))!.estado, camino).toBe(200)
-    expect(mapa.match(/<loc>/g)).toHaveLength(15 + 14 + 44 + 262)
+    expect(mapa.match(/<loc>/g)).toHaveLength(16 + 14 + 44 + 262)
     expect(mapa).not.toMatch(/recolectar|organizaciones|unirse|api/)
     expect(['/', '/historia', '/ambiente', '/transporte', '/publicacion/PRE-1', '/analisis', '/privacidad', '/recolectar'].map(equivalente)).toEqual(['/texto', '/texto/historia', '/texto/ambiente', '/texto/transporte', '/texto/casos', '/texto/datos', null, null])
   })

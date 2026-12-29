@@ -29,7 +29,7 @@ Obras de terceros
 - Calles, caminos, casas, lugares públicos y nombres (public/teselas/plano, llano, calles, vias y casas, y public/geo/lugares.json): © colaboradores de
   OpenStreetMap, diciembre de 2026, bajo la Open Database License 1.0. Calles y poblados, en la versión que publica
   Humanitarian OpenStreetMap Team en data.humdata.org. https://www.openstreetmap.org/copyright
-- Árboles perdidos (public/teselas/bosque y datos/capas/satelite.csv): Hansen, M. C. y otros (2013), «High-Resolution Global
+- Árboles perdidos (public/teselas/bosque, datos/capas/satelite.csv y datos/series/perdida-arboles.csv): Hansen, M. C. y otros (2013), «High-Resolution Global
   Maps of 21st-Century Forest Cover Change», Science 342, 850-853. Hansen/UMD/Google/USGS/NASA, versión 1.13. CC BY 4.0.
 - Sitios Ramsar y áreas protegidas (public/geo/ambiente.json): Autoridad Salvadoreña del Agua y Ministerio de Medio
   Ambiente y Recursos Naturales, simplificados.
@@ -37,4 +37,6 @@ Obras de terceros
   flota.csv): Viceministerio de Transporte. Solo totales por territorio, sin datos de personas.
 - Estadística por territorio (datos/capas): Banco Central de Reserva y otras instituciones
   públicas de El Salvador. El enlace de cada fuente está en la página Análisis.
+- Series de tiempo (datos/series y public/geo/series.json): Dirección General de Estadística y Censos y Banco Central de
+  Reserva. El ingreso a precios de 2025 usa el índice de precios que publica el Banco Mundial, CC BY 4.0.
 - Tipografía: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License 1.1.

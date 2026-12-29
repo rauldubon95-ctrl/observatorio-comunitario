@@ -10,14 +10,15 @@ import type { Ambiental, Hecho, Indicador, Nivel } from './tipos.ts'
 import { PAIS, SITIO } from '../sitio.ts'
 
 export type Formato = 'pdf' | 'png' | 'jpg'
-const TINTA = '#151c40', SUAVE = '#505a86', LINEA = '#cdd4ea', ANIL = '#1b2559', MAIZ = '#f4b73f'
-const CARTA = [1275, 1650] as const, M = 70, PIE = 74
+const TINTA = '#151c40', LINEA = '#cdd4ea', ANIL = '#1b2559', MAIZ = '#f4b73f'
+export const SUAVE = '#505a86', M = 70
+const CARTA = [1275, 1650] as const, PIE = 74
 const hoy = () => new Date().toLocaleDateString(PAIS.idioma, { day: 'numeric', month: 'long', year: 'numeric' })
 
 export type Celda = { ancho: number; titulo: string; derecha?: boolean }
 export type Fila = { celdas: string[]; nota?: string; fuerte?: number }
 /** Una hoja que crece hacia abajo y pasa a la siguiente cuando se llena. */
-class Documento {
+export class Documento {
   y = 0
   private hoja = 1
   constructor(readonly l: Lienzo, readonly ancho: number, readonly alto: number, private readonly pieTexto: string) {}
@@ -113,7 +114,7 @@ const bajar = (b: Blob, nombre: string) => {
 export const archivoDe = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)
 
 /** Dibuja lo mismo en cualquiera de los tres formatos. La imagen es una sola hoja: si el contenido es largo y «crece», la hoja se estira; si no, trae solo la primera. */
-async function descargar(formato: Formato, nombre: string, titulo: string, dibujar: (d: Documento) => void, { ancho = CARTA[0] as number, alto = CARTA[1] as number, crece = false } = {}) {
+export async function descargar(formato: Formato, nombre: string, titulo: string, dibujar: (d: Documento) => void, { ancho = CARTA[0] as number, alto = CARTA[1] as number, crece = false } = {}) {
   const pie = `${SITIO.nombre}, ${location.host}. ${hoy()}`
   if (formato === 'pdf') {
     const l = new LienzoPdf(ancho, alto, titulo), d = new Documento(l, ancho, alto, pie)

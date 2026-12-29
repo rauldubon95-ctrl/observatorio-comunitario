@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { feature, merge } from 'topojson-client'
 import type { MultiPolygon, Polygon } from 'topojson-specification'
 import { Brecha } from '../componentes/Brecha.tsx'
+import { Series } from '../componentes/Series.tsx'
 import { Aviso, Campo, Descarga, fechaCorta, Opciones, Tabla, useAccion, useCarga } from '../componentes/ui.tsx'
 import { cargarDatos, mediana, NIVELES, numero, PALETAS, relacion, rotulo, type DatosMapa } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
@@ -11,6 +12,8 @@ import { aCsv, descargar } from '../lib/csv.ts'
 import { cargarTopo } from '../lib/dibujo.ts'
 import { corto, fichaCuadro } from '../lib/fichas.ts'
 import { consultar } from '../lib/publico.ts'
+import { archivoSeries } from '../lib/informeSeries.ts'
+import { armarSeries } from '../lib/series.ts'
 import { hijos, nombreZona, ruta, territorio } from '../lib/territorio.ts'
 import type { CasoPrensa, Categoria, Indicador, Nivel, Publicacion } from '../lib/tipos.ts'
 import { PAIS, SITIO } from '../sitio.ts'
@@ -38,14 +41,15 @@ function Cuadro({ titulo, columnas, filas, fuerte = 1, notas, children }: { titu
 /** Todo se calcula al abrir la página con lo que hay en la base: si cambia un dato o se agrega una noticia, cambia el análisis. */
 export default function Analisis() {
   const { datos, error } = useCarga(async () => {
-    const [casos, categorias, capas, presion] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'), cargarDatos(), consultar<Presion[]>('presion_agua')])
-    return { casos, categorias, capas, presion }
+    // Las series viven en un archivo aparte: si no carga, el resto de la página se ve igual.
+    const [casos, categorias, capas, presion, archivo] = await Promise.all([consultar<CasoPrensa[]>('casos_prensa'), consultar<Categoria[]>('categorias'), cargarDatos(), consultar<Presion[]>('presion_agua'), archivoSeries().catch(() => undefined)])
+    return { casos, categorias, capas, presion, series: archivo && armarSeries(archivo, capas) }
   }, [])
   // Un enlace puede llevar directo a una parte: /analisis#internet.
   useEffect(() => { if (datos && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView() }, [datos])
   if (error) return <div className="mx-auto max-w-5xl px-4 py-8"><Aviso tipo="error">{error}</Aviso></div>
   if (!datos) return <p className="p-8 text-center text-suave">Cargando…</p>
-  const { casos, categorias, capas, presion } = datos, { indicadores } = capas
+  const { casos, categorias, capas, presion, series } = datos, { indicadores } = capas
   const [chorro, diaria, escasa] = ['agua_chorro', 'agua_diaria', 'agua_escasa'].map((i) => capas.de(i)) as [Map<string, number>, Map<string, number>, Map<string, number>]
   const temas = categorias.map((k) => { const x = casos.filter((p) => p.categoria === k.codigo); return { nombre: k.nombre, n: x.length, zonas: new Set(x.map((p) => p.territorio)).size, departamentos: new Set(x.map((p) => ruta(p.territorio)[1]!.codigo)).size } })
     .filter((x) => x.n).sort((a, b) => b.n - a.n)
@@ -66,8 +70,10 @@ export default function Analisis() {
     <div className="mx-auto max-w-5xl px-4 py-8 [&_h2]:mt-12 [&_h2]:border-b-2 [&_h2]:border-tinta [&_h2]:pb-2 [&_td]:py-2 [&_td]:pr-3 [&_th]:py-2 [&_th]:pr-3 [&_tr]:border-b [&_tr]:border-linea [&_tr]:align-top">
       <h1>Análisis</h1>
       <p className="texto mt-2 text-suave">Se calcula al abrir esta página con los datos vigentes. Si se agrega una noticia o se corrige un dato, cambia solo. Cada cuadro se puede descargar.</p>
+      <nav aria-label="Partes de esta página" className="mt-4 flex flex-wrap gap-x-5 gap-y-1 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">{series && <a href="#series">Series de tiempo</a>}{indicadores.length > 0 && <><a href="#comparar">Comparar territorios</a><a href="#cruzar">Cruzar dos datos</a><a href="#archivos">Llevar los datos</a></>}</nav>
       <div className="mt-4"><Compartir que="esta página" texto={`Internet, agua, escuelas, pobreza y producción, por territorio, en el ${SITIO.nombre}.`} camino="/analisis" /></div>
 
+      {series && <Series series={series} capas={capas} />}
       {indicadores.length > 0 && <><Comparar capas={capas} /><Cruzar capas={capas} /></>}
 
       {internet.length > 0 && capas.de('uso_internet').size > 0 && (
@@ -169,7 +175,7 @@ function Comparar({ capas }: { capas: DatosMapa }) {
   const titulo = `${i.nombre}, por ${NIVELES[nivel].uno}${zona ? `. ${nombreZona(zona)}` : ''}`
   return (
     <section>
-      <h2>Comparar territorios</h2>
+      <h2 id="comparar" className="scroll-mt-4">Comparar territorios</h2>
       <p className="texto mt-3">Elija un dato y vea qué lugares tienen más o menos.</p>
       <div className="mt-4 space-y-4">
         <Opciones nombre="nivel" leyenda="Comparar por" valores={ESCALA} valor={String(nivel)} cambiar={(v) => { setNivel(Number(v) as Nivel); if (v === '1') setZona('') }} />
@@ -209,7 +215,7 @@ function Cruzar({ capas }: { capas: DatosMapa }) {
   const ver = puntos.find((p) => p.t === sobre)
   return (
     <section>
-      <h2>Cruzar dos datos</h2>
+      <h2 id="cruzar" className="scroll-mt-4">Cruzar dos datos</h2>
       <p className="texto mt-3">Cada punto es un {NIVELES[nivel].uno}. Si los puntos suben o bajan juntos, los dos datos se mueven a la par.</p>
       <div className="mt-4 space-y-4">
         <Opciones nombre="cruce" leyenda="Un punto por" valores={ESCALA} valor={String(nivel)} cambiar={(v) => { setNivel(Number(v) as Nivel); setSobre('') }} />
@@ -238,7 +244,7 @@ function ParaLlevar({ capas }: { capas: DatosMapa }) {
   const [nivel, setNivel] = useState<Nivel>(3), accion = useAccion()
   return (
     <section>
-      <h2>Llevar los datos a QGIS o a Excel</h2>
+      <h2 id="archivos" className="scroll-mt-4">Llevar los datos a QGIS o a Excel</h2>
       <p className="texto mt-3">Los archivos traen todas las capas y la cantidad de casos de cada territorio. Arrastre el de QGIS a la ventana del programa y elija «Simbología» para colorear por cualquier columna.</p>
       <div className="mt-4"><Opciones nombre="archivo" leyenda="Una fila por" valores={ESCALA} valor={String(nivel)} cambiar={(v) => setNivel(Number(v) as Nivel)} /></div>
       <div className="mt-4 flex flex-wrap gap-3">
