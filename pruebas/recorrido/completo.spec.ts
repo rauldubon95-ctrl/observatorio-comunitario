@@ -455,6 +455,36 @@ test('la plataforma agrega una noticia y corrige un dato, y el mapa cambia', asy
   expect(mapa.features.find((f: any) => f.properties.distrito === 'Apastepeque').properties).toMatchObject({ poblacion: 7000, densidad: 700, casos_prensa: 1, departamento: 'San Vicente' })
 })
 
+test('las series comparan un lugar con 2007 y se descargan', async ({ browser }) => {
+  const visita = await abrir(browser)
+  await visita.goto('/analisis')
+  const series = visita.getByRole('region', { name: 'Series de tiempo: cómo ha cambiado cada lugar' })
+  await expect(series.getByLabel('Municipio', { exact: true }).first()).toBeDisabled()
+  await series.getByLabel('Departamento', { exact: true }).first().selectOption({ label: 'San Salvador' })
+  await series.getByLabel('Distrito', { exact: true }).first().selectOption({ label: 'Aguilares' })
+  await expect(visita).toHaveURL(/lugar=SV-SS-NORTE-AGUILARES/)
+  await expect(series.getByLabel('Municipio', { exact: true }).first()).toHaveValue('SV-SS-NORTE')
+  await expect(series.getByText('En 2007, Aguilares era un municipio.')).toBeVisible()
+  await series.getByText('Ver todos los números en una tabla').click()
+  // 21,267 habitantes es lo que publicó el censo de 2007. El de 2024 sale de la base de esta prueba.
+  await expect(series.getByRole('row', { name: /^Población 21,267/ })).toBeVisible()
+  await series.getByText(/^Cómo se comparó/).click()
+  await sinBarreras(visita)
+  // El enlace compartido abre el mismo lugar.
+  await visita.reload()
+  await expect(series.getByRole('heading', { name: 'Aguilares, San Salvador Norte' })).toBeVisible()
+  for (const [formato, firma] of [['PDF', '%PDF'], ['PNG', '\x89PNG'], ['JPG', '\xff\xd8\xff']] as const) {
+    const espera = visita.waitForEvent('download')
+    await series.getByRole('group', { name: 'Descargar el informe de Aguilares' }).getByRole('button', { name: formato }).click()
+    const d = await espera
+    expect(d.suggestedFilename()).toBe(`series-aguilares.${formato.toLowerCase()}`)
+    expect(readFileSync(await d.path(), 'latin1').startsWith(firma)).toBe(true)
+  }
+  const tabla = visita.waitForEvent('download')
+  await series.getByRole('button', { name: 'Descargar las series (CSV)' }).click()
+  expect(readFileSync(await (await tabla).path(), 'utf8')).toContain('"SV-SS-NORTE-AGUILARES","distrito","San Salvador","San Salvador Norte","Aguilares","poblacion","Población","personas","2007","21267"')
+})
+
 test('el mapa cambia de nivel, muestra escuelas y se descarga', async ({ browser }) => {
   const visita = await abrir(browser)
   await visita.goto('/')
@@ -750,10 +780,11 @@ test('cada persona del equipo cambia su contraseña desde el panel', async () =>
 
 test('páginas públicas accesibles, solicitud y cabeceras', async ({ page }) => {
   vigilar(page, problemas)
-  for (const r of ['/acerca', '/colaborar', '/analisis', '/texto/internet', '/historia', '/ambiente', '/transporte', '/texto', '/texto/datos', '/texto/ambiente', '/texto/transporte', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
+  for (const r of ['/acerca', '/colaborar', '/analisis', '/texto/internet', '/historia', '/ambiente', '/transporte', '/texto', '/texto/datos', '/texto/ambiente', '/texto/transporte', '/texto/series', '/texto/SV-SV', '/privacidad', '/organizaciones', '/no-existe']) { await page.goto(r); await page.getByRole('heading', { level: 1 }).waitFor(); await sinBarreras(page) }
   // Al pegar un enlace en una red social se ve de qué trata cada página, con una imagen que existe.
   const cabeza = async (camino: string) => (await page.request.get(camino)).text()
   expect(await cabeza('/analisis')).toMatch(/og:title" content="Análisis por distrito/)
+  expect(await cabeza('/analisis?lugar=SV-SS-NORTE')).toMatch(/og:title" content="San Salvador Norte: cómo ha cambiado desde 2007"/)
   const rara = await cabeza('/?a="><script>alert(1)</script>')
   expect(rara).toContain('og:title" content="Observatorio Comunitario de El Salvador"')
   expect(rara).not.toContain('alert(1)')

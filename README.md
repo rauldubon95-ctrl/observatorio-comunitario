@@ -130,7 +130,7 @@ Las pruebas de la base borran las capas y las publicaciones locales. Vuelva a ca
 ## Datos de terceros
 
 - Límites: capa de distritos del VII Censo de Población 2024, simplificada con `scripts/territorio/limites.py`.
-- Censo 2024 y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas.
+- Censos de 2007 y 2024, estadísticas vitales, encuesta de hogares y Censo Agropecuario 2025: Banco Central de Reserva de El Salvador y la antigua Dirección General de Estadística y Censos. Transporte colectivo: Viceministerio de Transporte. Red vial: Ministerio de Obras Públicas.
 - Centros escolares, establecimientos de salud, sistemas de agua, emergencias, riesgo y áreas protegidas: Protección Civil, Ministerio de Educación, Ministerio de Salud, Autoridad Salvadoreña del Agua y Ministerio de Medio Ambiente.
 - Calles, casas, ríos y nombres de lugares: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL 1.0.
 - Imagen de satélite: contiene datos Copernicus Sentinel-2 modificados. Relieve, suelo y árboles perdidos: Copernicus, ESA WorldCover y Hansen/UMD.

@@ -36,6 +36,7 @@ flowchart TB
 | `servidor/visitas.ts` | Cuenta visitas y descargas sin saber de quién son |
 | `servidor/cabeceras.ts` | Lo que se le permite cargar al navegador |
 | `base/migraciones` | La base completa: cuentas, estructura, reglas, funciones, territorio y puerta |
+| `datos/series` | Censos de 2007 y 2024, registros de cada año y `catalogo.json`, que dice cómo se calcula y se compara cada serie. `npm run series` los une en `public/geo/series.json` |
 | `datos/capas`, `datos/cuerpos-agua.csv` | Estadística pública por territorio, que se carga con `npm run capas`. `periodos.json` dice el año de cada una |
 | `datos/territorio` | Lista de departamentos, municipios y distritos, y sus límites |
 | `public/teselas`, `public/geo` | Imágenes, trazos y contornos de los mapas |
@@ -119,6 +120,24 @@ Los datos del censo y del agro salen de los Excel del Banco Central de Reserva c
 Los demás datos del censo (edades, hacinamiento, leña, internet, remesas, escuela y otros) salen de las bases de datos completas con `scripts/capas/microdatos.py`. Esas bases tienen una fila por persona y **nunca se copian aquí**: solo entran totales y porcentajes por distrito. El programa vuelve a calcular las columnas de los tabulados para comprobar que coinciden.
 
 Las capas de otras instituciones se descargan con `scripts/capas/servicios.py`. También compara cada centro escolar con OpenStreetMap (mismo nombre a menos de un kilómetro) y escribe la lista por departamento en `public/geo/escuelas`.
+
+### Series de tiempo
+
+Cada municipio de 2007 es un distrito de hoy, así que todo se guarda por distrito, como conteo, y se suma hacia arriba. `scripts/series/construir.mjs` hace las cuentas y escribe `public/geo/series.json` (unos 200 KB, 70 al viajar). No lo edite a mano: una prueba lo compara con los datos.
+
+| Programa de `scripts/series` | Lee |
+| --- | --- |
+| `censo_2007.py` | Los cuadros por municipio del censo de 2007 y la población de los censos anteriores, por departamento |
+| `censo_2024.py` | Los tabulados de 2024 que no estaban en las capas |
+| `vitales.py` | Nacimientos y defunciones por municipio, de 2000 a 2016 |
+| `encuesta.py` | La encuesta de hogares, de 2000 a 2025, por departamento |
+| `anuales.py` | Árboles perdidos y fallecidos viales de cada año |
+
+Los de los censos y los registros vitales se detienen si los distritos no suman lo mismo que el departamento y el país. Así aparecieron errores de las hojas oficiales: filas cambiadas de municipio, columnas corridas y un año repetido. Se corrigieron con otra publicación oficial y cada corrección está anotada en su programa.
+
+`dudosos` son los distritos donde la población cambió 15% o más y el peso de los nacimientos y las defunciones en ella, comparado con el del país, pasó a ser 1.5 veces el de antes o más, o 0.67 o menos.
+
+En pantalla, `src/lib/series.ts` calcula y redacta, `src/lib/graficas.ts` dibuja (el mismo dibujo va en la página y en el PDF) y `src/lib/informeSeries.ts` arma el informe.
 
 El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada territorio y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
 

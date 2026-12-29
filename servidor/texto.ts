@@ -6,6 +6,7 @@ import { ESTADOS, TIPOS } from '../src/lib/fondos.ts'
 import { donde, fechaHecho, loQueDice, ocurrioEn, RESPALDO, victimas } from '../src/lib/historia.ts'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../src/lib/territorio.ts'
 import { leerHechos, leerInternet, leerTransporte } from '../src/lib/resumen.ts'
+import { armarSeries, avisos, cambioCensal, equivalencia, leerSeries, textoCambio, valorDe, type ArchivoSeries, type DatosSeries } from '../src/lib/series.ts'
 import { HOGARES, type Ambiental, type CasoPrensa, type Categoria, type Estudio, type FuenteHistorica, type Hecho, type Indicador, type Publicacion } from '../src/lib/tipos.ts'
 import { PAIS, SITIO } from '../src/sitio.ts'
 import { CABECERAS_PAGINA } from './cabeceras.ts'
@@ -25,7 +26,7 @@ const NIVEL = ['País', 'Departamento', 'Municipio', 'Distrito']
 function pagina(origen: string, camino: string, titulo: string, resumen: string, cuerpo: string): string {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${e(titulo)} | ${e(SITIO.nombre)}</title>
 <meta name="description" content="${e(resumen)}"><link rel="canonical" href="${e(origen + camino)}"><link rel="stylesheet" href="/texto.css"><link rel="icon" href="/icono.svg" type="image/svg+xml"></head><body>
-<header><p><a href="/texto">${e(SITIO.nombre)}</a>. Versión en texto. <a href="/">Ir al mapa</a></p><nav aria-label="Principal"><a href="/texto/datos">Datos y fuentes</a> <a href="/texto/casos">Casos</a> <a href="/texto/ambiente">Ambiente</a> <a href="/texto/internet">Internet</a> <a href="/texto/transporte">Transporte</a> <a href="/texto/historia">Historia</a></nav></header>
+<header><p><a href="/texto">${e(SITIO.nombre)}</a>. Versión en texto. <a href="/">Ir al mapa</a></p><nav aria-label="Principal"><a href="/texto/datos">Datos y fuentes</a> <a href="/texto/casos">Casos</a> <a href="/texto/ambiente">Ambiente</a> <a href="/texto/internet">Internet</a> <a href="/texto/transporte">Transporte</a> <a href="/texto/series">Series de tiempo</a> <a href="/texto/historia">Historia</a></nav></header>
 <main><h1>${e(titulo)}</h1><p>${e(resumen)}</p>${cuerpo}</main>
 <footer><p>Al citar, nombre la fuente de cada dato y al ${e(SITIO.nombre)}, de ${e(SITIO.dirige.nombre)}, con la dirección de esta página. Programa libre, AGPL-3.0: ${enlace(SITIO.codigo, 'ver el código')}.</p></footer></body></html>`
 }
@@ -43,13 +44,22 @@ function cuadro(datos: DatosMapa, nivel: 1 | 2 | 3, codigos: string[]): string {
   const columnas = codigos.flatMap((c) => datos.indicadores.filter((i) => i.codigo === c))
   return tabla([NIVEL[nivel]!, ...columnas.map((i) => `${i.nombre} (${i.periodo})`)], TERRITORIOS.filter((t) => t.nivel === nivel).map((t) => [enlace(`/texto/${t.codigo}`, nivel === 1 ? t.nombre : nombreZona(t.codigo)), ...columnas.map((i) => { const v = datos.en(i.codigo, t.codigo); return v === undefined ? 'Sin dato' : e(v.toLocaleString(PAIS.idioma, { maximumFractionDigits: i.decimales })) })]))
 }
+/** Los dos censos de un lugar, uno al lado del otro. */
+const censos = (d: DatosSeries, t: string) => tabla(['Tema', 'Dato', 'Unidad', '2007', '2024', 'Cambio'], d.series.filter((s) => s.censal).flatMap((s) => { const c = cambioCensal(d, s.codigo, t); return c ? [[e(s.tema), e(s.nombre + (s.comparable ? '' : ' (la pregunta cambió)')), e(s.unidad), e(valorDe(c.desde.valor, s)), e(valorDe(c.hasta.valor, s)), e(textoCambio(c, s))]] : [] }))
+/** Un renglón por año. Lo que solo existe por departamento no aparece en sus municipios ni distritos. */
+function anuales(d: DatosSeries, t: string): string {
+  const suyas = d.series.filter((s) => !s.censal && d.de(s.codigo, t).length), anios = [...new Set(suyas.flatMap((s) => s.periodos))].sort((a, b) => a - b)
+  return tabla(['Año', ...suyas.map((s) => `${s.nombre} (${s.unidad})`)], anios.map((a) => [String(a), ...suyas.map((s) => { const v = d.de(s.codigo, t)[s.periodos.indexOf(a)]; return v === null || v === undefined ? 'Sin dato' : e(valorDe(v, s)) })]))
+}
+const EN_SERIES = ['poblacion', 'mayores', 'personas_hogar', 'agua_chorro', 'sin_sanitario', 'internet', 'analfabetismo_10']
+const cuadroSeries = (d: DatosSeries, nivel: 1 | 2 | 3) => tabla([NIVEL[nivel]!, ...EN_SERIES.map((c) => { const s = d.serie(c); return `${s.nombre} (${s.unidad}), 2007 y 2024` })], TERRITORIOS.filter((t) => t.nivel === nivel).map((t) => [enlace(`/texto/${t.codigo}`, nivel === 1 ? t.nombre : nombreZona(t.codigo)), ...EN_SERIES.map((k) => { const s = d.serie(k), c = cambioCensal(d, k, t.codigo); return c ? e(`${valorDe(c.desde.valor, s)} y ${valorDe(c.hasta.valor, s)}`) : 'Sin dato' })]))
 /** Devuelve la página pedida o null si no existe. */
 export async function escribir(origen: string, camino: string, leer: Lector): Promise<string | null> {
   if (camino === '/texto') {
     const [mapa, casos, historia, ambientales] = await Promise.all([leer<Mapa>('datos_mapa'), leer<CasoPrensa[]>('casos_prensa'), leer<{ hechos: Hecho[] }>('historia'), leer<Ambiental[]>('ambiente')])
     return pagina(origen, camino, `Datos y problemas comunitarios de ${PAIS.nombre}`, 'Registro de problemas comunitarios, datos oficiales e historia por distrito, municipio y departamento.',
       `<p>Hay ${mapa.indicadores.length} datos por territorio, ${casos.length} casos tomados de la prensa, ${ambientales.length} casos ambientales y ${historia.hechos.length} hechos del conflicto armado. No se publica quién reporta ni el lugar exacto de los reportes.</p>
-<h2>Páginas</h2>${lista([`${enlace('/texto/datos', 'Datos y fuentes')}: qué mide cada dato, de qué año es y de dónde sale.`, `${enlace('/texto/casos', 'Casos')}: problemas comunitarios publicados, con su fuente.`, `${enlace('/texto/ambiente', 'Ambiente')}: casos ambientales registrados, con su fuente y los estudios que los tratan.`, `${enlace('/texto/internet', 'Internet')}: qué tan parejo es el acceso, por departamento y distrito.`, `${enlace('/texto/transporte', 'Transporte')}: rutas, flota de autobuses y siniestros viales.`, `${enlace('/texto/historia', 'Historia')}: masacres del conflicto armado, con lo que dice cada fuente.`])}
+<h2>Páginas</h2>${lista([`${enlace('/texto/datos', 'Datos y fuentes')}: qué mide cada dato, de qué año es y de dónde sale.`, `${enlace('/texto/casos', 'Casos')}: problemas comunitarios publicados, con su fuente.`, `${enlace('/texto/ambiente', 'Ambiente')}: casos ambientales registrados, con su fuente y los estudios que los tratan.`, `${enlace('/texto/internet', 'Internet')}: qué tan parejo es el acceso, por departamento y distrito.`, `${enlace('/texto/transporte', 'Transporte')}: rutas, flota de autobuses y siniestros viales.`, `${enlace('/texto/series', 'Series de tiempo')}: qué cambió entre los censos de 2007 y 2024, y lo que se mide cada año.`, `${enlace('/texto/historia', 'Historia')}: masacres del conflicto armado, con lo que dice cada fuente.`])}
 <h2>Territorios</h2>${hijos(PAIS.codigo).map((d) => `<h3>${enlace(`/texto/${d.codigo}`, d.nombre)}</h3>${lista(hijos(d.codigo).map((m) => `${enlace(`/texto/${m.codigo}`, m.nombre)}: ${hijos(m.codigo).map((x) => enlace(`/texto/${x.codigo}`, x.nombre)).join(', ')}.`))}`).join('')}`)
   }
   if (camino === '/texto/datos') {
@@ -79,6 +89,15 @@ export async function escribir(origen: string, camino: string, leer: Lector): Pr
       `${lista(leerTransporte(datos, '').map(e))}<p>La flota solo se publica por departamento (2020) y, por distrito, en 14 del área metropolitana de San Salvador (2019). Donde falta dice «sin dato»: no se estima.</p>
 <h2>Por departamento</h2>${cuadro(datos, 1, ['flota_autobuses', 'flota_microbuses', 'flota', 'flota_tasa', 'rutas_bus', 'viales_fallecidos'])}<h2>Por municipio</h2>${cuadro(datos, 2, ['rutas_autobus', 'rutas_microbus', 'rutas_bus', 'viales_fallecidos'])}<h2>Por distrito</h2>${cuadro(datos, 3, ['rutas_autobus', 'rutas_microbus', 'rutas_bus', 'flota_local', 'viales_fallecidos'])}`)
   }
+  if (camino === '/texto/series') {
+    const [archivo, indicadores, todo] = await Promise.all([leer<ArchivoSeries>('series'), leer<Indicador[]>('indicadores'), leer<Mapa>('datos_mapa')]), d = armarSeries(archivo, armarDatos(indicadores, todo)), pais = PAIS.codigo
+    return pagina(origen, camino, 'Series de tiempo', `Qué cambió en ${PAIS.nombre} entre los censos de 2007 y 2024, por departamento, municipio y distrito, y lo que se mide cada año.`,
+      `<p>${e(equivalencia(pais))} Para saber cuánto había en 2007 en los municipios de hoy se sumaron los conteos de sus distritos: nunca se promediaron porcentajes.</p><h2>Todo el país</h2>${lista(leerSeries(d, pais).map(e))}${censos(d, pais)}<h2>Año por año, todo el país</h2>${anuales(d, pais)}
+<h2>Por departamento</h2>${cuadroSeries(d, 1)}<h2>Por municipio</h2>${cuadroSeries(d, 2)}<h2>Por distrito</h2>${cuadroSeries(d, 3)}<p>Cada lugar tiene en su página todos sus datos de los dos censos y lo que se mide cada año.</p>
+<h2>Distritos donde la población hay que tomarla con cuidado</h2><p>Los nacimientos y las defunciones registrados no siguen el cambio de población. Puede ser que los dos censos no hayan contado igual a las comunidades que están cerca del límite.</p>${lista(d.dudosos.map((t) => enlace(`/texto/${t}`, nombreZona(t))))}
+<h2>Notas de cada dato</h2>${lista([...d.series.filter((s) => s.nota).map((s) => `<strong>${e(s.nombre)}</strong>. ${e(s.nota)}`), `<strong>Agua, saneamiento, electricidad, leña y alquiler</strong>. ${e(avisos(d.series.find((s) => s.base)!).at(-1))}`])}
+<h2>Lo que no se puede comparar</h2>${lista(d.no_comparables.map((n) => `<strong>${e(n.dato)}</strong>. ${e(n.razon)}`))}<h2>Fuentes</h2>${lista(Object.values(d.fuentes).map((f) => `${enlace(f.enlace, f.nombre)}, ${e(f.institucion)}.`))}`)
+  }
   if (camino === '/texto/historia') {
     const { hechos, fuentes } = await leer<{ hechos: Hecho[]; fuentes: FuenteHistorica[] }>('historia')
     return pagina(origen, camino, 'Masacres del conflicto armado', 'Hechos de 1974 a 1991 que las fuentes registran como masacres o ejecuciones de varias personas, con lo que dice cada una.',
@@ -86,8 +105,11 @@ export async function escribir(origen: string, camino: string, leer: Lector): Pr
   }
   const t = territorio(camino.slice('/texto/'.length))
   if (!t || t.nivel < 1) return null
-  const [mapa, indicadores, casos, reportes, categorias, { hechos, fuentes }, todosAmbientales, estudios] = await Promise.all([
-    leer<Mapa>('datos_mapa'), leer<Indicador[]>('indicadores'), leer<CasoPrensa[]>('casos_prensa'), leer<Publicacion[]>('mapa_publico'), leer<Categoria[]>('categorias'), leer<{ hechos: Hecho[]; fuentes: FuenteHistorica[] }>('historia'), leer<Ambiental[]>('ambiente'), leer<Estudio[]>('estudios')])
+  const [mapa, indicadores, casos, reportes, categorias, { hechos, fuentes }, todosAmbientales, estudios, archivo] = await Promise.all([
+    leer<Mapa>('datos_mapa'), leer<Indicador[]>('indicadores'), leer<CasoPrensa[]>('casos_prensa'), leer<Publicacion[]>('mapa_publico'), leer<Categoria[]>('categorias'), leer<{ hechos: Hecho[]; fuentes: FuenteHistorica[] }>('historia'), leer<Ambiental[]>('ambiente'), leer<Estudio[]>('estudios'),
+    // Si el archivo de las series no responde, la página sale sin ellas.
+    leer<ArchivoSeries>('series').catch(() => undefined)])
+  const series = archivo && armarSeries(archivo, armarDatos(indicadores, mapa))
   const ambientales = todosAmbientales.filter(enZona(t.codigo))
   const temas = temasDe(categorias), aqui = enZona(t.codigo), propios = [...casos.filter(aqui).map((c) => caso(c, temas)), ...reportes.filter(aqui).map((p) => reporte(p, temas))], ocurridos = hechos.filter((h) => ocurrioEn(h, t.codigo))
   const valores = mapa.valores[t.codigo] ?? [], columna = new Map(mapa.indicadores.map((c, n) => [c, n]))
@@ -95,6 +117,7 @@ export async function escribir(origen: string, camino: string, leer: Lector): Pr
   return pagina(origen, camino, t.nombre, `${NIVEL[t.nivel]} de ${PAIS.nombre}${t.nivel > 1 ? `, en ${ruta(t.codigo).slice(1, -1).reverse().map((x) => x.nombre).join(', ')}` : ''}: datos oficiales, casos e historia.`,
     `${t.nivel > 1 ? `<p>Pertenece a ${enlace(`/texto/${t.padre}`, territorio(t.padre!)!.nombre)}.</p>` : ''}${hijos(t.codigo).length ? `<h2>${t.nivel === 1 ? 'Municipios' : 'Distritos'}</h2>${lista(hijos(t.codigo).map((h) => enlace(`/texto/${h.codigo}`, h.nombre)))}` : ''}
 <h2>Datos</h2>${tabla(['Tema', 'Dato', 'Valor', 'Año', 'Fuente'], filas)}<p>${enlace('/texto/datos', 'Qué mide cada dato y sus límites')}.</p>
+${series ? `<h2>Cómo ha cambiado</h2><p>${e(equivalencia(t.codigo))}</p>${lista(leerSeries(series, t.codigo).map(e))}<h3>Censos de 2007 y 2024</h3>${censos(series, t.codigo)}<h3>Año por año</h3>${anuales(series, t.codigo)}<p>${enlace('/texto/series', 'Cómo se comparó, qué no se puede comparar y de dónde sale cada serie')}.</p>` : ''}
 <h2>Casos: ${propios.length}</h2>${lista(propios)}<h2>Casos ambientales: ${ambientales.length}</h2>${lista(ambientales.map((c) => ambiental(c, estudios)))}<h2>Hechos del conflicto armado: ${ocurridos.length}</h2>${lista(ocurridos.map((h) => hecho(h, fuentes)))}`)
 }
 
@@ -112,6 +135,7 @@ Los programas de IA pueden leer y citar este contenido. Al citar, nombre la fuen
 - [Casos ambientales registrados, con su fuente y los estudios que los tratan](${origen}/texto/ambiente)
 - [Acceso a internet por departamento y distrito](${origen}/texto/internet)
 - [Transporte: rutas, flota y siniestros viales](${origen}/texto/transporte)
+- [Series de tiempo: censos de 2007 y 2024, nacimientos, defunciones, pobreza y árboles perdidos](${origen}/texto/series)
 - [Masacres del conflicto armado, con lo que dice cada fuente](${origen}/texto/historia)
 
 ## Datos de un lugar
@@ -123,11 +147,12 @@ ${PAIS.ejemplos.map((c) => `- [${NIVEL[territorio(c)!.nivel]} ${territorio(c)!.n
 ## Cómo leerlo
 
 - «Sin dato» no significa cero.
+- Los 262 municipios de 2007 son los distritos de hoy. Los 44 municipios actuales existen desde el 1 de mayo de 2024.
 - Los casos de prensa no son una muestra del país.
 - Los casos ambientales son denuncias y registros publicados: muestran dónde se ha denunciado, no dónde hay más daño.
 - En Historia, las cifras de víctimas son las que da cada fuente. No las sume.
 `
-export const mapaDelSitio = (origen: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/analisis', '/ambiente', '/transporte', '/historia', '/colaborar', '/acerca', '/privacidad', '/texto', '/texto/datos', '/texto/casos', '/texto/ambiente', '/texto/internet', '/texto/transporte', '/texto/historia', ...TERRITORIOS.filter((t) => t.nivel > 0).map((t) => `/texto/${t.codigo}`)].map((c) => `<url><loc>${e(origen + c)}</loc></url>`).join('')}</urlset>\n`
+export const mapaDelSitio = (origen: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/analisis', '/ambiente', '/transporte', '/historia', '/colaborar', '/acerca', '/privacidad', '/texto', '/texto/datos', '/texto/casos', '/texto/ambiente', '/texto/internet', '/texto/transporte', '/texto/series', '/texto/historia', ...TERRITORIOS.filter((t) => t.nivel > 0).map((t) => `/texto/${t.codigo}`)].map((c) => `<url><loc>${e(origen + c)}</loc></url>`).join('')}</urlset>\n`
 
 /** Qué página en texto dice lo mismo que una del sitio. */
 export const equivalente = (camino: string) => (camino === '/' || camino === '/acerca' ? '/texto' : camino === '/analisis' ? '/texto/datos' : camino === '/historia' || camino === '/ambiente' || camino === '/transporte' ? `/texto${camino}` : camino.startsWith('/publicacion/') ? '/texto/casos' : null)

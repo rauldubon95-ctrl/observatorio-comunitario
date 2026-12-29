@@ -6,7 +6,7 @@ import { PAIS, SITIO } from '../src/sitio.ts'
 const PORTADAS: Record<string, [titulo: string, resumen: string]> = {
   '/': [`${SITIO.nombre} de ${PAIS.nombre}`, 'Busque su distrito: población, agua, escuelas, internet, ambiente e historia, con datos públicos y su fuente.'],
   '/ambiente': [`Casos ambientales de ${PAIS.nombre}`, 'Ríos, lagos, bosques y comunidades, en el mapa, con lo que dicen las fuentes y los estudios.'],
-  '/analisis': ['Análisis por distrito, municipio y departamento', 'Internet, agua, escuelas, pobreza y producción: compare territorios y descargue los datos.'],
+  '/analisis': ['Análisis por distrito, municipio y departamento', 'Series de tiempo de 2007 a 2024, internet, agua, escuelas y pobreza: compare territorios y descargue los datos.'],
   '/transporte': [`Transporte colectivo en ${PAIS.nombre}`, 'Por dónde pasan los buses y a quiénes les quedan lejos.'],
   '/historia': [`Masacres del conflicto armado en ${PAIS.nombre}`, 'Dónde ocurrieron y qué dice cada fuente.'],
   '/colaborar': [`Cómo colaborar con el ${SITIO.nombre}`, 'Comunidades, instituciones, estudiantes y personas que programan: qué puede aportar cada quien.'],
@@ -21,9 +21,9 @@ export function compartido(url: URL): { titulo: string; resumen: string; camino:
   if (!suya) return { titulo, resumen, camino: '/' }
   const ficha = FICHAS[url.pathname], codigo = ficha && url.searchParams.get(ficha[0])
   if (codigo && /^[a-z0-9][a-z0-9-]{2,79}$/.test(codigo)) return { titulo: ficha[1], resumen, camino: `${url.pathname}?${ficha[0]}=${codigo}` }
-  if (['/', '/ambiente', '/transporte', '/historia'].includes(url.pathname)) for (const clave of ['lugar', 'departamento']) {
+  if (['/', '/ambiente', '/transporte', '/historia', '/analisis'].includes(url.pathname)) for (const clave of ['lugar', 'departamento']) {
     const t = territorio(url.searchParams.get(clave) ?? '')
-    if (t?.nivel) return { titulo: url.pathname === '/' ? `${t.nombre}: datos, casos y mapa del territorio` : `${t.nombre}. ${titulo}`, resumen: url.pathname === '/' ? 'Población, agua, escuelas, internet, ambiente e historia, con datos públicos y su fuente.' : resumen, camino: `${url.pathname}?${clave}=${t.codigo}` }
+    if (t?.nivel) return { titulo: url.pathname === '/' ? `${t.nombre}: datos, casos y mapa del territorio` : url.pathname === '/analisis' ? `${t.nombre}: cómo ha cambiado desde 2007` : `${t.nombre}. ${titulo}`, resumen: url.pathname === '/' ? 'Población, agua, escuelas, internet, ambiente e historia, con datos públicos y su fuente.' : url.pathname === '/analisis' ? 'Población, vivienda, agua, internet, nacimientos y pobreza: series de tiempo con su fuente.' : resumen, camino: `${url.pathname}?${clave}=${t.codigo}` }
   }
   return { titulo, resumen, camino: url.pathname }
 }

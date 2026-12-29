@@ -91,6 +91,7 @@ export function Ficha({ codigo, datos, capa, casos, cerrar, acercar, viendo }: {
       </dl>
       <div className="mt-5"><Descarga tipo="ficha" que={`la ficha de ${t.nombre}`} ayuda="Abre con el mapa del lugar, con el dato o el fondo que usted tenga puesto. El PDF trae además otros cuatro mapas, todos los datos y las escuelas."
         crear={(f) => fichaTerritorio(f, { codigo, datos, casos, escuelas, hechos, ambientales, viendo: viendo() })} /></div>
+      <p className="mt-4"><Link className="inline-flex min-h-11 items-center font-semibold" to={`${enlaceLugar('/analisis', codigo, '')}#series`}>Ver cómo ha cambiado desde 2007</Link></p>
       <div className="mt-4"><Compartir que={`la información de ${t.nombre}`} texto={`${nombreZona(codigo)}: población, agua, escuelas y casos registrados, en el ${SITIO.nombre}.`} camino={enlaceLugar('/', codigo, '')} /></div>
       {edades && (
         <div className="mt-6">
