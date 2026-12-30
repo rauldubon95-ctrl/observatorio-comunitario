@@ -2,6 +2,13 @@
 
 Lo que cambió para quien usa el sitio o el código. El detalle está en la historia de *commits*.
 
+## 2026-12-30
+
+- **2007 y 2024, lado a lado**: en Análisis se elige una categoría (servicios, educación, migración, vivienda, trabajo o población) y salen el cuadro de los dos censos, dos gráficas y las notas al pie. Antes ese cuadro estaba plegado. Cada categoría se descarga sola, en una hoja.
+- Trece datos nuevos para comparar, entre ellos estudios de bachillerato y universidad, personas nacidas en otro distrito o en otro país, jefatura femenina del hogar, población que trabaja y edades. Los de antes no cambiaron.
+- Las edades de la población en los dos censos, y dos mapas con los mismos colores en «Dónde cambió más».
+- El informe en PDF abre con un resumen por categoría y dedica una hoja a cada una.
+
 ## 2026-12-29
 
 - **Series de tiempo** en Análisis: elija un departamento, un municipio o un distrito y vea qué cambió entre los censos de 2007 y 2024. Los 262 municipios de 2007 son los distritos de hoy; para los 44 municipios actuales se suman los que los forman.

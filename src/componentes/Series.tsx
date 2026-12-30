@@ -4,11 +4,13 @@ import { NIVELES, numero, type DatosMapa } from '../lib/capas.ts'
 import { contarDescarga } from '../lib/contar.ts'
 import { aCsv, descargar } from '../lib/csv.ts'
 import { fichaCuadro } from '../lib/fichas.ts'
-import { AHORA, ANTES, columnas, DEPTO_COLOR, lineas, PAIS_COLOR, pesas } from '../lib/graficas.ts'
-import { comparadosDe, filasPesas, informeSeries, lineasDe, vidaDe } from '../lib/informeSeries.ts'
-import { avisos, cambioCensal, cambiosDe, dondeHay, equivalencia, leerSeries, nombreCorto, puntos, textoCambio, valorDe, type DatosSeries } from '../lib/series.ts'
+import { useArchivo } from '../lib/dibujo.ts'
+import { AHORA, ANTES, columnas, lineas } from '../lib/graficas.ts'
+import { EDADES, informeSeries, lineasDe, vidaDe } from '../lib/informeSeries.ts'
+import { avisos, cambioCensal, cambiosDe, categorias, dondeHay, equivalencia, leerSeries, nombreCorto, puntos, textoCambio, valorDe, type ArchivoEdades, type DatosSeries } from '../lib/series.ts'
 import { enlaceLugar, hijos, lugarDelEnlace, nombreZona, ruta, territorio, TERRITORIOS } from '../lib/territorio.ts'
 import type { Nivel } from '../lib/tipos.ts'
+import { Censos, DosMapas } from './Censos.tsx'
 import { Compartir } from './Compartir.tsx'
 import { Grafica, Llave } from './Grafica.tsx'
 import { Aviso, Campo, Descarga, Opciones, Tabla } from './ui.tsx'
@@ -22,12 +24,11 @@ const Figura = ({ titulo, nota, children }: { titulo: string; nota?: ReactNode; 
 
 /** Cómo ha cambiado un lugar: los dos censos y lo que se mide cada año. */
 export function Series({ series: d, capas }: { series: DatosSeries; capas: DatosMapa }) {
-  const [parametros, setParametros] = useSearchParams(), { elegido, departamento } = lugarDelEnlace(parametros), [otro, setOtro] = useState('')
+  const [parametros, setParametros] = useSearchParams(), { elegido, departamento } = lugarDelEnlace(parametros), [otro, setOtro] = useState(''), [tema, setTema] = useState(() => categorias(d)[0]!), edades = useArchivo<ArchivoEdades>(EDADES)
   const t = elegido || departamento || PAIS.codigo, x = territorio(t)!, nivel = x.nivel, camino = ruta(t), [, dep, muni] = camino
   const ir = (codigo: string) => { if (territorio(codigo)?.nivel !== territorio(otro)?.nivel) setOtro(''); setParametros(codigo === PAIS.codigo ? {} : { lugar: codigo }, { replace: true, preventScrollReset: true }) }
-  const segundo = otro === t ? '' : otro, otros = comparadosDe(t, segundo), c = (codigo: string, z = t) => cambioCensal(d, codigo, z), z = dondeHay(d.serie('pobreza'), t)
-  const frases = useMemo(() => leerSeries(d, t), [d, t]), filas = useMemo(() => filasPesas(d, t), [d, t])
-  const censales = d.series.filter((s) => s.censal), temas = [...new Set(censales.map((s) => s.tema))], larga = puntos(d, 'poblacion', t)
+  const segundo = otro === t ? '' : otro, c = (codigo: string, z = t) => cambioCensal(d, codigo, z), z = dondeHay(d.serie('pobreza'), t)
+  const frases = useMemo(() => leerSeries(d, t), [d, t]), larga = puntos(d, 'poblacion', t)
   const vida = vidaDe(d, t), arboles = d.serie('perdida_arboles'), viales = d.serie('fallecidos_viales'), leerDos = (anios: number[], l: typeof vida, unidad = '', decimales = 0) => (i: number) => <><strong>{anios[i]}</strong>. {l.map((s) => `${s.nombre}: ${s.valores[i] === null || s.valores[i] === undefined ? 'sin dato' : `${unidad === '$' ? '$' : ''}${numero(s.valores[i], decimales)}${unidad === '%' ? '%' : ''}`}`).join('; ')}.</>
   const camino2 = `${enlaceLugar('/analisis', nivel ? t : '', '')}#series`
 
@@ -48,26 +49,15 @@ export function Series({ series: d, capas }: { series: DatosSeries; capas: Datos
         {(['poblacion', 'hogares', 'personas_hogar', 'mayores'] as const).map((k) => { const s = d.serie(k), v = c(k); return v && <div key={k}><dt className="text-sm text-suave">{s.nombre}</dt><dd><span className="block text-3xl font-bold tracking-tight">{valorDe(v.hasta.valor, s)}</span><span className="text-sm text-suave">{valorDe(v.desde.valor, s)} en {v.desde.anio}. Cambio: {textoCambio(v, s)}</span></dd></div> })}
       </dl>
       <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-        <div className="max-w-md"><Descarga tipo="informe" que={`el informe de ${nivel ? x.nombre : 'todo el país'}`} crear={(f) => informeSeries(f, d, capas, t, segundo)} ayuda="El PDF trae todas las series, las gráficas, los valores de cada año y cómo se comparó. La imagen es un resumen." /></div>
+        <div className="max-w-md"><Descarga tipo="informe" que={`el informe de ${nivel ? x.nombre : 'todo el país'}`} crear={(f) => informeSeries(f, d, capas, t, segundo, edades)} ayuda="El PDF trae la comparación de 2007 y 2024 por categoría, las series de cada año, las gráficas y cómo se comparó. La imagen es un resumen." /></div>
         <Compartir que="estas series" texto={`Cómo ha cambiado ${nivel ? nombreZona(t) : PAIS.nombre} entre los censos de 2007 y 2024, en el ${SITIO.nombre}.`} camino={camino2} />
       </div>
 
-      <h3 className="mt-10">Qué cambió</h3>
+      <Censos d={d} t={t} otro={segundo} tema={tema} cambiar={setTema} />
+
+      <h3 className="mt-12">Qué cambió, en frases</h3>
       <ul className="texto mt-3 list-disc space-y-2.5 pl-5">{frases.map((f) => <li key={f}>{f}</li>)}</ul>
       <p className="mt-3 text-sm text-suave">Estas frases salen de reglas fijas aplicadas a los datos: dicen qué cambió, no por qué.</p>
-
-      <h3 className="mt-10">Los dos censos, de un vistazo</h3>
-      <Llave partes={[{ color: DEPTO_COLOR, texto: '2007', forma: 'hueco' }, { color: AHORA, texto: '2024' }, ...(nivel ? [{ color: PAIS_COLOR, texto: 'El país en 2024', forma: 'triangulo' as const }] : [])]} />
-      <Grafica describe={`Valores de 2007 y 2024 de ${filas.length} datos en ${nombreZona(t)}. Los mismos números están en la tabla de abajo.`} dibujar={(ancho) => pesas(filas, { ancho, tam: TAM })} />
-      <p className="text-sm text-suave">De cada 100 personas, hogares o viviendas, según el dato.</p>
-      <Plegado titulo="Ver todos los números en una tabla">
-        <Tabla nombre={`Censos de 2007 y 2024. ${nombreZona(t)}`}>
-          <thead><tr><th>Dato</th><th>2007</th><th>2024</th><th>Cambio aquí</th>{otros.map((o) => <th key={o}>Cambio en {nombreCorto(o)}</th>)}</tr></thead>
-          {temas.map((tema) => <tbody key={tema}><tr><th scope="rowgroup" colSpan={4 + otros.length} className="pt-5 text-anil-4">{tema}</th></tr>
-            {censales.filter((s) => s.tema === tema).map((s) => { const v = c(s.codigo); return v && <tr key={s.codigo}><th scope="row" className="font-normal">{s.nombre}{!s.comparable && ' *'}{s.forma !== 'conteo' && <span className="block text-sm text-suave">{s.unidad}</span>}</th><td>{valorDe(v.desde.valor, s)}</td><td>{valorDe(v.hasta.valor, s)}</td><td className="font-semibold">{textoCambio(v, s)}</td>{otros.map((o) => <td key={o}>{textoCambio(c(s.codigo, o), s)}</td>)}</tr> })}</tbody>)}
-        </Tabla>
-        <p className="mt-2 text-sm text-suave">En los porcentajes, el cambio va en puntos: de 10% a 15% son 5 puntos. * La pregunta cambió entre los dos censos: lea la nota en «Cómo se comparó».</p>
-      </Plegado>
 
       <h3 className="mt-10">Año por año</h3>
       <p className="mt-2 text-suave">Toque o señale un año en cualquier gráfica para leer su valor.</p>
@@ -99,7 +89,7 @@ export function Series({ series: d, capas }: { series: DatosSeries; capas: Datos
       </div>
       <p className="mt-3 text-sm text-suave">Donde la línea se corta no hay dato: en 2020 y 2024 solo se publicó el total del país. Es una encuesta y tiene margen de error: una diferencia de pocos puntos entre dos años seguidos no demuestra un cambio.</p>
 
-      <DondeCambio d={d} zona={dep?.codigo ?? ''} aqui={t} />
+      <DondeCambio key={tema} d={d} primero={d.series.find((s) => s.tema === tema)?.codigo ?? 'agua_chorro'} zona={dep?.codigo ?? ''} aqui={t} elegir={ir} />
 
       <h3 className="mt-10">Llevar las series a Excel, R o Python</h3>
       <p className="texto mt-2">Un solo archivo con todas las series de todos los lugares: una fila por lugar, dato y año, con el código del territorio.</p>
@@ -125,8 +115,8 @@ export function Series({ series: d, capas }: { series: DatosSeries; capas: Datos
 const largas = (d: DatosSeries) => TERRITORIOS.flatMap((x) => { const [, dep, muni, dis] = ruta(x.codigo); return d.series.flatMap((s) => puntos(d, s.codigo, x.codigo).map((p) => ({ codigo: x.codigo, nivel: x.nivel ? NIVELES[x.nivel as Nivel].uno : 'país', departamento: dep?.nombre ?? '', municipio: muni?.nombre ?? '', distrito: dis?.nombre ?? '', serie: s.codigo, dato: s.nombre, unidad: s.unidad, periodo: p.anio, valor: p.valor }))) })
 
 /** Los territorios de un nivel, ordenados por cuánto cambiaron entre los dos censos. */
-function DondeCambio({ d, zona, aqui }: { d: DatosSeries; zona: string; aqui: string }) {
-  const [codigo, setCodigo] = useState('agua_chorro'), [nivel, setNivel] = useState<Nivel>(3), [solo, setSolo] = useState(true), [todos, setTodos] = useState(false)
+function DondeCambio({ d, primero, zona, aqui, elegir }: { d: DatosSeries; primero: string; zona: string; aqui: string; elegir: (codigo: string) => void }) {
+  const censales = d.series.filter((q) => q.censal && !q.solo_niveles), [codigo, setCodigo] = useState(primero), [nivel, setNivel] = useState<Nivel>(3), [solo, setSolo] = useState(true), [todos, setTodos] = useState(false)
   const s = d.serie(codigo), dentro = solo && nivel > 1 ? zona : '', { filas, frase } = useMemo(() => cambiosDe(d, codigo, nivel, dentro), [d, codigo, nivel, dentro]), corta = !todos && filas.length > 12
   const nombre = (c: string) => (dentro ? territorio(c)!.nombre : conDepartamento(c))
   const vistas = corta ? [...filas.slice(0, 6), ...filas.slice(-6)] : filas, titulo = `${s.nombre}: cambio de 2007 a 2024, por ${NIVELES[nivel].uno}${dentro ? `. ${nombreZona(dentro)}` : ''}`
@@ -136,12 +126,13 @@ function DondeCambio({ d, zona, aqui }: { d: DatosSeries; zona: string; aqui: st
       <div className="mt-4 space-y-4">
         <Opciones nombre="serie-nivel" leyenda="Ver por" valores={{ 3: 'Distrito', 2: 'Municipio', 1: 'Departamento' }} valor={String(nivel)} cambiar={(v) => setNivel(Number(v) as Nivel)} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Campo etiqueta="Dato de los dos censos">{(p) => <select {...p} value={codigo} onChange={(e) => setCodigo(e.target.value)}>{[...new Set(d.series.filter((q) => q.censal).map((q) => q.tema))].map((tema) => <optgroup key={tema} label={tema}>{d.series.filter((q) => q.censal && q.tema === tema).map((q) => <option key={q.codigo} value={q.codigo}>{q.nombre}</option>)}</optgroup>)}</select>}</Campo>
+          <Campo etiqueta="Dato de los dos censos">{(p) => <select {...p} value={codigo} onChange={(e) => setCodigo(e.target.value)}>{categorias(d).map((tema) => <optgroup key={tema} label={tema}>{censales.filter((q) => q.tema === tema).map((q) => <option key={q.codigo} value={q.codigo}>{q.nombre}</option>)}</optgroup>)}</select>}</Campo>
           {zona && nivel > 1 && <Campo etiqueta="Dentro de">{(p) => <select {...p} value={solo ? 'zona' : ''} onChange={(e) => setSolo(e.target.value === 'zona')}><option value="zona">{territorio(zona)!.nombre}</option><option value="">Todo {PAIS.nombre}</option></select>}</Campo>}
         </div>
       </div>
       {frase && <p className="texto mt-4" aria-live="polite">{frase}</p>}
       {!s.comparable && <div className="mt-3"><Aviso tipo="cuidado">{s.nota}</Aviso></div>}
+      <DosMapas s={s} filas={filas} nivel={nivel} zona={dentro} aqui={aqui} elegir={elegir} />
       <Tabla nombre={titulo}>
         <thead><tr><th>Puesto</th><th>{NIVELES[nivel].uno[0]!.toUpperCase() + NIVELES[nivel].uno.slice(1)}</th><th>2007</th><th>2024</th><th>Cambio</th></tr></thead>
         <tbody>{vistas.map((f, i) => { const puesto = corta && i > 5 ? filas.length - 11 + i : i + 1; return (

@@ -18,10 +18,11 @@ import { fechaHecho, loQueDice, ocurrioEn, respaldoDe, victimas } from '../../sr
 import { codigos, LienzoPdf } from '../../src/lib/lienzo.ts'
 import { datoPersonal, posibleNombre } from '../../src/lib/privacidad.ts'
 import { encuadrar } from '../../src/lib/mapaficha.ts'
-import { columnas, lineas, marcas, pesas } from '../../src/lib/graficas.ts'
+import { columnas, lineas, marcas, movimientos, pares, piramide } from '../../src/lib/graficas.ts'
 import { desglose, leerHechos, leerInternet } from '../../src/lib/resumen.ts'
-import { armarSeries, cambioAnual, cambioCensal, equivalencia, leerSeries, textoCambio, tramo, type ArchivoSeries } from '../../src/lib/series.ts'
-import { construir } from '../../scripts/series/construir.mjs'
+import { graficasDe } from '../../src/lib/informeSeries.ts'
+import { armarSeries, cambioAnual, cambioCensal, categorias, cuadroCensos, edadesDe, equivalencia, juicio, leerCategoria, leerSeries, textoCambio, tramo, type ArchivoEdades, type ArchivoSeries } from '../../src/lib/series.ts'
+import { construir, edades } from '../../scripts/series/construir.mjs'
 import { hijos, nombreZona, ruta, territorio, TERRITORIOS } from '../../src/lib/territorio.ts'
 import type { Hecho, Indicador } from '../../src/lib/tipos.ts'
 import { atenderTexto, equivalente, type Lector } from '../../servidor/texto.ts'
@@ -392,9 +393,9 @@ describe('lecturas del análisis', () => {
 })
 
 describe('series de tiempo', () => {
-  const archivo = JSON.parse(readFileSync('public/geo/series.json', 'utf8')) as ArchivoSeries, d = armarSeries(archivo), hojas = TERRITORIOS.filter((t) => t.nivel === 3)
+  const archivo = JSON.parse(readFileSync('public/geo/series.json', 'utf8')) as ArchivoSeries, d = armarSeries(archivo), hojas = TERRITORIOS.filter((t) => t.nivel === 3), gente = JSON.parse(readFileSync('public/geo/edades.json', 'utf8')) as ArchivoEdades
   const filas = (a: string) => { const [cabeza, ...f] = readFileSync(`datos/series/${a}.csv`, 'utf8').trim().split(/\r?\n/).map((l) => l.split(',')); return new Map(f.map((x) => [x[0]!, Object.fromEntries(cabeza!.map((c, i) => [c, Number(x[i])]))])) }
-  it('el archivo sale tal cual de los datos: nadie lo editó a mano', () => expect(JSON.parse(JSON.stringify(construir()))).toEqual(archivo))
+  it('el archivo sale tal cual de los datos: nadie lo editó a mano', () => { expect(JSON.parse(JSON.stringify(construir()))).toEqual(archivo); expect(JSON.parse(JSON.stringify(edades()))).toEqual(gente) })
   it('los conteos suman de distrito a municipio, departamento y país', () => {
     for (const s of d.series.filter((x) => x.forma === 'conteo')) for (const t of TERRITORIOS.filter((x) => x.nivel < 3)) d.de(s.codigo, t.codigo).forEach((v, i) => {
       const partes = hijos(t.codigo).map((h) => d.de(s.codigo, h.codigo)[i] ?? null)
@@ -443,9 +444,33 @@ describe('series de tiempo', () => {
     expect(c.ultimos).toEqual([2014, 2015, 2016])
     expect(cambioAnual(d, 'fallecidos_viales', 'SV')).toBeUndefined()
   })
+  it('cada categoría trae sus datos, sus notas y una lectura que cuadra con ellos', () => {
+    expect(categorias(d)).toEqual(['Acceso a servicios', 'Educación', 'Migración', 'Vivienda y hogar', 'Trabajo y bienes', 'Población'])
+    expect(categorias(d).flatMap((x) => cuadroCensos(d, x, 'SV').filas).length).toBe(d.series.filter((s) => s.censal).length)
+    for (const { codigo: t } of TERRITORIOS) for (const tema of categorias(d)) {
+      const { filas, notas } = cuadroCensos(d, tema, t), texto = leerCategoria(d, tema, t).join(' ')
+      expect(texto, `${tema} ${t}`).toMatch(/\S/); expect(texto, `${tema} ${t}`).not.toMatch(/NaN|undefined|Infinity|\bnull\b/)
+      expect([...new Set(filas.flatMap((f) => f.notas))].sort((a, b) => a - b)).toEqual(notas.map((_, i) => i + 1))
+    }
+    expect(cuadroCensos(d, 'Población', 'SV-CH-SUR-SAN-ISIDRO-LABRADOR').notas.join(' ')).toContain('no hayan contado igual')
+    expect(leerCategoria(d, 'Acceso a servicios', 'SV-SS-NORTE-AGUILARES')).toEqual(['De 8 datos, 6 mejoraron y 2 empeoraron.', 'Lo que más cambió: hogares con internet en la casa, de 1.4% a 44.2%.', 'Al revés que en el país: con recolección municipal de basura, que aquí bajó y en el país subió.'])
+  })
+  it('solo califica lo que tiene un lado mejor, y no compara lo que no mide lo mismo', () => {
+    const ver = (codigo: string, t = 'SV') => { const s = d.serie(codigo), c = cambioCensal(d, codigo, t)!; return [juicio(c, s), textoCambio(c, s)] }
+    expect([ver('sin_sanitario'), ver('aguas_grises'), ver('nacio_otro')]).toEqual([['mejora', '-2.6 puntos'], ['empeora', '+4.5 puntos'], ['', '+5.3 puntos']])
+    expect(ver('exterior')).toEqual(['', 'No se compara'])
+    expect(d.series.filter((s) => s.tema === 'Migración' || s.codigo === 'jefa_mujer').map((s) => s.mejor)).toEqual(Array(6).fill(undefined))
+  })
+  it('las edades y la migración suman lo que tienen que sumar', () => {
+    for (const a of [2007, 2024] as const) for (const t of ['SV', 'SV-SS', 'SV-SS-NORTE', 'SV-SS-NORTE-AGUILARES']) { const { hombres, mujeres } = edadesDe(gente, t, a); expect([...hombres, ...mujeres].reduce((x, y) => x + y, 0)).toBeCloseTo(100); expect(hombres.slice(0, 3).concat(mujeres.slice(0, 3)).reduce((x, y) => x + y, 0)).toBeCloseTo(d.de('ninez', t)[a === 2007 ? 0 : 1]!, 0) }
+    // En 2007 quien salió de un municipio llegó a otro: el país recibe a los mismos que despide.
+    const f = [...filas('censo-2007-tomo-iv').values()], suma = (k: string) => f.reduce((n, x) => n + x[k]!, 0)
+    expect(suma('nacio_otro')).toBe(suma('viven_fuera')); expect(suma('nacio_otro') + suma('nacio_pais') + suma('nacio_aqui')).toBe(5744113)
+  })
   it('las gráficas se pueden dibujar en todos los lugares', () => {
     expect([marcas(9.9, true), marcas(9.9), marcas(3.3, true)]).toEqual([[0, 5], [0, 2.5, 5, 7.5], [0, 1, 2, 3]])
-    for (const { codigo: t } of TERRITORIOS) for (const g of [lineas(d.serie('nacimientos').periodos, [{ nombre: '', color: '', valores: d.de('nacimientos', t), rotular: true }], { ancho: 340, alto: 220, tam: 13 }), columnas(d.serie('perdida_arboles').periodos, d.de('perdida_arboles', t), { ancho: 340, alto: 220, tam: 13 }, { promedio: true }), pesas([{ tema: 'A', nombre: 'b', antes: d.de('internet', t)[0]!, ahora: d.de('internet', t)[1]!, pais: 40 }], { ancho: 340, tam: 13 })])
+    for (const { codigo: t } of TERRITORIOS) for (const g of [lineas(d.serie('nacimientos').periodos, [{ nombre: '', color: '', valores: d.de('nacimientos', t), rotular: true }], { ancho: 340, alto: 220, tam: 13 }), columnas(d.serie('perdida_arboles').periodos, d.de('perdida_arboles', t), { ancho: 340, alto: 220, tam: 13 }, { promedio: true }), 
+      ...categorias(d).flatMap((tema) => { const g = graficasDe(d, tema, t); return [pares(g.pares, { ancho: 340, tam: 13 }), movimientos(g.movimientos, g.colores, { ancho: 340, tam: 13 })] }), piramide(gente.grupos, edadesDe(gente, t, 2007), edadesDe(gente, t, 2024), { ancho: 340, alto: 400, tam: 13 })])
       expect(JSON.stringify(g.trazos), t).not.toMatch(/NaN|null|Infinity/)
   })
 })

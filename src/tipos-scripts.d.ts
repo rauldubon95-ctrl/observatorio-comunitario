@@ -6,4 +6,5 @@ declare module '*/scripts/respaldo.mjs' {
 }
 declare module '*/scripts/series/construir.mjs' {
   export function construir(): import('./lib/series.ts').ArchivoSeries
+  export function edades(): import('./lib/series.ts').ArchivoEdades
 }

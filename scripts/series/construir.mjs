@@ -1,4 +1,4 @@
-// Arma public/geo/series.json con los conteos de datos/series: suma los distritos de cada municipio y departamento, y calcula los porcentajes con esas sumas.
+// Arma public/geo/series.json y public/geo/edades.json con los conteos de datos/series: suma los distritos de cada municipio y departamento, y calcula los porcentajes con esas sumas.
 //   npm run series
 // En 2007 no existían los 44 municipios de hoy. Su valor de 2007 es la suma de los municipios que ahora son sus distritos, nunca el promedio de sus porcentajes.
 // El catálogo (datos/series/catalogo.json) dice qué columnas se usan. Una celda vacía es «sin dato»: no se rellena ni se estima.
@@ -12,8 +12,9 @@ const redondo = (n, d) => (n === null ? null : Number((Math.round(n * 10 ** d + 
 export function construir() {
   const territorios = JSON.parse(readFileSync('src/datos/territorio.json', 'utf8')).map(([codigo, , nivel]) => ({ codigo, nivel })), pais = territorios.find((t) => t.nivel === 0).codigo
   const { fuentes, no_comparables, series: catalogo } = JSON.parse(readFileSync('datos/series/catalogo.json', 'utf8'))
-  const mapa = porClave(leer('datos/capas/distritos.csv')), nuevos = porClave(leer('datos/series/censo-2024.csv'))
-  const censos = { 2007: porClave(leer('datos/series/censo-2007.csv')), 2024: new Map([...mapa].map(([t, f]) => [t, { ...f, ...nuevos.get(t) }])) }
+  const mapa = porClave(leer('datos/capas/distritos.csv')), unir = (...tablas) => new Map([...tablas[0].keys()].map((t) => [t, Object.assign({}, ...tablas.map((x) => x.get(t)))]))
+  const de2007 = ['censo-2007', 'censo-2007-tomo-iv'], de2024 = ['censo-2024', 'censo-2024-geoportal'], abrir = (nombres) => nombres.map((n) => porClave(leer(`datos/series/${n}.csv`)))
+  const censos = { 2007: unir(...abrir(de2007)), 2024: unir(mapa, ...abrir(de2024)) }
   const total2024 = Object.fromEntries([...porClave(leer('datos/series/pais-2024.csv'))].map(([k, f]) => [k, f.conteo])), historia = porClave(leer('datos/series/poblacion-historica.csv'))
   const distritos = territorios.filter((t) => t.nivel === 3).map((t) => t.codigo), de = new Map(territorios.map((t) => [t.codigo, t.nivel === 3 ? [t.codigo] : distritos.filter((d) => d.startsWith(`${t.codigo}-`))]))
   /** Suma columnas de todos los distritos del territorio. Si a uno le falta, no hay suma. */
@@ -36,8 +37,8 @@ export function construir() {
     } else {
       periodos = [2007, 2024]
       const uno = (territorio, anio) => {
-        // El total oficial del país en 2024 sí incluye a quienes quedaron sin distrito.
-        if (anio === 2024 && territorio === pais) return nacional.abajo ? por * sueltos(total2024, nacional.arriba) / sueltos(total2024, nacional.abajo) : sueltos(total2024, nacional.arriba)
+        // El total oficial del país en 2024 sí incluye a quienes quedaron sin distrito. Donde no se publicó, el país es la suma de los distritos.
+        if (anio === 2024 && territorio === pais && nacional) return nacional.abajo ? por * sueltos(total2024, nacional.arriba) / sueltos(total2024, nacional.abajo) : sueltos(total2024, nacional.arriba)
         if (anio === 2024 && s.mapa) {
           const propios = de.get(territorio).map((d) => mapa.get(d))
           return peso ? propios.reduce((n, f) => n + f[s.mapa] * f[peso], 0) / propios.reduce((n, f) => n + f[peso], 0) : sumar(mapa, territorio, [s.mapa])
@@ -67,8 +68,12 @@ export function construir() {
   return { fuentes, no_comparables, dudosos, territorios: territorios.map((t) => t.codigo), series, valores }
 }
 
+/** Hombres y mujeres de cada grupo de edad, por distrito: de 0 a 4 años hasta 85 o más. La página los suma para el municipio, el departamento o el país. */
+export const edades = () => ({ grupos: Array.from({ length: 18 }, (_, i) => i * 5), ...Object.fromEntries([2007, 2024].map((a) => [a, Object.fromEntries(leer(`datos/series/edades-${a}.csv`).filas.map(([t, ...n]) => [t, n.map(Number)]))])) })
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const todo = construir(), texto = JSON.stringify(todo)
   writeFileSync('public/geo/series.json', texto + '\n')
+  writeFileSync('public/geo/edades.json', JSON.stringify(edades()) + '\n')
   console.log(`${todo.series.length} series, ${Object.values(todo.valores).flat(2).filter((v) => typeof v === 'number').length} valores, ${Math.round(texto.length / 1024)} KB`)
 }

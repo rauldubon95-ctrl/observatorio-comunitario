@@ -81,33 +81,71 @@ export function columnas(anios: number[], valores: (number | null)[], { ancho, a
   return { ancho, alto, trazos, xs: anios.map((_, i) => redondo(X(i) + paso / 2)) }
 }
 
-export type Pesa = { tema: string; nombre: string; antes: number; ahora: number; /** Vacío en la gráfica del propio país. */ pais?: number }
-/** Un renglón por dato: círculo claro para el primer censo, oscuro para el último, y debajo un triángulo donde está el país hoy. De 0 a 100. */
-export function pesas(filas: Pesa[], { ancho, tam }: Omit<Medida, 'alto'>, todas = filas): Dibujo {
-  const trazos: Trazo[] = [], angosto = ancho < 560, margen = angosto ? 0 : Math.min(ancho * 0.42, Math.max(...todas.map((f) => largo(f.nombre, tam))) + tam), x0 = margen + tam * 3, x1 = ancho - tam * 3.2
-  const X = (v: number) => redondo(x0 + (v / 100) * (x1 - x0)), renglon = angosto ? tam * 3.1 : tam * 2.1
-  let y = tam * 1.4
-  const reja: number[] = [0, 25, 50, 75, 100], desde = y
-  for (const v of reja) trazos.push({ tipo: 'texto', x: X(v), y, texto: `${v}%`, tam: tam * 0.9, color: SUAVE, ancla: 'medio' })
-  const lineasDe = trazos.length
-  y += tam * 0.4
-  let tema = ''
-  for (const f of filas) {
-    if (f.tema !== tema) { y += tam * 1.9; trazos.push({ tipo: 'texto', x: 0, y, texto: f.tema, tam, color: PROPIO, negrita: true }); tema = f.tema; y += tam * 0.4 }
-    if (angosto) trazos.push({ tipo: 'texto', x: 0, y: y + tam * 1.25, texto: f.nombre, tam, color: TINTA })
-    const cy = y + (angosto ? tam * 2.35 : renglon / 2), a = X(f.antes), b = X(f.ahora), r = tam * 0.42
-    if (!angosto) trazos.push({ tipo: 'texto', x: margen, y: cy + tam * 0.35, texto: f.nombre, tam, color: TINTA, ancla: 'fin' })
-    trazos.push({ tipo: 'rect', x: Math.min(a, b), y: cy - 1.4, ancho: Math.abs(a - b), alto: 2.8, color: ANTES })
-    const p = X(f.pais ?? 0), punta = redondo(cy + tam * 0.5), base = redondo(cy + tam * 0.98)
-    if (f.pais !== undefined) trazos.push({ tipo: 'ruta', d: `M${p},${punta}L${redondo(p + tam * 0.34)},${base}L${redondo(p - tam * 0.34)},${base}Z`, color: PAIS_COLOR })
-    trazos.push({ tipo: 'circulo', x: a, y: cy, r, color: '#ffffff', borde: DEPTO_COLOR }, { tipo: 'circulo', x: b, y: cy, r: r * 1.15, color: AHORA })
-    // Cada número va del lado de afuera de su círculo.
-    const sube = f.ahora >= f.antes, t = (v: number) => numero(v, 1), izq = Math.min(a, b) - r * 1.8, der = Math.max(a, b) + r * 1.8
-    trazos.push({ tipo: 'texto', x: izq, y: cy + tam * 0.35, texto: t(sube ? f.antes : f.ahora), tam, color: sube ? SUAVE : TINTA, negrita: !sube, ancla: 'fin' }, { tipo: 'texto', x: der, y: cy + tam * 0.35, texto: t(sube ? f.ahora : f.antes), tam, color: sube ? TINTA : SUAVE, negrita: sube })
-    y += renglon
+/** Un dato de los dos censos, de 0 a 100. «pais» es su valor de hoy en todo el país: vacío en la gráfica del propio país. */
+export type Par = { nombre: string; antes: number; ahora: number; pais?: number }
+/** El mismo cambio en varios lugares, en puntos. */
+export type Movimiento = { nombre: string; cambios: (number | undefined)[] }
+// Las dos gráficas de una categoría van juntas: sus renglones miden lo mismo para que cada dato quede a la misma altura en las dos.
+const CABEZA = 1.9, NOMBRE = 1.45, CUERPO = 2.5, AIRE = 0.95, altoDe = (n: number, tam: number) => tam * (CABEZA + n * (NOMBRE + CUERPO + AIRE))
+const renglon = (i: number, tam: number) => tam * (CABEZA + i * (NOMBRE + CUERPO + AIRE))
+/** Una raya de la reja. Solo cruza las barras, nunca los nombres. */
+const raya = (x: number, i: number, tam: number, cero: boolean): Trazo => ({ tipo: 'rect', x, y: redondo(renglon(i, tam) + tam * (NOMBRE - 0.12)), ancho: cero ? 1.4 : 0.8, alto: redondo(tam * (CUERPO + 0.24)), color: cero ? SUAVE : REJA })
+
+/** Dos barras por dato, una por censo, y una marca donde está el país hoy. */
+export function pares(filas: Par[], { ancho, tam }: Omit<Medida, 'alto'>): Dibujo {
+  const trazos: Trazo[] = [], mayor = Math.max(...filas.flatMap((f) => [f.antes, f.ahora, f.pais ?? 0])), techo = [10, 25, 50, 100].find((v) => v >= mayor)!, derecha = tam * 3.4, alto = altoDe(filas.length, tam)
+  const X = (v: number) => redondo((v / techo) * (ancho - derecha)), grosor = tam * 1.12
+  for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+    const v = k * techo
+    filas.forEach((_, i) => trazos.push(raya(X(v), i, tam, !k)))
+    if (k === 0 || k === 0.5 || k === 1) trazos.push({ tipo: 'texto', x: X(v), y: tam, texto: `${numero(v, 1)}%`, tam: tam * 0.9, color: SUAVE, ancla: k === 0 ? undefined : 'medio' })
   }
-  trazos.splice(lineasDe, 0, ...reja.map((v): Trazo => ({ tipo: 'rect', x: X(v), y: desde + tam * 0.5, ancho: 0.8, alto: y - desde, color: REJA })))
-  return { ancho, alto: y + tam * 0.6, trazos }
+  filas.forEach((f, i) => {
+    const y = renglon(i, tam), y0 = y + tam * NOMBRE
+    trazos.push({ tipo: 'texto', x: 0, y: y + tam * 1.05, texto: f.nombre, tam, color: TINTA })
+    for (const [k, v] of [f.antes, f.ahora].entries()) {
+      // Si la marca del país cae donde iría el número, el número se corre a su derecha.
+      const arriba = y0 + k * (grosor + 2), marca = k && f.pais !== undefined ? X(f.pais) : -1, junto = X(v) + tam * 0.4, x = marca > junto - tam * 0.6 && marca < junto + largo(numero(v, 1), tam) + tam * 0.5 ? marca + tam * 0.5 : junto
+      trazos.push({ tipo: 'rect', x: 0, y: redondo(arriba), ancho: Math.max(1.5, X(v)), alto: redondo(grosor), color: k ? AHORA : ANTES })
+      trazos.push({ tipo: 'texto', x, y: redondo(arriba + grosor * 0.83), texto: numero(v, 1), tam, color: k ? TINTA : SUAVE, negrita: Boolean(k) })
+    }
+    // La marca del país va encima de la barra de hoy, con un borde blanco para que se vea también sobre lo oscuro.
+    if (f.pais !== undefined) { const x = X(f.pais), arriba = y0 + grosor + 2; trazos.push({ tipo: 'rect', x: x - 2.6, y: redondo(arriba), ancho: 5.2, alto: redondo(grosor + 2.5), color: '#ffffff' }, { tipo: 'rect', x: x - 1.4, y: redondo(arriba), ancho: 2.8, alto: redondo(grosor + 2.5), color: PAIS_COLOR }) }
+  })
+  return { ancho, alto, trazos }
+}
+
+/** Cuántos puntos se movió cada dato aquí, en el departamento y en el país. A la derecha del cero subió; a la izquierda, bajó. */
+export function movimientos(filas: Movimiento[], colores: string[], { ancho, tam }: Omit<Medida, 'alto'>): Dibujo {
+  const trazos: Trazo[] = [], v = filas.flatMap((f) => f.cambios.filter((x) => x !== undefined)), alto = altoDe(filas.length, tam), lado = tam * 3.4
+  const paso = marcas(Math.max(5, Math.max(0, ...v) - Math.min(0, ...v)))[1]!, desde = Math.floor(Math.min(0, ...v) / paso) * paso, hasta = Math.max(paso, Math.ceil(Math.max(0, ...v) / paso) * paso)
+  const X = (n: number) => redondo(lado + ((n - desde) / (hasta - desde)) * (ancho - 2 * lado))
+  for (let n = desde; n <= hasta + 1e-9; n += paso) trazos.push(...filas.map((_, i) => raya(X(n), i, tam, Math.abs(n) < 1e-9)), { tipo: 'texto', x: X(n), y: tam, texto: `${n > 0 ? '+' : ''}${numero(n, 1)}`, tam: tam * 0.9, color: SUAVE, ancla: 'medio' })
+  filas.forEach((f, i) => {
+    const y = renglon(i, tam), y0 = y + tam * NOMBRE, otras = f.cambios.length - 1, propia = tam * 1.12, delgada = otras ? (tam * CUERPO - propia) / otras - 2 : 0
+    trazos.push({ tipo: 'texto', x: 0, y: y + tam * 1.05, texto: f.nombre, tam, color: TINTA })
+    f.cambios.forEach((n, k) => {
+      if (n === undefined) return
+      const a = X(Math.min(0, n)), b = X(Math.max(0, n)), arriba = k ? y0 + propia + 2 + (k - 1) * (delgada + 2) : y0, grosor = k ? delgada : propia
+      trazos.push({ tipo: 'rect', x: a, y: redondo(arriba), ancho: Math.max(1.5, b - a), alto: redondo(grosor), color: colores[k]! })
+      // La barra del lugar es la gruesa y la única con su número; los otros están en el cuadro.
+      if (!k) trazos.push({ tipo: 'texto', x: n < 0 ? a - tam * 0.4 : b + tam * 0.4, y: redondo(y0 + tam * 0.93), texto: `${n > 0 ? '+' : ''}${numero(n, 1)}`, tam, color: TINTA, negrita: true, ancla: n < 0 ? 'fin' : undefined })
+    })
+  })
+  return { ancho, alto, trazos }
+}
+
+/** Hombres a la izquierda y mujeres a la derecha, de cada 100 habitantes. Barra ancha y clara, el primer censo; delgada y oscura, el último. */
+export function piramide(grupos: number[], antes: { hombres: number[]; mujeres: number[] }, ahora: { hombres: number[]; mujeres: number[] }, { ancho, alto, tam }: Medida): Dibujo {
+  const trazos: Trazo[] = [], techo = Math.ceil(Math.max(...antes.hombres, ...antes.mujeres, ...ahora.hombres, ...ahora.mujeres)), centro = tam * 2.9, mitad = ancho / 2 - centro - tam, arriba = tam * 1.8, piso = alto - tam * 1.9, h = (piso - arriba) / grupos.length
+  const eje = [ancho / 2 - centro, ancho / 2 + centro] as const, X = (v: number, lado: 0 | 1) => redondo(eje[lado] + (lado ? 1 : -1) * (v / techo) * mitad), Y = (i: number) => piso - (i + 1) * h
+  for (const lado of [0, 1] as const) {
+    for (let v = 0; v <= techo; v += techo > 6 ? 2 : 1) trazos.push({ tipo: 'rect', x: X(v, lado), y: arriba, ancho: v ? 0.8 : 1.4, alto: piso - arriba, color: v ? REJA : SUAVE }, { tipo: 'texto', x: X(v, lado), y: piso + tam * 1.4, texto: `${v}%`, tam: tam * 0.9, color: SUAVE, ancla: 'medio' })
+    trazos.push({ tipo: 'texto', x: X(techo / 2, lado), y: tam, texto: lado ? 'Mujeres' : 'Hombres', tam, color: TINTA, negrita: true, ancla: 'medio' })
+    for (const [serie, color, parte] of [[antes, ANTES, 0.9], [ahora, AHORA, 0.42]] as const) (lado ? serie.mujeres : serie.hombres).forEach((v, i) => { const x = X(v, lado), alto = h * parte; trazos.push({ tipo: 'rect', x: Math.min(x, eje[lado]), y: redondo(Y(i) + (h - alto) / 2), ancho: Math.abs(x - eje[lado]), alto: redondo(alto), color }) })
+  }
+  grupos.forEach((g, i) => trazos.push({ tipo: 'texto', x: ancho / 2, y: Y(i) + h / 2 + tam * 0.33, texto: i === grupos.length - 1 ? `${g} o más` : `${g} a ${g + 4}`, tam: Math.min(tam * 0.9, h * 0.95), color: SUAVE, ancla: 'medio' }))
+  return { ancho, alto, trazos }
 }
 
 /** Pone un dibujo en la ficha. */
