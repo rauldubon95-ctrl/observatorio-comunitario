@@ -29,7 +29,9 @@ En **Análisis**, **Series de tiempo**, puede ver cómo ha cambiado cada lugar.
 
 - **Los municipios de 2007 son los distritos de hoy.** En 2007 había 262 municipios. Desde el 1 de mayo de 2024 son 44, y los de antes se llaman distritos. Para saber cuánto había en 2007 en un municipio de hoy, el sitio suma los que lo forman.
 - **«Puntos» no es lo mismo que «por ciento».** De 10% a 15% son 5 puntos, y también la mitad más de lo que había.
-- **Un asterisco avisa que la pregunta cambió.** Parte de la diferencia puede venir de cómo se preguntó.
+- **Elija una categoría** en «2007 y 2024, lado a lado»: servicios, educación, migración, vivienda, trabajo o población. Salen el cuadro, las gráficas y sus notas.
+- **Los números pequeños junto a un dato llevan a su nota al pie.** Si dice «Léalo con cuidado», la pregunta cambió y parte de la diferencia puede venir de ahí.
+- **«Mejoró» y «Empeoró» solo salen donde hay acuerdo**, como tener agua o saber leer. En lo demás, el cambio se muestra sin calificarlo.
 - **En 14 distritos la población hay que tomarla con cuidado.** Cambió mucho, y los nacimientos y las defunciones registrados no siguen ese cambio. Puede ser que los dos censos no hayan contado igual a las comunidades que están cerca del límite.
 - **La pobreza, el ingreso y el desempleo solo existen por departamento.** Salen de una encuesta y tienen margen de error.
 - **Urbano y rural no se comparan.** El censo de 2024 usó otra regla para decidir qué es urbano.

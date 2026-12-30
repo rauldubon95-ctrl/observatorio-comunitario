@@ -25,6 +25,6 @@ export function Grafica({ describe, dibujar, leer }: { describe: string; dibujar
     </div>
   )
 }
-export const Llave = ({ partes }: { partes: { color: string; texto: string; forma?: 'hueco' | 'triangulo' }[] }) => (
-  <ul className="mt-2 mb-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">{partes.map((p) => <li key={p.texto} className="flex items-center gap-1.5"><svg viewBox="0 0 12 12" className="size-3" aria-hidden>{p.forma === 'triangulo' ? <path d="M6 1 11 11H1Z" fill={p.color} /> : <circle cx="6" cy="6" r="5" fill={p.forma ? '#fff' : p.color} stroke={p.color} strokeWidth="2" />}</svg>{p.texto}</li>)}</ul>
+export const Llave = ({ partes }: { partes: { color: string; texto: string; forma?: 'barra' }[] }) => (
+  <ul className="mt-2 mb-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">{partes.map((p) => <li key={p.texto} className="flex items-center gap-1.5"><svg viewBox="0 0 12 12" className="size-3" aria-hidden>{p.forma ? <rect x="0" y="1" width="12" height="10" fill={p.color} /> : <circle cx="6" cy="6" r="6" fill={p.color} />}</svg>{p.texto}</li>)}</ul>
 )

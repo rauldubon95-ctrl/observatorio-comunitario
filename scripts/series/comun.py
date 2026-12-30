@@ -28,7 +28,7 @@ TODOS = [c for c, _, nivel in TERRITORIOS if nivel == 3]
 
 # Nombres cortos o mal escritos en las publicaciones oficiales. El departamento evita confundir homónimos.
 OTRO_NOMBRE = {
-    ('SV-CH', 'cancasque'): 'sanjosecancasque', ('SV-CH', 'lasflores'): 'sanjoselasflores', ('SV-SS', 'delgado'): 'ciudaddelgado',
+    ('SV-CH', 'cancasque'): 'sanjosecancasque', ('SV-CH', 'cancasqque'): 'sanjosecancasque', ('SV-CH', 'lasflores'): 'sanjoselasflores', ('SV-SS', 'delgado'): 'ciudaddelgado',
     ('SV-SM', 'sanantonio'): 'sanantoniodelmosco', ('SV-SM', 'chiirilagua'): 'chirilagua', ('SV-SM', 'chiriligua'): 'chirilagua', ('SV-SM', 'sanrafael'): 'sanrafaeloriente',
     ('SV-UN', 'sanjose'): 'sanjoselafuente', ('SV-UN', 'meangueradegolfo'): 'meangueradelgolfo', ('SV-MO', 'oscicala'): 'osicala',
     ('SV-SO', 'santodomingo'): 'santodomingodeguzman', ('SV-LI', 'opico'): 'sanjuanopico', ('SV-PA', 'sanluis'): 'sanluistalpa',

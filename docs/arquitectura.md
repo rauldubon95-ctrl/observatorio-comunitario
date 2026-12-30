@@ -123,12 +123,14 @@ Las capas de otras instituciones se descargan con `scripts/capas/servicios.py`. 
 
 ### Series de tiempo
 
-Cada municipio de 2007 es un distrito de hoy, así que todo se guarda por distrito, como conteo, y se suma hacia arriba. `scripts/series/construir.mjs` hace las cuentas y escribe `public/geo/series.json` (unos 200 KB, 70 al viajar). No lo edite a mano: una prueba lo compara con los datos.
+Cada municipio de 2007 es un distrito de hoy, así que todo se guarda por distrito, como conteo, y se suma hacia arriba. `scripts/series/construir.mjs` hace las cuentas y escribe `public/geo/series.json` (unos 250 KB) y `public/geo/edades.json` (unos 90 KB, para las edades de la población). No los edite a mano: una prueba los compara con los datos.
 
 | Programa de `scripts/series` | Lee |
 | --- | --- |
 | `censo_2007.py` | Los cuadros por municipio del censo de 2007 y la población de los censos anteriores, por departamento |
+| `tomo_iv.py` | El tomo IV del censo de 2007: edades, estudios, migración, jefatura del hogar y trabajo por municipio |
 | `censo_2024.py` | Los tabulados de 2024 que no estaban en las capas |
+| `geoportal.py` | Los mismos temas de 2024, de los servicios abiertos del geoportal del Banco Central de Reserva |
 | `vitales.py` | Nacimientos y defunciones por municipio, de 2000 a 2016 |
 | `encuesta.py` | La encuesta de hogares, de 2000 a 2025, por departamento |
 | `anuales.py` | Árboles perdidos y fallecidos viales de cada año |
@@ -137,7 +139,9 @@ Los de los censos y los registros vitales se detienen si los distritos no suman 
 
 `dudosos` son los distritos donde la población cambió 15% o más y el peso de los nacimientos y las defunciones en ella, comparado con el del país, pasó a ser 1.5 veces el de antes o más, o 0.67 o menos.
 
-En pantalla, `src/lib/series.ts` calcula y redacta, `src/lib/graficas.ts` dibuja (el mismo dibujo va en la página y en el PDF) y `src/lib/informeSeries.ts` arma el informe.
+El `tema` de cada serie en `catalogo.json` es su categoría en pantalla y en el informe. `mejor` dice hacia dónde es una mejora: sin él, el cambio se muestra sin calificarlo. `solo_niveles` muestra los dos años y no el cambio, cuando las preguntas no miden lo mismo.
+
+En pantalla, `src/componentes/Censos.tsx` pone el cuadro, las gráficas y los mapas de cada categoría, `src/lib/series.ts` calcula y redacta, `src/lib/graficas.ts` dibuja (el mismo dibujo va en la página y en el PDF) y `src/lib/informeSeries.ts` arma el informe.
 
 El mapa pide todo de una vez con `datos_mapa`: los colores, la viñeta de cada territorio y su ficha usan los mismos valores. Al acercarse a un departamento, los colores comparan solo sus distritos.
 

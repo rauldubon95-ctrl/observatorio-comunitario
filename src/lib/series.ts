@@ -7,6 +7,7 @@ export type Serie = {
   codigo: string; tema: string; nombre: string; corto?: string; unidad: string; decimales: number; forma: 'conteo' | 'porcentaje' | 'razon' | 'monto'; descripcion: string; nota: string
   periodos: number[]; /** El más detallado que tiene. */ nivel: Nivel; /** El dato del mapa que da el último valor. */ mapa?: string; /** Un censo contó hogares y el otro, viviendas. */ base: boolean
   /** Sale de los censos de 2007 y 2024. Las demás se miden cada año. */ censal: boolean; /** Falso si cambió la pregunta o el método: se muestra con aviso. */ comparable: boolean; fuentes: string[]
+  /** Hacia dónde es una mejora. Sin esto, el cambio se muestra pero no se califica. */ mejor?: 'sube' | 'baja'; /** Se muestran los dos años, pero no el cambio: las preguntas no miden lo mismo. */ solo_niveles?: boolean; /** Sale en los cuadros, no en las frases del lugar. */ detalle?: boolean
 }
 export type FuenteSerie = { nombre: string; institucion: string; enlace: string }
 type Valor = number | null
@@ -60,6 +61,7 @@ const signo = (n: number, decimales: number) => { const t = numero(Math.abs(n), 
 /** «+12.3 puntos» en los porcentajes, «+36%» en los conteos y los montos, «-0.9» en las razones. */
 export function textoCambio(c: Cambio | undefined, s: Serie): string {
   if (!c) return 'Sin dato'
+  if (s.solo_niveles) return 'No se compara'
   if (s.forma === 'porcentaje') { const n = signo(c.dif, 1); return `${n} ${/^[+-]1$/.test(n) ? 'punto' : 'puntos'}` }
   if (s.forma === 'razon') return signo(c.dif, s.decimales)
   return Number.isFinite(c.pct) ? `${signo(c.pct, Math.abs(c.pct) < 10 ? 1 : 0)}%` : 'Sin dato'
@@ -83,7 +85,7 @@ export function equivalencia(t: string): string {
 export const arribaDe = (t: string) => ruta(t).slice(0, -1).filter((x) => x.nivel < 2).reverse().map((x) => x.codigo)
 export const nombreCorto = (t: string) => { const x = territorio(t)!; return x.nivel === 0 ? 'el país' : x.nivel === 1 ? `el departamento de ${x.nombre}` : x.nombre }
 
-const censales = (d: DatosSeries) => d.series.filter((s) => s.censal && s.forma === 'porcentaje' && s.codigo !== 'mujeres')
+const censales = (d: DatosSeries) => d.series.filter((s) => s.censal && s.forma === 'porcentaje' && !s.detalle)
 /** Lo que dicen los números de un lugar, en frases. Cada una sale de una regla fija: describe el cambio, no explica su causa. */
 export function leerSeries(d: DatosSeries, t: string): string[] {
   const frases: string[] = [], pais = PAIS.codigo, x = territorio(t)!, sujeto = x.nivel === 0 ? 'El país' : x.nivel === 1 ? `El departamento de ${x.nombre}` : x.nombre
@@ -97,7 +99,7 @@ export function leerSeries(d: DatosSeries, t: string): string[] {
   const mayores = c('mayores'), carga = c('dependencia')
   if (mayores && carga) frases.push(`Las personas de 60 años o más pasaron de ${numero(mayores.desde.valor, 1)}% a ${numero(mayores.hasta.valor, 1)}% de la población. Por cada 100 personas de 15 a 64 años había ${numero(carga.desde.valor)} menores o mayores de esa edad; en ${carga.hasta.anio} había ${numero(carga.hasta.valor)}.`)
 
-  const todos = censales(d).filter((s) => s.codigo !== 'mayores').flatMap((s) => { const y = c(s.codigo), n = c(s.codigo, pais); return y && n ? [{ s, y, n }] : [] })
+  const todos = censales(d).flatMap((s) => { const y = c(s.codigo), n = c(s.codigo, pais); return y && n ? [{ s, y, n }] : [] })
   const grandes = [...todos].filter((o) => o.s.comparable).sort((a, b) => Math.abs(b.y.dif) - Math.abs(a.y.dif)).slice(0, 3)
   if (grandes.length) frases.push(`Lo que más cambió entre los dos censos: ${lista(grandes.map(({ s, y }) => `${minuscula(s.nombre)}, de ${valorDe(y.desde.valor, s)} a ${valorDe(y.hasta.valor, s)}`), '; ')}.`)
   if (x.nivel > 0) {
@@ -144,5 +146,53 @@ export function cambiosDe(d: DatosSeries, codigo: string, nivel: Nivel, zona = '
   }
   return { filas, frase }
 }
+const DE_BASE = 'En 2007 se contaron hogares y en 2024, viviendas. En 2007 había 102 hogares por cada 100 viviendas ocupadas: la diferencia es pequeña.'
 /** Lo que hay que saber antes de comparar una serie. */
-export const avisos = (s: Serie): string[] => [s.nota, s.base ? 'En 2007 se contaron hogares y en 2024, viviendas. En 2007 había 102 hogares por cada 100 viviendas ocupadas: la diferencia es pequeña.' : ''].filter(Boolean)
+export const avisos = (s: Serie): string[] => [s.nota, s.base ? DE_BASE : ''].filter(Boolean)
+
+const DE_ORILLA = 'Léalo con cuidado. Los nacimientos y las defunciones registrados aquí no siguen este cambio: puede ser que los dos censos no hayan contado igual a las comunidades que están cerca del límite. Los porcentajes son más seguros que los totales.'
+export type Juicio = 'mejora' | 'empeora' | 'igual' | ''
+/** Solo se califica lo que casi nadie discute: más agua, luz o estudios es mejor. Menos de medio punto se lee como «casi igual». */
+export const juicio = (c: Cambio, s: Serie): Juicio => (!s.mejor ? '' : Math.abs(c.dif) < 0.5 ? 'igual' : c.dif > 0 === (s.mejor === 'sube') ? 'mejora' : 'empeora')
+export const JUICIOS: Record<Juicio, string> = { mejora: 'Mejoró', empeora: 'Empeoró', igual: 'Casi igual', '': '' }
+
+/** Las categorías del cuadro de los dos censos, en el orden del catálogo. */
+export const categorias = (d: DatosSeries) => [...new Set(d.series.filter((s) => s.censal).map((s) => s.tema))]
+export type FilaCenso = { s: Serie; c: Cambio; juicio: Juicio; /** Los números de sus notas al pie. */ notas: number[] }
+/** Los datos de una categoría en un lugar, y las notas al pie que les tocan. Dos datos con la misma nota comparten número. */
+export function cuadroCensos(d: DatosSeries, tema: string, t: string): { filas: FilaCenso[]; notas: string[]; /** La que vale para casi todas las filas: va al pie, sin número. */ general: string } {
+  const notas: string[] = [], suyas = d.series.filter((s) => s.censal && s.tema === tema)
+  const filas = suyas.flatMap((s): FilaCenso[] => {
+    const c = cambioCensal(d, s.codigo, t), propias = [s.nota && !s.comparable && !s.solo_niveles ? `Léalo con cuidado. ${s.nota}` : s.nota, s.forma === 'conteo' && d.dudosos.includes(t) ? DE_ORILLA : ''].filter(Boolean)
+    return c ? [{ s, c, juicio: juicio(c, s), notas: propias.map((n) => (notas.includes(n) ? notas.indexOf(n) : notas.push(n) - 1) + 1) }] : []
+  })
+  return { filas, notas, general: suyas.some((s) => s.base) ? `Agua, luz, saneamiento, basura, leña y alquiler se dan en porcentaje de hogares o viviendas: ${minuscula(DE_BASE)}` : '' }
+}
+const cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+/** La categoría en pocas frases: cuántos datos mejoraron, cuál cambió más y si el lugar se movió igual que el país. */
+export function leerCategoria(d: DatosSeries, tema: string, t: string): string[] {
+  const { filas } = cuadroCensos(d, tema, t), frases: string[] = [], nombre = (s: Serie) => minuscula(s.corto ?? s.nombre)
+  const con = (j: Juicio) => filas.filter((f) => f.juicio === j).length, medidos = filas.filter((f) => f.s.mejor).length, gente = filas.find((f) => f.s.codigo === 'poblacion')
+  if (gente) frases.push(`De ${numero(gente.c.desde.valor)} habitantes en ${gente.c.desde.anio} a ${numero(gente.c.hasta.valor)} en ${gente.c.hasta.anio}: ${masMenos(gente.c.pct)}.`)
+  if (medidos > 2) {
+    const partes = [con('mejora') ? cuantos(con('mejora'), 'mejoró', 'mejoraron') : '', con('empeora') ? cuantos(con('empeora'), 'empeoró', 'empeoraron') : '', con('igual') ? cuantos(con('igual'), 'quedó casi igual', 'quedaron casi igual') : ''].filter(Boolean), todos = medidos === filas.length
+    frases.push(con('mejora') === medidos ? `Los ${medidos} datos${todos ? '' : ' que se pueden calificar'} mejoraron.` : `De ${todos ? '' : 'los '}${medidos} datos${todos ? '' : ' que se pueden calificar'}, ${lista(partes)}.`)
+  }
+  const partes = filas.filter((f) => f.s.forma === 'porcentaje' && !f.s.solo_niveles), mayor = [...partes].sort((a, b) => Math.abs(b.c.dif) - Math.abs(a.c.dif))[0]
+  if (mayor && Math.abs(mayor.c.dif) >= 1) frases.push(`Lo que más cambió: ${nombre(mayor.s)}, de ${valorDe(mayor.c.desde.valor, mayor.s)} a ${valorDe(mayor.c.hasta.valor, mayor.s)}.`)
+  if (territorio(t)!.nivel) {
+    // Solo cuentan los datos que se movieron aquí y en el país: medio punto no tiene dirección.
+    const movidos = partes.flatMap((f) => { const n = cambioCensal(d, f.s.codigo, PAIS.codigo); return n && Math.abs(n.dif) >= 0.5 && Math.abs(f.c.dif) >= 0.5 ? [{ ...f, n }] : [] }), contra = movidos.filter((f) => f.c.dif > 0 !== f.n.dif > 0)
+    if (movidos.length > 1) frases.push(contra.length ? `Al revés que en el país: ${lista(contra.map((f) => `${nombre(f.s)}, que aquí ${f.c.dif > 0 ? 'subió' : 'bajó'} y en el país ${f.n.dif > 0 ? 'subió' : 'bajó'}`), '; ')}.` : 'Todo lo que cambió se movió en la misma dirección que en el país.')
+  }
+  return frases
+}
+
+export type ArchivoEdades = { grupos: number[]; 2007: Record<string, number[]>; 2024: Record<string, number[]> }
+/** Hombres y mujeres de cada grupo de edad, de cada 100 habitantes. Suma los distritos del lugar. */
+export function edadesDe(a: ArchivoEdades, t: string, anio: 2007 | 2024): { hombres: number[]; mujeres: number[] } {
+  const n = a.grupos.length, suma = Array<number>(2 * n).fill(0)
+  for (const [c, v] of Object.entries(a[anio])) if (!territorio(t)!.nivel || c === t || c.startsWith(`${t}-`)) v.forEach((x, i) => { suma[i]! += x })
+  const total = suma.reduce((x, y) => x + y, 0), cien = suma.map((x) => (100 * x) / total)
+  return { hombres: cien.slice(0, n), mujeres: cien.slice(n) }
+}

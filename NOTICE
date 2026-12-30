@@ -37,6 +37,6 @@ Obras de terceros
   flota.csv): Viceministerio de Transporte. Solo totales por territorio, sin datos de personas.
 - Estadística por territorio (datos/capas): Banco Central de Reserva y otras instituciones
   públicas de El Salvador. El enlace de cada fuente está en la página Análisis.
-- Series de tiempo (datos/series y public/geo/series.json): Dirección General de Estadística y Censos y Banco Central de
+- Series de tiempo (datos/series y public/geo): Dirección General de Estadística y Censos y Banco Central de
   Reserva. El ingreso a precios de 2025 usa el índice de precios que publica el Banco Mundial, CC BY 4.0.
 - Tipografía: Atkinson Hyperlegible Next, Braille Institute, SIL Open Font License 1.1.
